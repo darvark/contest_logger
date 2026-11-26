@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ * Copyright (C) 2026 Marcin SP6MI.
+ */
+
 #include "logger/data/sqlite_repository.h"
 #include "logger/data/application_data.h"
 #include "logger/ui/main_window.h"

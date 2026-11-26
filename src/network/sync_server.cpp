@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ * Copyright (C) 2026 Marcin SP6MI.
+ */
+
 #include "logger/network/sync_server.h"
 
 #include "logger/contest/contest_definition_loader.h"

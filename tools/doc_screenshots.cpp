@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ * Copyright (C) 2026 Marcin SP6MI.
+ */
+
 // Generates the screenshots used by docs/USER_GUIDE.md.
 // Usage: QT_QPA_PLATFORM=offscreen doc_screenshots <output-directory>
 #include "logger/contest/contest_definition_loader.h"

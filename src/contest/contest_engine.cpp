@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
+/*
+ * Copyright (C) 2026 Marcin SP6MI.
+ */
+
 #include "logger/contest/contest_engine.h"
 #include "logger/data/log_exporter.h"
 
