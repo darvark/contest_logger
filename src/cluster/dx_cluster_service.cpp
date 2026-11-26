@@ -174,7 +174,7 @@ std::optional<Spot> DxSpotParser::parseLine(const QByteArray &line,
         QDateTime best;
         qint64 bestDistance = 0;
         for (int offset = -1; offset <= 1; ++offset) {
-            const QDateTime candidate(received.date().addDays(offset), time, QTimeZone::UTC);
+            const QDateTime candidate(received.date().addDays(offset), time, QTimeZone::utc());
             const qint64 distance = qAbs(candidate.secsTo(received));
             if (!best.isValid() || distance < bestDistance) {
                 best = candidate;
