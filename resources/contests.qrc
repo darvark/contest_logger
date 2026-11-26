@@ -1,4 +1,20 @@
 <RCC>
+    <qresource prefix="/docs">
+        <file alias="ARCHITECTURE.md">../docs/ARCHITECTURE.md</file>
+        <file alias="BUILD_AND_RELEASE.md">../docs/BUILD_AND_RELEASE.md</file>
+        <file alias="CONTEST_DEFINITIONS.md">../docs/CONTEST_DEFINITIONS.md</file>
+        <file alias="CONTEST_RULE_AUDIT.md">../docs/CONTEST_RULE_AUDIT.md</file>
+        <file alias="NETWORKING_OPERATIONS.md">../docs/NETWORKING_OPERATIONS.md</file>
+        <file alias="USER_GUIDE.md">../docs/USER_GUIDE.md</file>
+        <file alias="images/cw-keyer.png">../docs/images/cw-keyer.png</file>
+        <file alias="images/dx-cluster.png">../docs/images/dx-cluster.png</file>
+        <file alias="images/edit-qso.png">../docs/images/edit-qso.png</file>
+        <file alias="images/log-properties.png">../docs/images/log-properties.png</file>
+        <file alias="images/main-window.png">../docs/images/main-window.png</file>
+        <file alias="images/new-log.png">../docs/images/new-log.png</file>
+        <file alias="images/operator-station.png">../docs/images/operator-station.png</file>
+        <file alias="images/radio-cat.png">../docs/images/radio-cat.png</file>
+    </qresource>
     <qresource prefix="/contests">
         <file alias="general-logging.yaml">../contests/examples/general-logging.yaml</file>
         <file alias="serial-sprint.yaml">../contests/examples/serial-sprint.yaml</file>

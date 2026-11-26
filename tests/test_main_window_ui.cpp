@@ -45,6 +45,7 @@
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QTableWidget>
+#include <QTextBrowser>
 #include <QTemporaryDir>
 #include <QTcpServer>
 #include <QTest>
@@ -105,6 +106,7 @@ private slots:
     void languagePreferenceIsPersisted();
     void polishCatalogTranslatesWindowAfterRestart();
     void aboutDialogShowsVersionBuildAndAuthor();
+    void userGuideActionRendersMarkdown();
     void colorPalettePreferenceIsPersistedAndApplied();
     void bandmapSpotLifetimeIsConfigurable();
     void clusterAnnouncementsShowOnlyLiveSpots();
@@ -2173,6 +2175,31 @@ void MainWindowUiTest::aboutDialogShowsVersionBuildAndAuthor()
         messageBox->accept();
     });
     action->trigger();
+}
+
+void MainWindowUiTest::userGuideActionRendersMarkdown()
+{
+    auto *action = m_window->findChild<QAction *>(QStringLiteral("userGuideAction"));
+    QVERIFY(action != nullptr);
+    action->trigger();
+
+    auto *dialog = m_window->findChild<QDialog *>(QString(), Qt::FindDirectChildrenOnly);
+    QVERIFY(dialog != nullptr);
+    QCOMPARE(dialog->windowTitle(), QStringLiteral("Contest Logger Documentation"));
+    auto *browser = dialog->findChild<QTextBrowser *>(QStringLiteral("userGuideBrowser"));
+    QVERIFY(browser != nullptr);
+    auto *documents = dialog->findChild<QListWidget *>(
+        QStringLiteral("userGuideDocumentsList"));
+    QVERIFY(documents != nullptr);
+    QCOMPARE(documents->count(), 6);
+    for (int row = 0; row < documents->count(); ++row) {
+        documents->setCurrentRow(row);
+        QVERIFY2(browser->toHtml().contains(QStringLiteral("<h1")),
+                 qPrintable(documents->currentItem()->text()));
+    }
+    documents->setCurrentRow(5);
+    QVERIFY(browser->toPlainText().contains(QStringLiteral("Contest Logger")));
+    dialog->close();
 }
 
 void MainWindowUiTest::colorPalettePreferenceIsPersistedAndApplied()

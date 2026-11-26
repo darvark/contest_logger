@@ -43,6 +43,10 @@
     <message><source>Op&amp;tions</source><translation>Opc&amp;je</translation></message>
     <message><source>&amp;Window</source><translation>O&amp;kno</translation></message>
     <message><source>&amp;Help</source><translation>&amp;Pomoc</translation></message>
+    <message><source>&amp;User Guide</source><translation>&amp;Podręcznik użytkownika</translation></message>
+    <message><source>User Guide</source><translation>Podręcznik użytkownika</translation></message>
+    <message><source>Contest Logger Documentation</source><translation>Dokumentacja Contest Logger</translation></message>
+    <message><source>The user guide could not be loaded.</source><translation>Nie udało się wczytać podręcznika użytkownika.</translation></message>
     <message><source>&amp;About Contest Logger</source><translation>&amp;O programie Contest Logger</translation></message>
     <message><source>About Contest Logger</source><translation>O programie Contest Logger</translation></message>
     <message><source>Version: %1

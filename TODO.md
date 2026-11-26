@@ -54,6 +54,7 @@ Zadania są podzielone według zależności od sprzętu: sekcja programowa obejm
 
 ## Wnioski z porównania loggerów
 
-Contest Logger ma już istotne podstawy wspólne z N1MM Logger+ i DXLog.net: logowanie contestowe, ESM/makra CW, CAT, SO2V/SO2R w podstawowym zakresie, bandmapę, wiele połączeń DX Cluster/skimmer, punktację/mnożniki oraz eksport Cabrillo/ADIF. Wyróżniają go m.in. wieloplatformowość, definicje YAML, lokalne kopie i audyt zmian oraz synchronizacja z trwałym outboxem. Dodano widok dostępnych nowych QSO/mnożników per pasmo/emisja oraz filtrowanie blacklistą i agregację raportów spotów w bandmapie. Pozostałe istotne różnice to rozbudowany odbiór emisji cyfrowych, zaawansowane sterowanie SO2R i urządzeniami stacji oraz szersza biblioteka zweryfikowanych profili. To kierunki do oceny i priorytetyzacji, nie zobowiązanie do pełnej zgodności funkcji.
-
-Źródła producentów: [N1MM Logger+ — lista funkcji](https://n1mmwp.hamdocs.com/n1mm-features/), [DXLog — okno główne](https://dxlog.net/docs/index.php?title=Main_Window), [DXLog — dokumentacja SO2R](https://dxlog.net/docs/index.php?title=Special:Search&search=SO2R), [DXLog — dokumentacja DX Cluster/skimmerów](https://dxlog.net/docs/index.php?title=Special:Search&search=Skimmer+telnet+cluster), [DXLog — dokumentacja trybów cyfrowych](https://dxlog.net/docs/index.php?title=Special:Search&search=RTTY+digital+support).
+Szczegółowe porównanie DXLog/N1MM z bieżącą implementacją oraz finalna,
+priorytetyzowana lista prac dla SO1R/SO2V znajdują się w
+[analizie SO1R/SO2V](docs/SO1R_SO2V_ANALYSIS.md). Zakres celowo nie obejmuje
+Advanced SO2R ani pracy wielostacyjnej.

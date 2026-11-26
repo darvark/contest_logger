@@ -71,6 +71,7 @@
 #include <QSpinBox>
 #include <QStatusBar>
 #include <QStringListModel>
+#include <QTextBrowser>
 #include <QTableWidget>
 #include <QTableWidgetItem>
 #include <QTimer>
@@ -78,6 +79,7 @@
 #include <QTabWidget>
 #include <QTimeZone>
 #include <QToolBar>
+#include <QUrl>
 #include <QUuid>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -3269,6 +3271,60 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent)
     createWindowMenu();
     auto *helpMenu = menuBar()->addMenu(tr("&Help"));
     helpMenu->setObjectName(QStringLiteral("helpMenu"));
+    auto *userGuideAction = helpMenu->addAction(tr("&User Guide"));
+    userGuideAction->setObjectName(QStringLiteral("userGuideAction"));
+    connect(userGuideAction, &QAction::triggered, this, [this] {
+        auto *dialog = new QDialog(this);
+        dialog->setAttribute(Qt::WA_DeleteOnClose);
+        dialog->setWindowTitle(tr("Contest Logger Documentation"));
+        dialog->resize(1100, 750);
+        auto *layout = new QGridLayout(dialog);
+        auto *documents = new QListWidget(dialog);
+        documents->setObjectName(QStringLiteral("userGuideDocumentsList"));
+        auto *browser = new QTextBrowser(dialog);
+        browser->setObjectName(QStringLiteral("userGuideBrowser"));
+        browser->setOpenExternalLinks(true);
+        browser->document()->setBaseUrl(QUrl(QStringLiteral("qrc:/docs/")));
+        const QStringList documentFiles = QDir(QStringLiteral(":/docs"))
+            .entryList({QStringLiteral("*.md")}, QDir::Files, QDir::Name);
+        for (const QString &fileName : documentFiles) {
+            QFile documentFile(QStringLiteral(":/docs/") + fileName);
+            if (!documentFile.open(QIODevice::ReadOnly)) {
+                continue;
+            }
+            const QString markdown = QString::fromUtf8(documentFile.readAll());
+            QString title = markdown.section(QLatin1Char('\n'), 0, 0).trimmed();
+            if (title.startsWith(QLatin1String("# "))) {
+                title.remove(0, 2);
+            }
+            auto *item = new QListWidgetItem(title, documents);
+            item->setData(Qt::UserRole, fileName);
+        }
+        layout->addWidget(documents, 0, 0);
+        layout->addWidget(browser, 0, 1);
+        layout->setColumnStretch(0, 1);
+        layout->setColumnStretch(1, 4);
+        connect(documents, &QListWidget::currentRowChanged, dialog,
+                [documents, browser](int row) {
+            auto *item = documents->item(row);
+            if (item == nullptr) {
+                return;
+            }
+            QFile documentFile(QStringLiteral(":/docs/")
+                               + item->data(Qt::UserRole).toString());
+            if (documentFile.open(QIODevice::ReadOnly)) {
+                browser->setMarkdown(QString::fromUtf8(documentFile.readAll()));
+            }
+        });
+        if (documents->count() > 0) {
+            documents->setCurrentRow(0);
+        }
+        auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, dialog);
+        connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::close);
+        connect(buttons, &QDialogButtonBox::clicked, dialog, &QDialog::close);
+        layout->addWidget(buttons, 1, 0, 1, 2);
+        dialog->show();
+    });
     auto *aboutAction = helpMenu->addAction(tr("&About Contest Logger"));
     aboutAction->setObjectName(QStringLiteral("aboutAction"));
     connect(aboutAction, &QAction::triggered, this, [this] {
