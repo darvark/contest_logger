@@ -132,7 +132,10 @@ private:
 void loadHamlibBackends()
 {
     static std::once_flag backendsLoaded;
-    std::call_once(backendsLoaded, [] { rig_load_all_backends(); });
+    std::call_once(backendsLoaded, [] {
+        rig_set_debug(RIG_DEBUG_NONE);
+        rig_load_all_backends();
+    });
 }
 
 int collectRadioModel(const struct rig_caps *caps, rig_ptr_t data)

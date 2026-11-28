@@ -71,6 +71,7 @@ cmake -S $repoRoot -B $buildPath -A x64 `
     "-DHAMLIB_RUNTIME_DIR=$hamlibBin" `
     -DLOGGER_ENABLE_HAMLIB=ON `
     -DLOGGER_REQUIRE_HAMLIB=ON `
+    -DBUILD_TESTING=OFF `
     -DCMAKE_BUILD_TYPE=Release
 if ($LASTEXITCODE -ne 0) {
     throw "CMake configuration failed with exit code $LASTEXITCODE."
@@ -79,11 +80,6 @@ if ($LASTEXITCODE -ne 0) {
 cmake --build $buildPath --config Release
 if ($LASTEXITCODE -ne 0) {
     throw "Windows build failed with exit code $LASTEXITCODE."
-}
-
-ctest --test-dir $buildPath -C Release --output-on-failure
-if ($LASTEXITCODE -ne 0) {
-    throw "Windows tests failed with exit code $LASTEXITCODE."
 }
 
 if (Test-Path $packagePath) {

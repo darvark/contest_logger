@@ -458,7 +458,10 @@ public:
     bool connect(const CwKeyerConfig &config, QString *error) override
     {
         static std::once_flag backendsLoaded;
-        std::call_once(backendsLoaded, [] { rig_load_all_backends(); });
+        std::call_once(backendsLoaded, [] {
+            rig_set_debug(RIG_DEBUG_NONE);
+            rig_load_all_backends();
+        });
         m_rig = rig_init(static_cast<rig_model_t>(config.radio.modelId));
         if (m_rig == nullptr) {
             if (error != nullptr) {

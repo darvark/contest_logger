@@ -45,8 +45,7 @@ class QListWidget;
 class QEvent;
 class QDockWidget;
 class QCloseEvent;
-class QCompleter;
-class QStringListModel;
+class QResizeEvent;
 class QWidget;
 
 namespace logger {
@@ -62,6 +61,7 @@ public:
 protected:
     void closeEvent(QCloseEvent *event) override;
     void changeEvent(QEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
 
 private slots:
     void configureOperator();
@@ -100,7 +100,6 @@ private slots:
     void importCtyDat();
     void restoreSupportDataVersion();
     void updateCallLookup(int vfo);
-    void rebuildCallCompleters();
     void updateSentReportForMode(int vfo);
     void resetWindowLayout();
     void logQso();
@@ -211,6 +210,8 @@ private:
                             const QString &fallback, bool sent) const;
     const ContestDefinition *activeDefinition() const;
 
+    void updateBandmapColumnWidths();
+
     SqliteRepository &m_repository;
     std::function<void()> m_retranslateUi;
     N1mmUdpBroadcaster m_n1mmBroadcaster;
@@ -252,8 +253,6 @@ private:
     QLabel *m_radioLabel = nullptr;
     QLabel *m_dupeLabels[2]{};
     QLineEdit *m_callsignEdits[2]{};
-    QCompleter *m_callCompleters[2]{};
-    QStringListModel *m_callCompleterModels[2]{};
     QLabel *m_callInfoLabels[2]{};
     QLabel *m_workedBandLabels[2]{};
     QLabel *m_entryHeaders[2]{};
@@ -304,18 +303,25 @@ private:
     QSet<QString> m_workedMultiplierKeys;
     ContestScore m_score;
     mutable QHash<QString, QMap<QString, QString>> m_ctyCache;
+    QHash<QString, int> m_bandmapAzimuths;
+    QString m_bandmapAzimuthGrid;
     int m_scorePoints = 0;
     int m_scoreMultipliers = 0;
     QTableWidget *m_bandmap = nullptr;
     QTableWidget *m_radioABandmap = nullptr;
     QTableWidget *m_clusterLog = nullptr;
     bool m_dxClusterConnected = false;
+    bool m_spotRefreshPending = false;
+    QTimer *m_spotTuneTimer = nullptr;
+    int m_pendingSpotTuneRadio = -1;
+    int m_pendingSpotTuneVfo = -1;
+    qint64 m_pendingSpotTuneFrequencyHz = 0;
+    QString m_pendingSpotTuneCallsign;
     QComboBox *m_bandmapBandFilter = nullptr;
     QComboBox *m_bandmapModeFilter = nullptr;
     QComboBox *m_bandmapContinentFilter = nullptr;
     QComboBox *m_clusterConnectionSelector = nullptr;
     QLineEdit *m_clusterCommandInput = nullptr;
-    QLineEdit *m_spotBlacklistEdit = nullptr;
     QCheckBox *m_hideWorkedSpots = nullptr;
     QCheckBox *m_onlyNewMultiplierSpots = nullptr;
     QLabel *m_clusterLabel = nullptr;

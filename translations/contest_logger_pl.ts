@@ -97,6 +97,7 @@ Autor: %3</translation></message>
     <message><source>Call</source><translation>Znak</translation></message>
     <message><source>Age</source><translation>Wiek</translation></message>
     <message><source>Spotter</source><translation>Zgłaszający</translation></message>
+    <message><source>Azimuth</source><translation>Azymut</translation></message>
     <message><source>Source</source><translation>Źródło</translation></message>
     <message><source>Comment</source><translation>Komentarz</translation></message>
     <message><source>Active band</source><translation>Aktywne pasmo</translation></message>
@@ -106,6 +107,7 @@ Autor: %3</translation></message>
     <message><source>Unknown</source><translation>Nieznany</translation></message>
     <message><source>Frequency</source><translation>Częstotliwość</translation></message>
     <message><source>Newest first</source><translation>Najnowsze najpierw</translation></message>
+    <message><source>Sort spots by frequency, time, or azimuth.</source><translation>Sortuj spoty po częstotliwości, czasie lub azymucie.</translation></message>
     <message><source>Hide worked</source><translation>Ukryj zaliczone</translation></message>
     <message><source>Tune</source><translation>Strojenie</translation></message>
     <message><source>kHz</source><translation>kHz</translation></message>

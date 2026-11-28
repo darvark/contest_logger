@@ -23,10 +23,19 @@ zaimplementowanych funkcji znajduje się w [FUNKCJONALNOSCI.md](FUNKCJONALNOSCI.
 
 ## Budowanie i testy
 
+Wersja Release bez testów:
+
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-ctest --test-dir build --output-on-failure
+cmake --preset release
+cmake --build --preset release
+```
+
+Wersja Debug z testami:
+
+```sh
+cmake --preset debug
+cmake --build --preset debug
+ctest --test-dir build/debug -C Debug --output-on-failure
 ```
 
 Przy pierwszym uruchomieniu aplikacja tworzy katalog danych wyznaczony przez

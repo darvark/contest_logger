@@ -155,7 +155,7 @@ Okna narzędziowe (docki; można je przesuwać, odłączać i ukrywać w menu
 | **Needed QSO / Mult** | Dla każdej kombinacji pasma i emisji pokazuje liczbę różnych aktualnych spotów będących nowym QSO oraz liczbę nowych mnożników. Kliknięcie wiersza ustawia filtry bandmapy. |
 | **Check partial** | Znaki pasujące do fragmentu wpisanego znaku z Master.SCP/MASTER.CPY, call history i logu. Biały — nowy, zielony — zrobiony na innym paśmie/emisji, czerwony — dubel, pogrubiony — dokładne trafienie. Kliknięcie wstawia znak do pola Call. Pole Call pokazuje też podpowiedzi dla wpisanego prefiksu; tekst zmienia się dopiero po wybraniu sugestii. |
 | **Contest info** | Opis aktywnej definicji: pasma, emisje, wymiana, punktacja, mnożniki, klucz dubli. |
-| **Bandmap** | Spoty: filtr pasma (aktywne/wszystkie/konkretne), emisji i kontynentu, blacklistę znaków stacji/spotterów, **New mult only**, sortowanie (częstotliwość/najnowsze), **Hide worked**, **Tune**. Powtórzone spoty są agregowane osobno dla znaku, pasma i emisji; źródła i liczba raportów są widoczne w kolumnie Source. Kolumny `kHz, Call, Age, Spotter, Source, Comment`. Pomarańczowy — spot najbliższy częstotliwości radia, szary — zrobiony. |
+| **Bandmap** | Spoty: filtr pasma (aktywne/wszystkie/konkretne), emisji i kontynentu, blacklistę znaków stacji/spotterów, **New mult only**, sortowanie po częstotliwości, czasie lub azymucie, **Hide worked**, **Tune**. Spoty bez znanego azymutu trafiają na koniec sortowania azymutem. Powtórzone spoty są agregowane osobno dla znaku, pasma i emisji. Kolumny `kHz, Call, Age, Azimuth`. Pomarańczowy — spot najbliższy częstotliwości radia, szary — zrobiony. |
 | **Rate** | QSO/h z ostatnich 10 i 100 QSO, liczba QSO z ostatnich 60 i 10 minut, suma QSO, prędkość CW oraz wykres liczby QSO w kolejnych 5-minutowych przedziałach ostatniej godziny. Zawiera też podsumowanie QSO/punktów/mnożników per pasmo i emisja. |
 | **Summary** | Tabela per pasmo: QSO, punkty, mnożniki, średnia; wiersz TOTAL i **FINAL SCORE**. |
 | **DX Cluster announcements** | Surowa, chronologiczna lista ogłoszeń clustera; dwuklik — przejście do spotu. |
@@ -361,11 +361,15 @@ ponowne łączenie (odstęp rosnący do 30 s). Aby pracować z kilkoma clusteram
 wybierz **Radio → DX cluster…** dla każdego serwera; aktywne połączenie dla
 wysyłania wybiera się nad listą ogłoszeń. **Radio → Disconnect DX cluster**
 rozłącza wszystkie połączenia. Lista skonfigurowanych hostów jest zapisywana
-i ponownie łączona przy następnym uruchomieniu. Kolumna **Source** wskazuje
-host i port pochodzenia spotu; lokalny skimmer udostępniający zgodny strumień
+i ponownie łączona przy następnym uruchomieniu. Kolumna **Source** w panelu
+ogłoszeń wskazuje host i port pochodzenia spotu; lokalny skimmer udostępniający zgodny strumień
 Telnet można dodać tak samo jak cluster. Bandmapa scala powtórzenia według
-znaku i pasma, zachowując najnowszy spot (oraz jego źródło); panel ogłoszeń
+znaku, pasma i emisji, zachowując najnowszy spot; panel ogłoszeń
 zachowuje każde zgłoszenie z każdego połączenia.
+
+Kolumna **Azimuth** pokazuje kierunek od lokatora własnej stacji do położenia
+prefiksu z `wl_cty.dat`. Bez poprawnego lokatora lub danych CTY pozostaje pusta;
+jest to kierunek przybliżony, niekoniecznie dokładne położenie stacji.
 
 Pole nad ogłoszeniami wysyła pojedyncze komendy do wybranego połączenia, np.
 `SH/DX` albo spot `DX W1AW 14025.0 CQ TEST`. Komenda nie może zawierać znaków

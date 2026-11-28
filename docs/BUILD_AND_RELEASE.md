@@ -7,10 +7,18 @@ W systemie Ubuntu zainstaluj zależności i zbuduj aplikację:
 ```sh
 sudo apt install cmake ninja-build g++ qt6-base-dev qt6-tools-dev qt6-l10n-tools \
   libqt6sql6-sqlite libyaml-cpp-dev libhamlib-dev
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-ctest --test-dir build --output-on-failure
-cmake --install build --prefix package
+cmake --preset release
+cmake --build --preset release
+cmake --install build/release --config Release --prefix package
+```
+
+Preset `release` nie buduje testów. Aby zbudować konfigurację Debug z testami
+i je uruchomić:
+
+```sh
+cmake --preset debug
+cmake --build --preset debug
+ctest --test-dir build/debug -C Debug --output-on-failure
 ```
 
 Hamlib jest opcjonalna. Aby jawnie zbudować program bez niej:
@@ -70,14 +78,15 @@ Budowanie odbywa się z uprawnieniami bieżącego użytkownika. Tylko opcja
 proces działa jako root). Bez niej brakujące narzędzia i biblioteki powodują
 komunikat o błędzie, a skrypt nie zmienia systemu. Domyślnie Hamlib jest
 wymagana, aby pakowanie nie pomijało po cichu sprzętowej obsługi CAT/CW.
+Skrypty pakujące budują konfigurację Release bez testów; testy można uruchomić
+osobno w konfiguracji Debug opisanej powyżej.
 
 Opcje skryptu:
 
 - `--format auto|deb|rpm|slackware` — automatyczny wybór na podstawie
   `/etc/os-release`; jawny format musi pasować do dystrybucji hosta.
 - `--no-hamlib` — celowe pominięcie obsługi Hamlib i zależności budowania.
-- `--skip-tests` — pominięcie kompilacji i uruchamiania testów (domyślnie
-  testy są wykonywane).
+- `--skip-tests` — zachowane dla zgodności; testy są zawsze pomijane.
 - `--build-dir PATH`, `--output-dir PATH` — ścieżki względne względem
   bieżącego katalogu powłoki lub bezwzględne. Domyślnie
   `build-package-<format>` oraz `packages/<format>`.
@@ -87,8 +96,8 @@ Opcje skryptu:
 - `--help` — wyświetla pomoc.
 
 Slackware wymaga CMake >= 3.21, kompilatora C++20 (`gcc-g++`), `make` (lub
-Ninja), Qt >= 6.2 (`qt6`, w tym plików deweloperskich, Qt Test dla domyślnej
-konfiguracji testów, wtyczki QSQLITE i wtyczek platformy), yaml-cpp >= 0.7,
+Ninja), Qt >= 6.2 (`qt6`, w tym plików deweloperskich, wtyczki QSQLITE
+i wtyczek platformy), yaml-cpp >= 0.7,
 plików deweloperskich i wykonawczych Hamlib, GNU tar i xz. Oficjalne pakiety
 instaluj z pasującego wydania Slackware przez `slackpkg`; bibliotek
 niedostępnych w tym wydaniu niezbędne będzie zbudowanie wraz z ich zależnościami.
@@ -108,7 +117,7 @@ CMake i vcpkg. Port Hamlib w vcpkg nie obsługuje tripletu MSVC `x64-windows`.
 Pobierz więc pakiet Hamlib dla Windows zawierający nagłówki, bibliotekę DLL
 i plik `.def`. Skrypt tworzy bibliotekę importową MSVC na podstawie `.def`,
 instaluje yaml-cpp przez vcpkg, wymaga Hamlib podczas konfiguracji, buduje
-i testuje program, wdraża Qt oraz biblioteki wykonawcze, sprawdza obecność
+i buduje program w konfiguracji Release bez testów, wdraża Qt oraz biblioteki wykonawcze, sprawdza obecność
 DLL Hamlib i tworzy archiwum ZIP:
 
 ```powershell

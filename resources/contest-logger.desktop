@@ -3,6 +3,7 @@ Type=Application
 Name=Contest Logger
 Comment=Amateur radio contest logging
 Exec=contest_logger
+Icon=contest-logger
 Terminal=false
 Categories=Utility;
 StartupNotify=true

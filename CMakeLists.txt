@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(ContestLogger
-    VERSION 0.1.0
+    VERSION 0.2.0
     DESCRIPTION "Cross-platform amateur radio contest logger"
     LANGUAGES CXX
 )
@@ -174,6 +174,9 @@ endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     install(FILES resources/contest-logger.desktop
         DESTINATION share/applications
+    )
+    install(FILES resources/contest-logger.svg
+        DESTINATION share/icons/hicolor/scalable/apps
     )
 endif()
 install(DIRECTORY contests/examples/

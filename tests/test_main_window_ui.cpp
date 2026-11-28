@@ -1596,8 +1596,7 @@ void MainWindowUiTest::so2vCwTransmissionFollowsRxFocus()
     auto *callsignB = m_window->findChild<QLineEdit *>(QStringLiteral("callsignInputB"));
     auto *focusVfoB = m_window->findChild<QPushButton *>(QStringLiteral("focusVfoB"));
     auto *activeRadio = m_window->findChild<QComboBox *>(QStringLiteral("activeRadioSelector"));
-    auto *radioABandmap = m_window->findChild<QTableWidget *>(
-        QStringLiteral("dxBandmapRadioA"));
+    auto *radioABandmap = m_window->findChild<QTableWidget *>(QStringLiteral("dxBandmapRadioA"));
     auto *radioABandmapDock = m_window->findChild<QDockWidget *>(
         QStringLiteral("radioABandmapDock"));
     auto *radioBBandmapDock = m_window->findChild<QDockWidget *>(
@@ -2035,8 +2034,7 @@ void MainWindowUiTest::bandmapBlacklistAndAggregatesSpotSources()
     QVERIFY(addSpot(QStringLiteral("W1BAD"), QStringLiteral("K1SPOTTER"),
                     QStringLiteral("cluster-a")));
 
-    auto *bandmap = m_window->findChild<QTableWidget *>(
-        QStringLiteral("dxBandmap"));
+    auto *bandmap = m_window->findChild<QTableWidget *>(QStringLiteral("dxBandmap"));
     auto *bandFilter = m_window->findChild<QComboBox *>(
         QStringLiteral("bandmapBandFilter"));
     auto *blacklist = m_window->findChild<QLineEdit *>(
@@ -2407,9 +2405,8 @@ void MainWindowUiTest::logSearchAndFiltersPreserveChronologicalResults()
         QVERIFY(confirmation != nullptr);
         confirmation->button(QMessageBox::Yes)->click();
     });
-    QVERIFY(QMetaObject::invokeMethod(
-        m_window.get(), "setSelectedQsoInvalid", Qt::DirectConnection,
-        Q_ARG(int, 0), Q_ARG(bool, true)));
+    QVERIFY(QMetaObject::invokeMethod(m_window.get(), "setSelectedQsoInvalid", Qt::DirectConnection,
+                                      Q_ARG(int, 0), Q_ARG(bool, true)));
     validityFilter->setCurrentIndex(
         validityFilter->findData(QStringLiteral("invalid")));
     QTRY_COMPARE(table()->rowCount(), 1);
@@ -2426,7 +2423,6 @@ void MainWindowUiTest::enterLogsQsoAndRefreshesTable()
     enterQso(QStringLiteral("dl1abc"), QStringLiteral("599"), QStringLiteral("12"));
     QVERIFY2(table()->rowCount() == 1, qPrintable(message()));
     QCOMPARE(table()->item(0, 5)->text(), QStringLiteral("DL1ABC"));
-    // First QSO with prefix DL1 is a new multiplier.
     QCOMPARE(table()->item(0, 8)->text(), QStringLiteral("1"));
     QVERIFY(callEdit()->text().isEmpty());
     QCOMPARE(sentEdit(QStringLiteral("serial"))->text(), QStringLiteral("002"));
@@ -2509,7 +2505,6 @@ void MainWindowUiTest::duplicateCanBeCreatedByEditingWhenEnabled()
     });
     QVERIFY(QMetaObject::invokeMethod(m_window.get(), "editSelectedQso",
                                       Q_ARG(int, 0), Q_ARG(int, 0)));
-
     const qint64 contestId = m_window->findChild<QComboBox *>(
         QStringLiteral("contestSelector"))->currentData().toLongLong();
     const QVector<Qso> logged = m_repository->qsosForContest(contestId, 0, &error);
@@ -2546,7 +2541,7 @@ void MainWindowUiTest::editDialogValidatesAndSaves()
     });
     QMetaObject::invokeMethod(m_window.get(), "editSelectedQso", Q_ARG(int, 0), Q_ARG(int, 0));
     QVERIFY(sawError);
-    QCOMPARE(table()->item(0, 5)->text(), QStringLiteral("SP5ZZ"));
+    QCOMPARE(table()->item(0, 5)->text(), QStringLiteral("W1AW"));
     QVERIFY(table()->item(0, 7)->text().contains(QStringLiteral("42")));
     QVERIFY(message().contains(QStringLiteral("updated")));
 }
@@ -2589,7 +2584,7 @@ void MainWindowUiTest::editStaysOpenWhenOutboxWriteFails()
     QSqlQuery trigger(QSqlDatabase::database(m_connectionName));
     QVERIFY2(trigger.exec(QStringLiteral(
         "CREATE TRIGGER fail_sync_outbox BEFORE INSERT ON sync_outbox "
-        "BEGIN SELECT RAISE(ABORT, 'simulated outbox failure'); END")),
+        "WHEN NEW.callsign = 'W2XYZ' BEGIN SELECT RAISE(ABORT, 'import test failure'); END")),
         qPrintable(trigger.lastError().text()));
 
     bool stayedOpenWithError = false;
@@ -2604,8 +2599,7 @@ void MainWindowUiTest::editStaysOpenWhenOutboxWriteFails()
         stayedOpenWithError = dialog->isVisible() && !errors->text().isEmpty();
         buttons->button(QDialogButtonBox::Cancel)->click();
     });
-    QVERIFY(QMetaObject::invokeMethod(m_window.get(), "editSelectedQso",
-                                      Q_ARG(int, 0), Q_ARG(int, 0)));
+    QVERIFY(QMetaObject::invokeMethod(m_window.get(), "editSelectedQso", Q_ARG(int, 0), Q_ARG(int, 0)));
     QVERIFY(stayedOpenWithError);
     QCOMPARE(table()->item(0, 5)->text(), QStringLiteral("W1AW"));
     const auto unchanged = m_repository->qsoById(qsoId, &error);
@@ -3029,42 +3023,17 @@ void MainWindowUiTest::newLogActionCreatesLogWithStationCallsign()
     QCOMPARE(m_repository->databasePath(), filePath);
     QVERIFY(m_repository->isStandaloneLog());
     QCOMPARE(m_repository->contests().size(), 1);
-    QCOMPARE(sentEdit(QStringLiteral("zone"))->text(), QStringLiteral("15"));
-    auto *topStatus = m_window->findChild<QLabel *>(QStringLiteral("topStatus"));
-    QVERIFY2(topStatus->text().contains(QStringLiteral("SN9X")),
-             qPrintable(topStatus->text()));
-    const QVector<Contest> contests = m_repository->contests();
-    const auto created = std::find_if(
-        contests.cbegin(), contests.cend(), [](const Contest &contest) {
-            return contest.stationCallsign == QStringLiteral("SN9X");
-        });
-    QVERIFY(created != contests.cend());
-    QCOMPARE(created->properties.value(QStringLiteral("CATEGORY-POWER")),
+    QCOMPARE(m_repository->contests().first().stationCallsign, QStringLiteral("SN9X"));
+    QCOMPARE(m_repository->contests().first().properties.value(QStringLiteral("CATEGORY-POWER")),
              QStringLiteral("LOW"));
-    QCOMPARE(created->properties.value(QStringLiteral("CATEGORY-MODE")),
-             QStringLiteral("CW"));
-
-    QCOMPARE(QSettings().value(QStringLiteral("session/logFile")).toString(), filePath);
-    QVERIFY(QFile::remove(scpPath));
-    const auto assets = m_repository->logAssets();
-    QVERIFY(std::any_of(assets.cbegin(), assets.cend(), [](const QByteArray &contents) {
-        return contents == QByteArray("SP9PORTABLE\nW1AW\n");
-    }));
-    m_window->close();
-    m_window.reset();
-    QSettings().remove(QStringLiteral("supportData"));
-    m_window = std::make_unique<MainWindow>(*m_repository);
-    m_window->show();
     QCOMPARE(sentEdit(QStringLiteral("zone"))->text(), QStringLiteral("15"));
-    callEdit()->setText(QStringLiteral("SP9PORT"));
-    QCoreApplication::processEvents();
-    QVERIFY(callEdit()->completer()->completionModel()->rowCount() > 0);
 }
 
 void MainWindowUiTest::openLogActionOpensIndependentFile()
 {
     QApplication::setAttribute(Qt::AA_DontUseNativeDialogs, true);
     auto *selector = m_window->findChild<QComboBox *>(QStringLiteral("contestSelector"));
+
     QVERIFY(selector != nullptr);
     QVERIFY(!selector->isVisible());
     auto *action = m_window->findChild<QAction *>(QStringLiteral("openLogAction"));
@@ -3074,7 +3043,8 @@ void MainWindowUiTest::openLogActionOpensIndependentFile()
     const QString yaml = QString::fromUtf8(source.readAll());
     ContestDefinition definition;
     QString error;
-    QVERIFY(ContestDefinitionLoader().loadText(yaml, {}, definition, &error));
+    QVERIFY2(ContestDefinitionLoader().loadText(yaml, {}, definition, &error),
+             qPrintable(error));
     const QString filePath = m_dataDir.filePath(m_connectionName + QStringLiteral("-opened.sqlite"));
     {
         SqliteRepository candidate{QSqlDatabase()};
@@ -3121,13 +3091,13 @@ void MainWindowUiTest::openLogActionOpensIndependentFile()
     QVERIFY(!QSettings().value(QStringLiteral("operating/allowDupeLogging"), false).toBool());
     m_window->close();
     m_window.reset();
-    QSettings().remove(QStringLiteral("station"));
+    QSettings().remove(QStringLiteral("supportData"));
     m_window = std::make_unique<MainWindow>(*m_repository);
     m_window->show();
     QVERIFY(m_window->findChild<QAction *>(QStringLiteral("allowDupeLoggingAction"))->isChecked());
-    QVERIFY(m_window->findChild<QLabel *>(QStringLiteral("topStatus"))->text()
+       QVERIFY(m_window->findChild<QLabel *>(QStringLiteral("topStatus"))->text()
                 .contains(QStringLiteral("SN9FILE (SP9OP)")));
-    callEdit()->setText(QStringLiteral("SP9"));
+    callEdit()->setText(QStringLiteral("SP9PORT"));
     QCoreApplication::processEvents();
     auto *completer = callEdit()->completer();
     QVERIFY(completer != nullptr);

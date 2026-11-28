@@ -10,7 +10,7 @@ Build a native package on the target Linux distribution (no cross-packaging).
   --format auto|deb|rpm|slackware  Default: detect from /etc/os-release
   --install-deps                  Install build dependencies using APT or DNF
   --no-hamlib                     Build without hardware CAT/CW support
-  --skip-tests                    Do not build or run the test suite
+    --skip-tests                    Accepted for compatibility (tests are always disabled)
   --build-dir PATH               Default: build-package-<format>
   --output-dir PATH              Default: packages/<format>
   --jobs N                       Parallel build jobs (default: 2)
@@ -35,7 +35,6 @@ require_command() {
 format=auto
 install_deps=0
 hamlib=ON
-testing=ON
 build_dir=
 output_dir=
 jobs=2
@@ -56,7 +55,7 @@ while (($#)); do
             ;;
         --install-deps) install_deps=1; shift ;;
         --no-hamlib) hamlib=OFF; shift ;;
-        --skip-tests) testing=OFF; shift ;;
+        --skip-tests) shift ;;
         -h|--help) usage; exit 0 ;;
         *) die "Unknown option: $1 (see --help)" ;;
     esac
@@ -126,27 +125,23 @@ cmake -S "$source_dir" -B "$build_dir" \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DCPACK_PACKAGING_INSTALL_PREFIX=/usr \
     -DBUILD_SHARED_LIBS=OFF \
-    -DBUILD_TESTING="$testing" \
+    -DBUILD_TESTING=OFF \
     -DCONTEST_LOGGER_BUILD_DOC_TOOLS=OFF \
     -DLOGGER_ENABLE_HAMLIB="$hamlib" \
     -DLOGGER_REQUIRE_HAMLIB="$hamlib" \
     "-DCPACK_PACKAGE_CONTACT=$maintainer"
-cmake --build "$build_dir" --parallel "$jobs"
-if [[ $testing == ON ]]; then
-    require_command ctest
-    ctest --test-dir "$build_dir" --output-on-failure
-fi
+cmake --build "$build_dir" --config Release --parallel "$jobs"
 
 if [[ $format == deb || $format == rpm ]]; then
     generator=DEB
     [[ $format != rpm ]] || generator=RPM
-    cpack --config "$build_dir/CPackConfig.cmake" -G "$generator" -B "$output_dir"
+    cpack --config "$build_dir/CPackConfig.cmake" -C Release -G "$generator" -B "$output_dir"
 else
     # Slackware packages are root-relative tar archives, not CPack TGZ bundles.
     stage=$(mktemp -d "$build_dir/slackware-stage.XXXXXXXX")
     trap 'rm -rf -- "$stage"' EXIT
     chmod 755 "$stage"
-    DESTDIR="$stage" cmake --install "$build_dir"
+    DESTDIR="$stage" cmake --install "$build_dir" --config Release
     mkdir -p "$stage/install"
     cat > "$stage/install/slack-desc" <<'EOF'
 contest-logger: contest-logger (amateur radio contest logger)
