@@ -3,6 +3,14 @@
 <TS version="2.1" language="pl_PL" sourcelanguage="en_US">
 <context>
     <name>logger::MainWindow</name>
+    <message><source>Rescore contest...</source><translation>Przelicz wynik zawodów...</translation></message>
+    <message><source>Select a log with a contest definition first.</source><translation>Najpierw wybierz log z definicją zawodów.</translation></message>
+    <message><source>Unable to rescore contest</source><translation>Nie można przeliczyć wyniku zawodów</translation></message>
+    <message><source>Rescoring is unavailable for synchronized or hosted logs.</source><translation>Przeliczanie jest niedostępne dla logów synchronizowanych lub udostępnianych przez serwer.</translation></message>
+    <message><source>Country or zone data is missing for %1 or its station. Load an up-to-date wl_cty.dat and check the callsigns.</source><translation>Brakuje danych kraju lub strefy dla %1 albo własnej stacji. Wczytaj aktualny wl_cty.dat i sprawdź znaki.</translation></message>
+    <message><source>Rescore contest</source><translation>Przelicz wynik zawodów</translation></message>
+    <message><source>Recalculate points for %1 QSOs using the current contest rules? Existing QSO points will be replaced.</source><translation>Przeliczyć punkty dla %1 QSO według aktualnych reguł zawodów? Dotychczasowe punkty QSO zostaną zastąpione.</translation></message>
+    <message><source>Contest rescored: %1 QSO points updated.</source><translation>Przeliczono zawody: zaktualizowano punkty %1 QSO.</translation></message>
     <message><source>Unable to export diagnostics</source><translation>Nie można wyeksportować diagnostyki</translation></message>
     <message><source>Invalid stored payload for operation %1: %2</source><translation>Nieprawidłowe zapisane dane operacji %1: %2</translation></message>
     <message><source>Expected a QSO object.</source><translation>Oczekiwano obiektu QSO.</translation></message>

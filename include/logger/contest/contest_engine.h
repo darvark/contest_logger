@@ -27,6 +27,9 @@ public:
     ContestScore score(const ContestDefinition &definition,
                        const QVector<Qso> &qsos,
                        const MultiplierResolver &resolver = {}) const;
+    QVector<Qso> rescore(const ContestDefinition &definition,
+                         const QVector<Qso> &qsos,
+                         const MultiplierResolver &resolver = {}) const;
     int nextSerialNumber(const ContestDefinition &definition,
                          const QVector<Qso> &qsos) const;
 
@@ -40,6 +43,12 @@ public:
         std::optional<int> serialNumber = std::nullopt,
         const QMap<QString, QString> &sentExchangeOverrides = {},
         bool allowDuplicate = false) const;
+
+private:
+    ContestScore scoreInternal(const ContestDefinition &definition,
+                               const QVector<Qso> &qsos,
+                               const MultiplierResolver &resolver,
+                               QMap<qint64, int> *rescoredPoints) const;
 };
 
 } // namespace logger

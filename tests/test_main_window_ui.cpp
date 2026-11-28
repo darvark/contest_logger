@@ -129,6 +129,9 @@ private slots:
     void editStaysOpenWhenOutboxWriteFails();
     void deleteQsoUsesConfirmedTombstone();
     void undoLastQsoChangeActionRestoresAuditState();
+    void rescoreContestUpdatesStoredPoints();
+    void rescoreContestRequiresCtyAndUsesIt();
+    void rescoreContestRollsBackOnFailure();
     void serialFollowsStoredMaximum();
     void serverSerialReservationRequiresConnectionAndReservation();
     void newLogDialogRequiresCallsignAndContest();
@@ -2635,6 +2638,141 @@ void MainWindowUiTest::undoLastQsoChangeActionRestoresAuditState()
              qPrintable(error));
     QVERIFY(error.isEmpty());
     QVERIFY(message().contains(QStringLiteral("undone")));
+}
+
+void MainWindowUiTest::rescoreContestUpdatesStoredPoints()
+{
+    const qint64 contestId = m_window->findChild<QComboBox *>(
+        QStringLiteral("contestSelector"))->currentData().toLongLong();
+    Qso qso;
+    qso.contestId = contestId;
+    qso.callsign = QStringLiteral("W1AW");
+    qso.stationCallsign = QStringLiteral("SP9TEST");
+    qso.band = QStringLiteral("20m");
+    qso.mode = QStringLiteral("CW");
+    qso.frequencyHz = 14025000;
+    qso.timestampUtc = QDateTime::currentDateTimeUtc();
+    qso.sentExchange = QStringLiteral("599 001");
+    qso.receivedExchange = QStringLiteral("599 027");
+    qso.points = 9;
+    QString error;
+    QVERIFY2(m_repository->saveQso(qso, &error), qPrintable(error));
+    Qso duplicate = qso;
+    duplicate.id = 0;
+    duplicate.qsoUuid.clear();
+    duplicate.timestampUtc = qso.timestampUtc.addSecs(1);
+    QVERIFY2(m_repository->saveQso(duplicate, &error), qPrintable(error));
+
+    auto *action = m_window->findChild<QAction *>(QStringLiteral("rescoreContestAction"));
+    QVERIFY(action != nullptr);
+    runWhenModalAppears([](QDialog *dialog) {
+        auto *confirmation = qobject_cast<QMessageBox *>(dialog);
+        QVERIFY(confirmation != nullptr);
+        confirmation->button(QMessageBox::Yes)->click();
+    });
+    action->trigger();
+    const auto rescored = m_repository->qsosForContest(contestId, 0, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(rescored.size(), 2);
+    QCOMPARE(m_repository->qsoById(qso.id)->points, 2);
+    QCOMPARE(m_repository->qsoById(duplicate.id)->points, 0);
+    QVERIFY(message().contains(QStringLiteral("rescored")));
+}
+
+void MainWindowUiTest::rescoreContestRequiresCtyAndUsesIt()
+{
+    auto *selector = m_window->findChild<QComboBox *>(QStringLiteral("contestSelector"));
+    const int index = selector->findText(QStringLiteral("CQ WW DX Contest"), Qt::MatchContains);
+    QVERIFY(index >= 0);
+    selector->setCurrentIndex(index);
+    const qint64 contestId = selector->currentData().toLongLong();
+    Qso qso;
+    qso.contestId = contestId;
+    qso.callsign = QStringLiteral("W1AW");
+    qso.stationCallsign = QStringLiteral("SP9TEST");
+    qso.band = QStringLiteral("20m");
+    qso.mode = QStringLiteral("CW");
+    qso.frequencyHz = 14025000;
+    qso.timestampUtc = QDateTime::currentDateTimeUtc();
+    qso.sentExchange = QStringLiteral("599 15");
+    qso.receivedExchange = QStringLiteral("599 05");
+    qso.points = 9;
+    QString error;
+    QVERIFY2(m_repository->saveQso(qso, &error), qPrintable(error));
+
+    auto *action = m_window->findChild<QAction *>(QStringLiteral("rescoreContestAction"));
+    runWhenModalAppears([](QDialog *dialog) {
+        auto *warning = qobject_cast<QMessageBox *>(dialog);
+        QVERIFY(warning != nullptr);
+        QVERIFY(warning->text().contains(QStringLiteral("wl_cty.dat")));
+        warning->accept();
+    });
+    action->trigger();
+    QCOMPARE(m_repository->qsoById(qso.id)->points, 9);
+
+    const QString path = m_dataDir.filePath(QStringLiteral("rescore-cty.dat"));
+    QFile cty(path);
+    QVERIFY(cty.open(QIODevice::WriteOnly));
+    cty.write("Poland: 15: 28: EU: 52: -18: -1: SP:\n SP;\n"
+              "United States: 5: 8: NA: 40: 75: 5: K:\n K,W;\n");
+    cty.close();
+    QSettings().setValue(QStringLiteral("supportData/ctyDat"), path);
+    m_window.reset();
+    m_window = std::make_unique<MainWindow>(*m_repository);
+    m_window->show();
+    selector = m_window->findChild<QComboBox *>(QStringLiteral("contestSelector"));
+    selector->setCurrentIndex(selector->findData(contestId));
+    action = m_window->findChild<QAction *>(QStringLiteral("rescoreContestAction"));
+    runWhenModalAppears([](QDialog *dialog) {
+        auto *confirmation = qobject_cast<QMessageBox *>(dialog);
+        QVERIFY(confirmation != nullptr);
+        confirmation->button(QMessageBox::Yes)->click();
+    });
+    action->trigger();
+    QCOMPARE(m_repository->qsoById(qso.id)->points, 3);
+}
+
+void MainWindowUiTest::rescoreContestRollsBackOnFailure()
+{
+    const qint64 contestId = m_window->findChild<QComboBox *>(
+        QStringLiteral("contestSelector"))->currentData().toLongLong();
+    Qso qso;
+    qso.contestId = contestId;
+    qso.callsign = QStringLiteral("W1AW");
+    qso.stationCallsign = QStringLiteral("SP9TEST");
+    qso.band = QStringLiteral("20m");
+    qso.mode = QStringLiteral("CW");
+    qso.frequencyHz = 14025000;
+    qso.timestampUtc = QDateTime::currentDateTimeUtc();
+    qso.sentExchange = QStringLiteral("599 001");
+    qso.receivedExchange = QStringLiteral("599 027");
+    qso.points = 9;
+    QString error;
+    QVERIFY2(m_repository->saveQso(qso, &error), qPrintable(error));
+    Qso second = qso;
+    second.id = 0;
+    second.qsoUuid.clear();
+    second.callsign = QStringLiteral("W2XYZ");
+    second.timestampUtc = qso.timestampUtc.addSecs(1);
+    QVERIFY2(m_repository->saveQso(second, &error), qPrintable(error));
+    QSqlQuery query(QSqlDatabase::database(m_connectionName));
+    QVERIFY2(query.exec(QStringLiteral(
+        "CREATE TRIGGER fail_rescore BEFORE UPDATE ON qsos "
+        "WHEN NEW.callsign = 'W2XYZ' BEGIN SELECT RAISE(ABORT, 'rescore failure'); END")),
+        qPrintable(query.lastError().text()));
+    runWhenModalAppears([this](QDialog *dialog) {
+        auto *confirmation = qobject_cast<QMessageBox *>(dialog);
+        QVERIFY(confirmation != nullptr);
+        runWhenModalAppears([](QDialog *failure) {
+            auto *messageBox = qobject_cast<QMessageBox *>(failure);
+            QVERIFY(messageBox != nullptr);
+            messageBox->accept();
+        });
+        confirmation->button(QMessageBox::Yes)->click();
+    });
+    m_window->findChild<QAction *>(QStringLiteral("rescoreContestAction"))->trigger();
+    QCOMPARE(m_repository->qsoById(qso.id)->points, 9);
+    QCOMPARE(m_repository->qsoById(second.id)->points, 9);
 }
 
 void MainWindowUiTest::serialFollowsStoredMaximum()

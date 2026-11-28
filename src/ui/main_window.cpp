@@ -1734,6 +1734,9 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent)
         QStringLiteral("restoreContestDefinitionVersionAction"));
     connect(restoreDefinitionAction, &QAction::triggered,
             this, &MainWindow::restoreContestDefinitionVersion);
+        auto *rescoreAction = contestMenu->addAction(tr("Rescore contest..."));
+        rescoreAction->setObjectName(QStringLiteral("rescoreContestAction"));
+        connect(rescoreAction, &QAction::triggered, this, &MainWindow::rescoreContest);
     auto *qtcAction = contestMenu->addAction(tr("Manage WAE QTC..."));
     qtcAction->setObjectName(QStringLiteral("manageQtcAction"));
     connect(qtcAction, &QAction::triggered, this, &MainWindow::manageQtc);
@@ -11616,6 +11619,111 @@ void MainWindow::deleteSelectedQso(int row)
     updateDupeIndicator();
     showOperatorMessage(tr("QSO #%1 with %2 deleted").arg(id).arg(qso->callsign));
     statusBar()->showMessage(tr("QSO #%1 deleted.").arg(id), 3000);
+}
+
+void MainWindow::rescoreContest()
+{
+    const Contest *contest = activeContest();
+    const ContestDefinition *definition = activeDefinition();
+    if (contest == nullptr || definition == nullptr) {
+        showOperatorMessage(tr("Select a log with a contest definition first."), true);
+        return;
+    }
+    QString error;
+    const bool synchronized = m_repository.synchronizationEnabled(contest->logUuid, &error);
+    if (!error.isEmpty()) {
+        QMessageBox::critical(this, tr("Unable to rescore contest"), error);
+        return;
+    }
+    if (m_networkReadOnly || synchronized || m_hostRepository) {
+        QMessageBox::warning(this, tr("Unable to rescore contest"),
+            tr("Rescoring is unavailable for synchronized or hosted logs."));
+        return;
+    }
+    const QVector<Qso> qsos = m_repository.qsosForContest(contest->id, 0, &error);
+    if (!error.isEmpty()) {
+        QMessageBox::critical(this, tr("Unable to rescore contest"), error);
+        return;
+    }
+
+    const QSet<QString> locationKeys{
+        QStringLiteral("country"), QStringLiteral("dxcc"),
+        QStringLiteral("continent"), QStringLiteral("cq_zone"),
+        QStringLiteral("itu_zone"), QStringLiteral("station.country"),
+        QStringLiteral("station.dxcc"), QStringLiteral("station.continent"),
+        QStringLiteral("station.cq_zone"), QStringLiteral("station.itu_zone"),
+        QStringLiteral("same_dxcc"), QStringLiteral("same_country"),
+        QStringLiteral("same_continent"), QStringLiteral("station_class"),
+        QStringLiteral("station.station_class")};
+    QSet<QString> requiredLocationKeys;
+    const auto collectLocationKeys = [&](const QMap<QString, QString> &conditions) {
+        for (auto it = conditions.cbegin(); it != conditions.cend(); ++it) {
+            if (locationKeys.contains(it.key())) {
+                requiredLocationKeys.insert(it.key());
+            }
+        }
+    };
+    for (const QsoPointsRule &rule : definition->qsoPointRules) {
+        collectLocationKeys(rule.when);
+    }
+    for (const MultiplierDefinition &multiplier : definition->multipliers) {
+        collectLocationKeys(multiplier.when);
+        if (locationKeys.contains(multiplier.type)) {
+            requiredLocationKeys.insert(multiplier.type);
+        }
+    }
+    const auto resolver = multiplierResolver();
+    for (const Qso &qso : qsos) {
+        if (qso.invalid) {
+            continue;
+        }
+        const auto resolved = resolver ? resolver(qso) : QMap<QString, QString>{};
+        const QString stationCall = qso.stationCallsign.isEmpty()
+            ? m_station.callsign : qso.stationCallsign;
+        for (const QString &key : std::as_const(requiredLocationKeys)) {
+            const bool missingClassLocation =
+                (key == QStringLiteral("station_class")
+                 && !qso.callsign.endsWith(QStringLiteral("/MM"), Qt::CaseInsensitive)
+                 && !resolved.contains(QStringLiteral("dxcc")))
+                || (key == QStringLiteral("station.station_class")
+                    && !stationCall.endsWith(QStringLiteral("/MM"), Qt::CaseInsensitive)
+                    && !resolved.contains(QStringLiteral("station.dxcc")));
+            if (!resolved.contains(key) || missingClassLocation) {
+                QMessageBox::warning(this, tr("Unable to rescore contest"),
+                    tr("Country or zone data is missing for %1 or its station. "
+                       "Load an up-to-date wl_cty.dat and check the callsigns.")
+                        .arg(qso.callsign));
+                return;
+            }
+        }
+    }
+    if (QMessageBox::question(this, tr("Rescore contest"),
+            tr("Recalculate points for %1 QSOs using the current contest rules? "
+               "Existing QSO points will be replaced.").arg(qsos.size()),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) {
+        return;
+    }
+    const QVector<Qso> rescored = ContestEngine().rescore(*definition, qsos, resolver);
+    int changed = 0;
+    if (!m_repository.withTransaction([&](QString *operationError) {
+            for (qsizetype index = 0; index < qsos.size(); ++index) {
+                if (qsos.at(index).points == rescored.at(index).points) {
+                    continue;
+                }
+                if (!m_repository.updateQso(rescored.at(index), operationError)) {
+                    return false;
+                }
+                ++changed;
+            }
+            return true;
+        }, &error)) {
+        QMessageBox::critical(this, tr("Unable to rescore contest"), error);
+        return;
+    }
+    refreshRecentQsos();
+    refreshBandmap();
+    updateDupeIndicator();
+    showOperatorMessage(tr("Contest rescored: %1 QSO points updated.").arg(changed));
 }
 
 void MainWindow::undoLastQsoChange()

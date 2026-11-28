@@ -514,6 +514,13 @@ Menu **File → Support data**:
 CTY służy do wyświetlania kraju i stref CQ/ITU oraz rozwiązywania mnożników
 DXCC/stref/kontynentów.
 
+**Contest → Rescore contest…** przelicza punkty wszystkich QSO w bieżącym
+lokalnym logu według aktualnej definicji zawodów, chronologicznie uwzględniając
+duplikaty i mnożniki. Dotychczasowe punkty zostają zastąpione po potwierdzeniu.
+Jeśli reguły wymagają danych geograficznych, załaduj aktualny `wl_cty.dat`;
+brak rozpoznania potrzebnego znaku lub strefy blokuje przeliczenie. Operacja
+nie jest dostępna dla logów synchronizowanych ani udostępnianych przez serwer.
+
 ## 11. Eksport Cabrillo 3.0 i ADIF
 
 ### Import ADIF / Cabrillo
@@ -675,6 +682,7 @@ wymianę nadaną i odebraną.
 | | Support data → Call history file… / Master callsign list from file… / Download/update Master.SCP… / wl_cty.dat from file… / Download/update wl_cty.dat… | |
 | | Exit | `Ctrl+Q` |
 | **Contest** | Import YAML definition… | |
+| | Rescore contest… | |
 | | Manage WAE QTC… (profile WAE) | |
 | **Operating** | Wipe QSO entry | `Ctrl+W` |
 | | Switch entry A/B | `Ctrl+Tab` |

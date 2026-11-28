@@ -58,3 +58,29 @@ Szczegółowe porównanie DXLog/N1MM z bieżącą implementacją oraz finalna,
 priorytetyzowana lista prac dla SO1R/SO2V znajdują się w
 [analizie SO1R/SO2V](docs/SO1R_SO2V_ANALYSIS.md). Zakres celowo nie obejmuje
 Advanced SO2R ani pracy wielostacyjnej.
+
+
+## CONTEST SCORE BOARD
+Wniosek: warto najpierw dodać publikowanie wyniku do Contest Online ScoreBoard. Projekt ma już większość potrzebnych danych; większym zadaniem jest poprawne mapowanie zawodów i mnożników, nie samo wysłanie HTTP.
+
+Znalezione serwisy
+
+Serwis	Możliwość integracji
+Contest Online ScoreBoard	Tak. Dokumentacja opisuje XML dynamicresults, POST na https://contestonlinescore.com/post/ i HTTP Basic Auth: znak oraz hasło konta. Odpowiedź zawiera status w JSON; trzeba sprawdzać go obok kodu HTTP.
+HamDash	Tak. API przyjmuje JSON z nazwą zawodów, wynikiem i znakiem. Bezpłatny klucz wydaje operator serwisu; dostępne są zawody testowe TEST. Dokumentacja podaje jednak różne domeny .net i .com oraz nie wyjaśnia nazwy nagłówka klucza, co trzeba z nim potwierdzić.
+Live Contest Score Server	Prawdopodobnie tak. Dokumentacja innego loggera opisuje ten sam format XML i własne identyfikatory zawodów serwisu. Według niej endpoint używa HTTP, więc nie należy wysyłać tam hasła bez potwierdzenia bezpiecznej konfiguracji.
+HAM Score / RTC	Możliwa, ale odrębna integracja: RTC przesyła także QSO do bieżącej weryfikacji. Wymaga kolejki, potwierdzeń oraz obsługi edycji i usuwania. Jest specyfikacja XML RTC; jej szczegółów nie udało mi się odczytać w tym środowisku.
+ContestScope	Wyświetla wyniki publikowane przez loggery, ale nie znalazłem publicznego API bezpośredniego wysyłania ani potwierdzenia dokładnej ścieżki z naszego loggera.
+Station Master Cloud	Wyświetla wyniki ze Station Master Pro; nie znalazłem publicznego API dla innych loggerów.
+3830 Scores	Służy przede wszystkim do deklarowania wyniku po zawodach, przez formularze, a nie do typowego raportowania live.
+Co trzeba dodać w projekcie
+
+contest_definition.h:103 zawiera QSO, punkty, mnożniki i wynik; są też dane stacji i kategorie. main_window.cpp:9776 przelicza już wynik po odświeżeniu logu. Obecny n1mm_udp_broadcaster.cpp:100 wysyła pojedyncze QSO przez UDP, więc nie zastępuje publikacji wyniku przez HTTPS.
+
+Najważniejsze prace:
+
+Zbudować migawkę wyniku i adapter XML, z mapowaniem identyfikatorów zawodów oraz typów mnożników zgodnie z listą serwisu. Nazwa Cabrillo nie zawsze wystarczy.
+Uzupełnić rozbicie pasmo × emisja: obecny model przechowuje te przekroje osobno. Mnożniki grupowane tylko według typu mogą też wymagać dokładniejszego rozróżnienia.
+Dodać asynchroniczne wysyłanie, status, ponawianie i ustawienia. Hasło można przechowywać przez istniejący secret_store.cpp:84. W konfiguracji wielostanowiskowej powinien publikować jeden wyznaczony klient ze wspólnego stanu logu.
+Przetestować sumy i rozbicia, duplikaty, edycje, QTC, błędy serwera oraz nieobsługiwane zawody. Wynik online nie zastępuje wysłania logu organizatorowi.
+Score Distributor deklaruje przekazywanie wyników do kilku scoreboardów, lecz informacje o współpracy serwerów zmieniały się; komunikat z 2018 r. opisuje jej ograniczenie. Nie zakładałbym więc, że jedna publikacja zawsze trafi wszędzie.

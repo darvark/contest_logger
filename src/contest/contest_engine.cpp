@@ -422,6 +422,27 @@ ContestScore ContestEngine::score(const ContestDefinition &definition,
                                   const QVector<Qso> &qsos,
                                   const MultiplierResolver &resolver) const
 {
+    return scoreInternal(definition, qsos, resolver, nullptr);
+}
+
+QVector<Qso> ContestEngine::rescore(const ContestDefinition &definition,
+                                   const QVector<Qso> &qsos,
+                                   const MultiplierResolver &resolver) const
+{
+    QMap<qint64, int> points;
+    scoreInternal(definition, qsos, resolver, &points);
+    QVector<Qso> rescored = qsos;
+    for (Qso &qso : rescored) {
+        qso.points = points.value(qso.id, 0);
+    }
+    return rescored;
+}
+
+ContestScore ContestEngine::scoreInternal(const ContestDefinition &definition,
+                                          const QVector<Qso> &qsos,
+                                          const MultiplierResolver &resolver,
+                                          QMap<qint64, int> *rescoredPoints) const
+{
     ContestScore result;
     QVector<Qso> ordered = qsos;
     std::stable_sort(ordered.begin(), ordered.end(), [](const Qso &left, const Qso &right) {
@@ -459,8 +480,11 @@ ContestScore ContestEngine::score(const ContestDefinition &definition,
         scoreFacts.insert(QStringLiteral("new_multiplier"),
                           hasNewMultiplier ? QStringLiteral("true")
                                            : QStringLiteral("false"));
-        const int points = qso.points > 0
+        const int points = rescoredPoints == nullptr && qso.points > 0
             ? qso.points : pointsForQso(definition, qso, scoreFacts);
+        if (rescoredPoints != nullptr) {
+            rescoredPoints->insert(qso.id, points);
+        }
         int qtcPoints = 0;
         if (definition.id.startsWith(QStringLiteral("wae-"), Qt::CaseInsensitive)
             || definition.cabrilloContest.startsWith(

@@ -106,6 +106,7 @@ private slots:
     void editSelectedQso(int row, int column);
     void deleteSelectedQso(int row);
     void undoLastQsoChange();
+    void rescoreContest();
     void setSelectedQsoInvalid(int row, bool invalid);
     void updateDupeIndicator();
     void updateDxClusterStatus(const logger::DxClusterStatus &status);

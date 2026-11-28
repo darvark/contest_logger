@@ -174,6 +174,7 @@ private slots:
     void awardsOnlyNewMultipliers();
     void validatesOperatorSentExchange();
     void rebuildsMultiplierContextAndScores();
+    void rescoringUsesChronologyAndLocation();
     void generatesNextSerialFromStoredValues();
     void calculatesWpxPrefixes();
     void exposesCallsignValidation();
@@ -1379,6 +1380,46 @@ void ContestDefinitionTest::rebuildsMultiplierContextAndScores()
     const auto storedPoints = engine.score(definition, qsos);
     QCOMPARE(storedPoints.totalPoints, 13);
     QCOMPARE(storedPoints.finalScore, 78);
+    const auto rescored = engine.rescore(definition, qsos);
+    QCOMPARE(rescored.at(0).points, 3);
+    QCOMPARE(engine.score(definition, rescored).totalPoints, 9);
+}
+
+void ContestDefinitionTest::rescoringUsesChronologyAndLocation()
+{
+    logger::ContestDefinition definition;
+    definition.qsoPoints = 1;
+    definition.multipliers.append({QStringLiteral("dxcc"), {}, false});
+    definition.qsoPointRules.append({5, {{QStringLiteral("continent"), QStringLiteral("NA")},
+                                         {QStringLiteral("new_multiplier"), QStringLiteral("true")}}});
+    definition.qsoPointRules.append({0, {{QStringLiteral("continent"), QStringLiteral("EU")}}});
+    QVector<logger::Qso> qsos(4);
+    for (qsizetype index = 0; index < qsos.size(); ++index) {
+        qsos[index].id = index + 1;
+        qsos[index].callsign = index == 2 ? QStringLiteral("W1AA")
+            : index == 3 ? QStringLiteral("DL1AA") : QStringLiteral("W%1AA").arg(index + 1);
+        qsos[index].band = QStringLiteral("20m");
+        qsos[index].mode = QStringLiteral("CW");
+        qsos[index].timestampUtc = QDateTime::fromSecsSinceEpoch(index + 1).toUTC();
+        qsos[index].points = 9;
+    }
+    const auto resolver = [](const logger::Qso &qso) {
+        const bool european = qso.callsign.startsWith(QStringLiteral("DL"));
+        return QMap<QString, QString>{
+            {QStringLiteral("continent"), european ? QStringLiteral("EU") : QStringLiteral("NA")},
+            {QStringLiteral("dxcc"), european ? QStringLiteral("Germany") : QStringLiteral("United States")}};
+    };
+    std::reverse(qsos.begin(), qsos.end());
+    const auto rescored = logger::ContestEngine().rescore(definition, qsos, resolver);
+    QCOMPARE(rescored.at(0).points, 0);
+    QCOMPARE(rescored.at(1).points, 0);
+    QCOMPARE(rescored.at(2).points, 1);
+    QCOMPARE(rescored.at(3).points, 5);
+    QCOMPARE(logger::ContestEngine().score(definition, rescored, resolver).totalPoints, 6);
+    qsos[3].invalid = true;
+    const auto withInvalid = logger::ContestEngine().rescore(definition, qsos, resolver);
+    QCOMPARE(withInvalid.at(3).points, 0);
+    QCOMPARE(withInvalid.at(2).points, 5);
 }
 
 void ContestDefinitionTest::generatesNextSerialFromStoredValues()
