@@ -909,7 +909,6 @@ Starsze ustawienia bez grupy `A` (`radio/backend` itd.) są czytane dla Radio A.
 | Klucz | Domyślnie | Znaczenie |
 |---|---|---|
 | `ui/language` | `en` | `en` = English, `pl` = Polski. Zmiana w **Options → Language** jest stosowana od razu do napisów objętych katalogiem tłumaczeń. |
-| `ui/colorPalette` | `current` | `current` = obecna paleta, `monokai` = Monokai. Zmiana w **Options → Color palette** jest stosowana od razu. |
 
 ### N1MM UDP — `n1mmUdp/*`
 
@@ -1203,8 +1202,6 @@ pozostają w Contest Loggerze.
 - Język można wybrać jako English lub Polski w **Options → Language**; napisy
   objęte katalogiem zmieniają się od razu, bez restartu. Formularz QSO i połączenia
   pozostają aktywne. Nieprzetłumaczone komunikaty pozostają po angielsku.
-- Paletę kolorów można przełączyć między obecną a Monokai w **Options → Color
-  palette**; wybór jest zapamiętywany i stosowany natychmiast.
 - Brak okna ustawień ogólnych — konfiguracja rozproszona jest po oknach
   w menu *Radio* i *Options*.
 - Obsługa sprzętu (porty szeregowe, uśpienie/wybudzenie systemu) wymaga walidacji

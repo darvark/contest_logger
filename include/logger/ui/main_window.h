@@ -340,7 +340,7 @@ private:
     QComboBox *m_bandmapBandFilter = nullptr;
     QComboBox *m_bandmapModeFilter = nullptr;
     QComboBox *m_bandmapContinentFilter = nullptr;
-    QComboBox *m_bandmapViewSelector = nullptr;
+    QCheckBox *m_bandmapViewSelector = nullptr;
     QComboBox *m_clusterConnectionSelector = nullptr;
     QLineEdit *m_clusterCommandInput = nullptr;
     QCheckBox *m_hideWorkedSpots = nullptr;

@@ -83,12 +83,6 @@ Author: %3</source><translation>Wersja: %1
 Kompilacja: %2
 Autor: %3</translation></message>
     <message><source>Language</source><translation>Język</translation></message>
-    <message><source>Color palette</source><translation>Paleta kolorów</translation></message>
-    <message><source>Current</source><translation>Obecna</translation></message>
-    <message><source>Monokai</source><translation>Monokai</translation></message>
-    <message><source>Color palette settings error</source><translation>Błąd ustawień palety kolorów</translation></message>
-    <message><source>The color palette preference could not be saved.</source><translation>Nie udało się zapisać ustawienia palety kolorów.</translation></message>
-    <message><source>Color palette changed.</source><translation>Zmieniono paletę kolorów.</translation></message>
     <message><source>English</source><translation>Angielski</translation></message>
     <message><source>Polski</source><translation>Polski</translation></message>
     <message><source>Language settings error</source><translation>Błąd ustawień języka</translation></message>
@@ -133,9 +127,7 @@ Autor: %3</translation></message>
     <message><source>All modes</source><translation>Wszystkie emisje</translation></message>
     <message><source>All continents</source><translation>Wszystkie kontynenty</translation></message>
     <message><source>Unknown</source><translation>Nieznany</translation></message>
-    <message><source>List</source><translation>Lista</translation></message>
     <message><source>Band axis</source><translation>Oś pasma</translation></message>
-    <message><source>Show filtered spots as a list or on a frequency axis.</source><translation>Pokazuj przefiltrowane spoty jako listę lub na osi częstotliwości.</translation></message>
     <message><source>Click a spot to select it; double-click to copy and tune.</source><translation>Kliknij spot, aby go wybrać; kliknij dwukrotnie, aby skopiować znak i wystroić radio.</translation></message>
     <message><source>Frequency</source><translation>Częstotliwość</translation></message>
     <message><source>Newest first</source><translation>Najnowsze najpierw</translation></message>

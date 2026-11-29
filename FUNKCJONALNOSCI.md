@@ -59,7 +59,6 @@ Spis funkcji dostępnych w obecnej wersji Contest Logger. Funkcje wymagające fi
 - Układ operatorski z formularzami QSO, tabelą logu i panelami bandmapy, CW oraz informacji contestu; panele można zarządzać z menu, a ich układ jest zapamiętywany.
 - Dwa panele wejściowe dla SO2V/SO2R, obsługa klawiatury i wskaźniki dupe/mult.
 - Wybór języka English/Polski zapamiętywany w ustawieniach; napisy objęte katalogiem są aktualizowane od razu, bez restartu i odtwarzania okna. Nieprzetłumaczone teksty pozostają po angielsku.
-- Wybór palety kolorów między obecnym wyglądem a Monokai; zmiana jest zapamiętywana i stosowana natychmiast.
 
 ## Synchronizacja sieciowa i status stacji
 

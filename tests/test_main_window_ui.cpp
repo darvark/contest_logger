@@ -179,7 +179,7 @@ private slots:
     void polishCatalogTranslatesWindowAfterRestart();
     void aboutDialogShowsVersionBuildAndAuthor();
     void userGuideActionRendersMarkdown();
-    void colorPalettePreferenceIsPersistedAndApplied();
+    void colorPaletteOptionIsRemoved();
     void bandmapSpotLifetimeIsConfigurable();
     void onlineScoreboardCanBeEnabledAndDisabled();
     void bandmapRetainsActiveSpotsUnderHeavyTraffic();
@@ -2319,7 +2319,7 @@ void MainWindowUiTest::bandmapCanSwitchBetweenListAndAxis()
     auto *axis = m_window->findChild<QWidget *>(QStringLiteral("dxBandmapFrequencyAxis"));
     auto *bandFilter = m_window->findChild<QComboBox *>(
         QStringLiteral("bandmapBandFilter"));
-    auto *viewSelector = m_window->findChild<QComboBox *>(
+    auto *viewSelector = m_window->findChild<QCheckBox *>(
         QStringLiteral("bandmapViewSelector"));
     auto *modeFilter = m_window->findChild<QComboBox *>(
         QStringLiteral("bandmapModeFilter"));
@@ -2332,11 +2332,11 @@ void MainWindowUiTest::bandmapCanSwitchBetweenListAndAxis()
     QVERIFY(activeBand != nullptr);
     bandFilter->setCurrentIndex(bandFilter->findData(QStringLiteral("40m")));
     QTRY_COMPARE(bandmap->rowCount(), 1);
-    QCOMPARE(viewSelector->currentData().toString(), QStringLiteral("list"));
+    QVERIFY(!viewSelector->isChecked());
     QVERIFY(bandmap->isVisible());
     QVERIFY(!axis->isVisible());
 
-    viewSelector->setCurrentIndex(viewSelector->findData(QStringLiteral("axis")));
+    viewSelector->setChecked(true);
     QCoreApplication::processEvents();
     QVERIFY(!bandmap->isVisible());
     QVERIFY(axis->isVisible());
@@ -2755,29 +2755,14 @@ void MainWindowUiTest::userGuideActionRendersMarkdown()
     dialog->close();
 }
 
-void MainWindowUiTest::colorPalettePreferenceIsPersistedAndApplied()
+void MainWindowUiTest::colorPaletteOptionIsRemoved()
 {
-    auto *current = m_window->findChild<QAction *>(
-        QStringLiteral("colorPaletteCurrentAction"));
-    auto *monokai = m_window->findChild<QAction *>(
-        QStringLiteral("colorPaletteMonokaiAction"));
-    QVERIFY(current != nullptr);
-    QVERIFY(monokai != nullptr);
-    QVERIFY(current->isChecked());
-    QVERIFY(m_window->styleSheet().contains(QStringLiteral("#20B2AA")));
-
-    monokai->trigger();
-    QCOMPARE(QSettings().value(QStringLiteral("ui/colorPalette")).toString(),
-             QStringLiteral("monokai"));
-    QVERIFY(monokai->isChecked());
-    QCOMPARE(QApplication::palette().color(QPalette::Window),
-             QColor(QStringLiteral("#272822")));
-    QVERIFY(m_window->styleSheet().contains(QStringLiteral("#272822")));
-
-    current->trigger();
-    QCOMPARE(QSettings().value(QStringLiteral("ui/colorPalette")).toString(),
-             QStringLiteral("current"));
-    QVERIFY(current->isChecked());
+    QVERIFY(m_window->findChild<QMenu *>(QStringLiteral("colorPaletteMenu")) == nullptr);
+    QVERIFY(m_window->findChild<QAction *>(
+                QStringLiteral("colorPaletteCurrentAction")) == nullptr);
+    QVERIFY(m_window->findChild<QAction *>(
+                QStringLiteral("colorPaletteMonokaiAction")) == nullptr);
+    QVERIFY(!QSettings().contains(QStringLiteral("ui/colorPalette")));
     QVERIFY(m_window->styleSheet().contains(QStringLiteral("#20B2AA")));
 }
 

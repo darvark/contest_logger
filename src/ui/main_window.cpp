@@ -1561,135 +1561,8 @@ QString functionKeyText(SqliteRepository &repository, int key)
                           QString::fromLatin1(kFunctionKeyDefaults[key].text))
         .toString();
 }
-
-QPalette paletteForColorScheme(const QString &scheme)
+QString dxlogStyleSheet()
 {
-    QPalette palette = QApplication::style()->standardPalette();
-    if (scheme != QLatin1String("monokai")) {
-        return palette;
-    }
-
-    palette.setColor(QPalette::Window, QColor(QStringLiteral("#272822")));
-    palette.setColor(QPalette::WindowText, QColor(QStringLiteral("#F8F8F2")));
-    palette.setColor(QPalette::Base, QColor(QStringLiteral("#1E1F1C")));
-    palette.setColor(QPalette::AlternateBase, QColor(QStringLiteral("#35362F")));
-    palette.setColor(QPalette::ToolTipBase, QColor(QStringLiteral("#3E3D32")));
-    palette.setColor(QPalette::ToolTipText, QColor(QStringLiteral("#F8F8F2")));
-    palette.setColor(QPalette::Text, QColor(QStringLiteral("#F8F8F2")));
-    palette.setColor(QPalette::Button, QColor(QStringLiteral("#3E3D32")));
-    palette.setColor(QPalette::ButtonText, QColor(QStringLiteral("#F8F8F2")));
-    palette.setColor(QPalette::BrightText, QColor(QStringLiteral("#F92672")));
-    palette.setColor(QPalette::Link, QColor(QStringLiteral("#66D9EF")));
-    palette.setColor(QPalette::Highlight, QColor(QStringLiteral("#49483E")));
-    palette.setColor(QPalette::HighlightedText, QColor(QStringLiteral("#F8F8F2")));
-    palette.setColor(QPalette::PlaceholderText, QColor(QStringLiteral("#75715E")));
-    palette.setColor(QPalette::Disabled, QPalette::Text,
-                     QColor(QStringLiteral("#75715E")));
-    palette.setColor(QPalette::Disabled, QPalette::WindowText,
-                     QColor(QStringLiteral("#75715E")));
-    palette.setColor(QPalette::Disabled, QPalette::ButtonText,
-                     QColor(QStringLiteral("#75715E")));
-    return palette;
-}
-
-QString dxlogStyleSheet(bool monokai = false)
-{
-    if (monokai) {
-        return QStringLiteral(R"(
-QMainWindow { background: #272822; color: #F8F8F2; }
-QMainWindow::separator { background: #49483E; width: 4px; height: 4px; }
-QMenuBar { background: #1E1F1C; color: #F8F8F2; }
-QMenuBar::item { background: transparent; color: #F8F8F2; padding: 4px 8px; }
-QMenuBar::item:selected { background: #49483E; color: #F8F8F2; }
-QMenu { background: #272822; color: #F8F8F2; border: 1px solid #49483E; }
-QMenu::item { background: transparent; color: #F8F8F2; padding: 4px 24px 4px 8px; }
-QMenu::item:selected { background: #49483E; color: #F8F8F2; }
-QMenu::item:disabled { color: #75715E; }
-QMenu::separator { height: 1px; background: #49483E; margin: 4px 8px; }
-QToolBar { background: #1E1F1C; color: #F8F8F2; border: none; spacing: 4px; padding: 2px; }
-QToolBar QCheckBox, QToolBar QLabel { color: #F8F8F2; }
-QComboBox, QLineEdit, QSpinBox, QDateEdit, QPlainTextEdit {
-    color: #F8F8F2; background: #1E1F1C; border: 1px solid #49483E;
-}
-QComboBox QAbstractItemView {
-    color: #F8F8F2; background: #272822;
-    selection-background-color: #49483E; selection-color: #F8F8F2;
-}
-QComboBox QAbstractItemView::item:disabled { color: #75715E; }
-QStatusBar { background: #1E1F1C; color: #F8F8F2; }
-QStatusBar QLabel { color: #F8F8F2; padding: 0 8px; border-left: 1px solid #49483E; }
-QDockWidget { color: #F8F8F2; font-weight: bold; }
-QDockWidget::title { background: #49483E; padding: 2px 4px; text-align: left; }
-QDockWidget::close-button, QDockWidget::float-button {
-    background: #3E3D32; border: 1px solid #75715E; padding: 0px;
-}
-QFrame[pane="true"] { background: #272822; color: #F8F8F2; }
-QFrame[pane="true"] QLabel { color: #F8F8F2; }
-QFrame[pane="true"] QTableWidget, QFrame[pane="true"] QListWidget {
-    background: #272822; color: #F8F8F2; border: none;
-    selection-background-color: #49483E; selection-color: #F8F8F2;
-}
-QFrame[pane="true"] QHeaderView::section {
-    background: #35362F; color: #E6DB74; border: none;
-    border-bottom: 1px solid #49483E; padding: 1px 4px; font-weight: bold;
-}
-QFrame[pane="true"] QTableCornerButton::section { background: #35362F; border: none; }
-QFrame#bandmapPane, QFrame#bandmapPane QTableWidget,
-QFrame#radioABandmapPane, QFrame#radioABandmapPane QTableWidget {
-    background: #1E1F1C; color: #F8F8F2;
-}
-QFrame#bandmapPane QHeaderView, QFrame#radioABandmapPane QHeaderView {
-    background: #35362F; border: none;
-}
-QFrame#bandmapPane QHeaderView::section,
-QFrame#radioABandmapPane QHeaderView::section { background: #35362F; color: #E6DB74; }
-QFrame#clusterPane, QFrame#clusterPane QTableWidget { background: #1E1F1C; color: #F8F8F2; }
-QFrame#clusterPane QHeaderView::section {
-    background: #272822; color: #E6DB74; border-bottom: 1px solid #49483E;
-}
-QFrame#checkPartialPane, QFrame#checkPartialPane QListWidget {
-    background: #272822; color: #F8F8F2;
-}
-QFrame#ratePane { background: #35362F; }
-QFrame#ratePane QLabel { color: #F8F8F2; }
-QFrame#contestInfoPane, QFrame#contestInfoPane QScrollArea,
-QFrame#contestInfoPane QLabel { background: #272822; color: #F8F8F2; }
-QLabel#finalScore { color: #66D9EF; background: #35362F; padding: 3px; }
-QLabel#checkCallTitle { background: #35362F; color: #F8F8F2; padding: 2px 4px; }
-QFrame#logWindow { background: #272822; }
-QLabel#topStatus { background: #49483E; color: #E6DB74; padding: 2px 6px; }
-QTableWidget#recentQsos {
-    background: #272822; color: #F8F8F2; border: 1px solid #49483E;
-    selection-background-color: #49483E; selection-color: #F8F8F2;
-}
-QTableWidget#recentQsos QHeaderView::section {
-    background: #35362F; color: #E6DB74; border: none;
-    border-bottom: 1px solid #49483E; padding: 1px 4px; font-weight: bold;
-}
-QFrame#entryPanel { background: #35362F; border: 2px solid #49483E; }
-QFrame#entryPanel[active="true"] { border: 2px solid #A6E22E; }
-QLabel#entryHeader { background: #49483E; color: #F8F8F2; padding: 2px 6px; }
-QFrame#entryPanel[active="true"] QLabel#entryHeader { background: #49483E; }
-QLabel#fieldCaption { color: #66D9EF; font-size: 8pt; font-weight: bold; }
-QFrame#entryPanel QLineEdit, QFrame#entryPanel QComboBox {
-    background: #1E1F1C; color: #F8F8F2; border: 1px solid #49483E; padding: 1px 3px;
-}
-QFrame#entryPanel QLineEdit:focus { background: #35362F; border: 2px solid #A6E22E; }
-QFrame#entryPanel QLineEdit[sentField="true"] { background: #272822; color: #66D9EF; }
-QLabel#dupeBadge[state="dupe"] { background: #F92672; color: #F8F8F2; }
-QLabel#dupeBadge[state="mult"] { background: #A6E22E; color: #272822; }
-QLabel#dupeBadge[state="ok"] { background: transparent; color: #A6E22E; }
-QLabel#callInfoA, QLabel#callInfoB { color: #66D9EF; }
-QLabel#messageLine { color: #F92672; background: transparent; }
-QLabel#messageLine[alert="true"] { background: #A6E22E; color: #272822; }
-QFrame#fkeyBar QPushButton {
-    background: #3E3D32; border: 1px solid #75715E; padding: 3px 4px; color: #F8F8F2;
-}
-QFrame#fkeyBar QPushButton:hover { background: #49483E; }
-QFrame#fkeyBar QPushButton:pressed { background: #A6E22E; color: #272822; }
-)");
-    }
-
     return QStringLiteral(R"(
 QMainWindow { background: #20B2AA; }
 QMainWindow::separator { background: #178F89; width: 4px; height: 4px; }
@@ -1991,15 +1864,8 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
                    | QMainWindow::AllowTabbedDocks);
     setCorner(Qt::BottomLeftCorner, Qt::LeftDockWidgetArea);
     setCorner(Qt::BottomRightCorner, Qt::RightDockWidgetArea);
-    QString colorScheme = QSettings().value(
-        QStringLiteral("ui/colorPalette"), QStringLiteral("current")).toString();
-    if (colorScheme != QLatin1String("current")
-        && colorScheme != QLatin1String("monokai")) {
-        qWarning().noquote() << "Unsupported saved color palette; using current palette.";
-        colorScheme = QStringLiteral("current");
-    }
-    QApplication::setPalette(paletteForColorScheme(colorScheme));
-    setStyleSheet(dxlogStyleSheet(colorScheme == QLatin1String("monokai")));
+    QSettings().remove(QStringLiteral("ui/colorPalette"));
+    setStyleSheet(dxlogStyleSheet());
 
     auto *fileMenu = menuBar()->addMenu(tr("&File"));
     auto *newLogAction = fileMenu->addAction(tr("&New log..."));
@@ -2182,47 +2048,6 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
             [saveLanguage] { saveLanguage(QStringLiteral("en")); });
     connect(polishAction, &QAction::triggered, this,
             [saveLanguage] { saveLanguage(QStringLiteral("pl")); });
-    QMenu *colorPaletteMenu = settingsMenu->addMenu(tr("Color palette"));
-    colorPaletteMenu->setObjectName(QStringLiteral("colorPaletteMenu"));
-    auto *colorPaletteGroup = new QActionGroup(colorPaletteMenu);
-    colorPaletteGroup->setExclusive(true);
-    auto *currentPaletteAction = colorPaletteMenu->addAction(tr("Current"));
-    currentPaletteAction->setObjectName(QStringLiteral("colorPaletteCurrentAction"));
-    currentPaletteAction->setCheckable(true);
-    colorPaletteGroup->addAction(currentPaletteAction);
-    auto *monokaiPaletteAction = colorPaletteMenu->addAction(tr("Monokai"));
-    monokaiPaletteAction->setObjectName(QStringLiteral("colorPaletteMonokaiAction"));
-    monokaiPaletteAction->setCheckable(true);
-    colorPaletteGroup->addAction(monokaiPaletteAction);
-    const QString savedColorScheme = QSettings().value(
-        QStringLiteral("ui/colorPalette"), QStringLiteral("current")).toString();
-    (savedColorScheme == QLatin1String("monokai")
-         ? monokaiPaletteAction : currentPaletteAction)
-        ->setChecked(true);
-    const auto saveColorScheme = [this, currentPaletteAction,
-                                  monokaiPaletteAction](const QString &scheme) {
-        QSettings settings;
-        const QString previousScheme = settings.value(
-            QStringLiteral("ui/colorPalette"), QStringLiteral("current")).toString();
-        settings.setValue(QStringLiteral("ui/colorPalette"), scheme);
-        settings.sync();
-        if (settings.status() != QSettings::NoError) {
-            QMessageBox::critical(
-                this, tr("Color palette settings error"),
-                tr("The color palette preference could not be saved."));
-            (previousScheme == QLatin1String("monokai")
-                 ? monokaiPaletteAction : currentPaletteAction)
-                ->setChecked(true);
-            return;
-        }
-        QApplication::setPalette(paletteForColorScheme(scheme));
-        setStyleSheet(dxlogStyleSheet(scheme == QLatin1String("monokai")));
-        statusBar()->showMessage(tr("Color palette changed."), 5000);
-    };
-    connect(currentPaletteAction, &QAction::triggered, this,
-            [saveColorScheme] { saveColorScheme(QStringLiteral("current")); });
-    connect(monokaiPaletteAction, &QAction::triggered, this,
-            [saveColorScheme] { saveColorScheme(QStringLiteral("monokai")); });
     auto *operatorAction = settingsMenu->addAction(tr("Operator and &station..."));
     connect(operatorAction, &QAction::triggered,
             this, &MainWindow::configureOperator);
@@ -3282,12 +3107,8 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
     bandmapSortSelector->addItem(tr("Azimuth"), QStringLiteral("azimuth"));
     bandmapSortSelector->setToolTip(
         tr("Sort spots by frequency, time, or azimuth."));
-    m_bandmapViewSelector = new QComboBox(bandmapPane);
+    m_bandmapViewSelector = new QCheckBox(tr("Band axis"), bandmapPane);
     m_bandmapViewSelector->setObjectName(QStringLiteral("bandmapViewSelector"));
-    m_bandmapViewSelector->addItem(tr("List"), QStringLiteral("list"));
-    m_bandmapViewSelector->addItem(tr("Band axis"), QStringLiteral("axis"));
-    m_bandmapViewSelector->setToolTip(
-        tr("Show filtered spots as a list or on a frequency axis."));
     m_hideWorkedSpots = new QCheckBox(tr("Hide worked"), bandmapPane);
     m_hideWorkedSpots->setObjectName(QStringLiteral("hideWorkedSpots"));
     m_hideWorkedSpots->setChecked(true);
@@ -3356,7 +3177,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
             this, &MainWindow::refreshBandmap);
     connect(m_bandmapContinentFilter, &QComboBox::currentIndexChanged,
             this, &MainWindow::refreshBandmap);
-        connect(m_bandmapViewSelector, &QComboBox::currentIndexChanged,
+    connect(m_bandmapViewSelector, &QCheckBox::toggled,
             this, &MainWindow::refreshBandmap);
     connect(bandmapSortSelector, &QComboBox::currentIndexChanged,
             this, &MainWindow::refreshBandmap);
@@ -3769,8 +3590,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
     m_retranslateUi = [this, fileMenu, newLogAction, contestMenu, operatingMenu,
                        helpMenu, aboutAction,
                        radioMenu, settingsMenu, languageMenu, englishAction,
-                       polishAction, colorPaletteMenu, currentPaletteAction,
-                       monokaiPaletteAction, operatorAction, operatorCallsignAction, radioAction,
+                       polishAction, operatorAction, operatorCallsignAction, radioAction,
                        radioBAction, clusterAction, undoQsoAction,
                        allowDupeLoggingAction, configureEsmAction,
                        onlineScoreAction,
@@ -3791,9 +3611,6 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
         languageMenu->setTitle(tr("Language"));
         englishAction->setText(tr("English"));
         polishAction->setText(tr("Polski"));
-        colorPaletteMenu->setTitle(tr("Color palette"));
-        currentPaletteAction->setText(tr("Current"));
-        monokaiPaletteAction->setText(tr("Monokai"));
         operatorAction->setText(tr("Operator and &station..."));
         operatorCallsignAction->setText(tr("Operator callsign..."));
         radioAction->setText(tr("Radio A CAT settings..."));
@@ -3828,10 +3645,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
         m_bandmapContinentFilter->setItemText(0, tr("All continents"));
         m_bandmapContinentFilter->setItemText(
             m_bandmapContinentFilter->findData(QStringLiteral("@unknown")), tr("Unknown"));
-        m_bandmapViewSelector->setItemText(0, tr("List"));
-        m_bandmapViewSelector->setItemText(1, tr("Band axis"));
-        m_bandmapViewSelector->setToolTip(
-            tr("Show filtered spots as a list or on a frequency axis."));
+        m_bandmapViewSelector->setText(tr("Band axis"));
         bandmapSortSelector->setItemText(0, tr("Frequency"));
         bandmapSortSelector->setItemText(1, tr("Newest first"));
         bandmapSortSelector->setItemText(2, tr("Azimuth"));
@@ -12822,7 +12636,7 @@ void MainWindow::refreshBandmap()
         return;
     }
     const bool showAxis = m_bandmapViewSelector != nullptr
-        && m_bandmapViewSelector->currentData().toString() == QLatin1String("axis");
+        && m_bandmapViewSelector->isChecked();
     m_bandmap->setVisible(!showAxis);
     m_bandmapAxis->setVisible(showAxis);
     m_radioABandmap->setVisible(!showAxis);
