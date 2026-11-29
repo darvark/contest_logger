@@ -98,6 +98,7 @@ struct ContestBandScore {
     int points = 0;
     int multipliers = 0;
     QMap<QString, int> multiplierCounts;
+    QMap<QString, QMap<QString, int>> multiplierCountsByField;
 };
 
 struct ContestScore {
@@ -106,8 +107,10 @@ struct ContestScore {
     int totalMultipliers = 0;
     int finalScore = 0;
     QMap<QString, int> multiplierCounts;
+    QMap<QString, QMap<QString, int>> multiplierCountsByField;
     QMap<QString, ContestBandScore> perBand;
     QMap<QString, ContestBandScore> perMode;
+    QMap<QString, QMap<QString, ContestBandScore>> perBandMode;
     QStringList unresolvedMultiplierKeys;
     QHash<qint64, int> newMultipliersByQsoId;
 };

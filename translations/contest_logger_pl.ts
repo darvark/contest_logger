@@ -3,6 +3,26 @@
 <TS version="2.1" language="pl_PL" sourcelanguage="en_US">
 <context>
     <name>logger::MainWindow</name>
+    <message><source>Online scoreboard settings...</source><translation>Ustawienia tablicy wyników online...</translation></message>
+    <message><source>Online scoreboard</source><translation>Tablica wyników online</translation></message>
+    <message><source>Enable publishing from this station</source><translation>Włącz publikowanie z tego stanowiska</translation></message>
+    <message><source>Account callsign:</source><translation>Znak konta:</translation></message>
+    <message><source>Password:</source><translation>Hasło:</translation></message>
+    <message><source>Leave blank to keep the stored password</source><translation>Pozostaw puste, aby zachować zapisane hasło</translation></message>
+    <message><source>For a shared log, enable publishing on only one station.</source><translation>We wspólnym logu włącz publikowanie tylko na jednym stanowisku.</translation></message>
+    <message><source>Enter a valid account callsign.</source><translation>Wpisz prawidłowy znak konta.</translation></message>
+    <message><source>A password is required.</source><translation>Hasło jest wymagane.</translation></message>
+    <message><source>Unable to store password</source><translation>Nie można zapisać hasła</translation></message>
+    <message><source>Unable to save online scoreboard settings</source><translation>Nie można zapisać ustawień tablicy wyników online</translation></message>
+    <message><source>Online score: %1</source><translation>Wynik online: %1</translation></message>
+    <message><source>Disabled</source><translation>Wyłączony</translation></message>
+    <message><source>Waiting</source><translation>Oczekiwanie</translation></message>
+    <message><source>Password unavailable; check settings.</source><translation>Hasło niedostępne; sprawdź ustawienia.</translation></message>
+    <message><source>No active log.</source><translation>Brak aktywnego logu.</translation></message>
+    <message><source>Waiting for log synchronization.</source><translation>Oczekiwanie na synchronizację logu.</translation></message>
+    <message><source>Synchronizing log.</source><translation>Synchronizacja logu.</translation></message>
+    <message><source>Synchronization timed out.</source><translation>Przekroczono czas synchronizacji.</translation></message>
+    <message><source>Sending.</source><translation>Wysyłanie.</translation></message>
     <message><source>Rescore contest...</source><translation>Przelicz wynik zawodów...</translation></message>
     <message><source>Select a log with a contest definition first.</source><translation>Najpierw wybierz log z definicją zawodów.</translation></message>
     <message><source>Unable to rescore contest</source><translation>Nie można przeliczyć wyniku zawodów</translation></message>
@@ -113,6 +133,10 @@ Autor: %3</translation></message>
     <message><source>All modes</source><translation>Wszystkie emisje</translation></message>
     <message><source>All continents</source><translation>Wszystkie kontynenty</translation></message>
     <message><source>Unknown</source><translation>Nieznany</translation></message>
+    <message><source>List</source><translation>Lista</translation></message>
+    <message><source>Band axis</source><translation>Oś pasma</translation></message>
+    <message><source>Show filtered spots as a list or on a frequency axis.</source><translation>Pokazuj przefiltrowane spoty jako listę lub na osi częstotliwości.</translation></message>
+    <message><source>Click a spot to select it; double-click to copy and tune.</source><translation>Kliknij spot, aby go wybrać; kliknij dwukrotnie, aby skopiować znak i wystroić radio.</translation></message>
     <message><source>Frequency</source><translation>Częstotliwość</translation></message>
     <message><source>Newest first</source><translation>Najnowsze najpierw</translation></message>
     <message><source>Sort spots by frequency, time, or azimuth.</source><translation>Sortuj spoty po częstotliwości, czasie lub azymucie.</translation></message>
@@ -171,6 +195,27 @@ Autor: %3</translation></message>
     <message><source>Cabrillo log exported to:</source><translation>Wyeksportowano log Cabrillo:</translation></message>
     <message><source>To submit this file, attach the .log directly to an email to logs@supercheckpartial.com. Do not zip it.</source><translation>Aby zgłosić log, dołącz plik .log bezpośrednio do wiadomości e-mail na adres logs@supercheckpartial.com. Nie pakuj go do archiwum ZIP.</translation></message>
     <message><source>No data has been transmitted by Contest Logger.</source><translation>Contest Logger nie wysłał żadnych danych.</translation></message>
+</context>
+<context>
+    <name>logger::OnlineScorePublisher</name>
+    <message><source>A score, account and password are required; only one request can run at a time.</source><translation>Wymagane są wynik, konto i hasło; jednocześnie można wysyłać tylko jedno żądanie.</translation></message>
+    <message><source>HTTP request failed (status %1).</source><translation>Żądanie HTTP nie powiodło się (status %1).</translation></message>
+    <message><source>Network error: %1</source><translation>Błąd sieci: %1</translation></message>
+    <message><source>Invalid scoreboard response.</source><translation>Nieprawidłowa odpowiedź tablicy wyników.</translation></message>
+    <message><source>Score accepted.</source><translation>Wynik przyjęty.</translation></message>
+    <message><source>Scoreboard rejected the score (status %1).</source><translation>Tablica wyników odrzuciła wynik (status %1).</translation></message>
+</context>
+<context>
+    <name>logger::OnlineScoreboard</name>
+    <message><source>Contest is not supported by the online scoreboard.</source><translation>Publikowanie wyniku tych zawodów nie jest obsługiwane.</translation></message>
+    <message><source>Contest definition does not match the scoreboard mapping.</source><translation>Definicja zawodów nie odpowiada mapowaniu tablicy wyników.</translation></message>
+    <message><source>Contest multipliers do not match the scoreboard mapping.</source><translation>Mnożniki zawodów nie odpowiadają mapowaniu tablicy wyników.</translation></message>
+    <message><source>Contest score has unresolved multipliers.</source><translation>Nie udało się ustalić wszystkich mnożników wyniku.</translation></message>
+    <message><source>A valid station callsign and timestamp are required.</source><translation>Wymagany jest prawidłowy znak stacji i czas.</translation></message>
+    <message><source>Operator list contains an invalid callsign.</source><translation>Lista operatorów zawiera nieprawidłowy znak.</translation></message>
+    <message><source>Operator list is too long.</source><translation>Lista operatorów jest zbyt długa.</translation></message>
+    <message><source>Unsupported scoreboard category %1: %2</source><translation>Nieobsługiwana kategoria tablicy wyników %1: %2</translation></message>
+    <message><source>Score contains an unsupported band or mode.</source><translation>Wynik zawiera nieobsługiwane pasmo lub emisję.</translation></message>
 </context>
 <context>
     <name>logger::SyncConnectionDialog</name>

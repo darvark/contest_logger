@@ -11,6 +11,7 @@
 #include "logger/network/sync_client.h"
 #include "logger/network/sync_server.h"
 #include "logger/network/station_presence.h"
+#include "logger/network/online_score_publisher.h"
 
 #include <QApplication>
 #include <QAction>
@@ -39,12 +40,15 @@
 #include <QListWidget>
 #include <QMessageBox>
 #include <QMenu>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
 #include <QPlainTextEdit>
 #include <QPalette>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QStatusBar>
 #include <QSettings>
+#include <QScopeGuard>
 #include <QSet>
 #include <QSqlDatabase>
 #include <QSqlError>
@@ -57,11 +61,71 @@
 #include <QTimer>
 #include <QTranslator>
 #include <QUuid>
+#include <QWheelEvent>
 
 #include <functional>
 #include <memory>
+#include <cstring>
 
 using namespace logger;
+
+class ScoreboardTestReply final : public QNetworkReply {
+public:
+    ScoreboardTestReply(const QNetworkRequest &request, QObject *parent) : QNetworkReply(parent)
+    {
+        setRequest(request);
+        setUrl(request.url());
+        open(QIODevice::ReadOnly | QIODevice::Unbuffered);
+    }
+    void complete(const QByteArray &body)
+    {
+        m_body = body;
+        setAttribute(QNetworkRequest::HttpStatusCodeAttribute, 200);
+        setFinished(true);
+        emit finished();
+    }
+    void abort() override
+    {
+        setError(OperationCanceledError, QStringLiteral("Canceled"));
+        setFinished(true);
+        emit finished();
+    }
+    qint64 bytesAvailable() const override
+    {
+        return m_body.size() + QNetworkReply::bytesAvailable();
+    }
+protected:
+    qint64 readData(char *data, qint64 maximum) override
+    {
+        if (m_body.isEmpty()) {
+            return -1;
+        }
+        const qint64 length = qMin(maximum, static_cast<qint64>(m_body.size()));
+        memcpy(data, m_body.constData(), static_cast<size_t>(length));
+        m_body.remove(0, length);
+        return length;
+    }
+private:
+    QByteArray m_body;
+};
+
+class ScoreboardTestNetwork final : public QNetworkAccessManager {
+public:
+    QByteArray body;
+    QNetworkRequest request;
+    ScoreboardTestReply *reply = nullptr;
+    int requests = 0;
+protected:
+    QNetworkReply *createRequest(Operation, const QNetworkRequest &networkRequest,
+                                 QIODevice *outgoingData) override
+    {
+        ++requests;
+        request = networkRequest;
+        body = outgoingData == nullptr ? QByteArray() : outgoingData->readAll();
+        reply = new ScoreboardTestReply(networkRequest, this);
+        return reply;
+    }
+};
 
 class MainWindowUiTest final : public QObject {
     Q_OBJECT
@@ -104,6 +168,9 @@ private slots:
     void liveCwInputSendsImmediatelyAndEscapeStopsThenHides();
     void liveCwInputFollowsActiveRadioAndVfo();
     void bandmapSortAndKeyboardNavigation();
+    void bandmapSelectionDoesNotFollowRadioFrequency();
+    void bandmapKeepsSelectionUntilUserOrSpotChange();
+    void bandmapCanSwitchBetweenListAndAxis();
     void bandmapFiltersSpotsByMode();
     void bandmapNewMultiplierFilterAndMatrixUpdate();
     void neededSummaryCountsNewQsosAndMultipliers();
@@ -114,6 +181,8 @@ private slots:
     void userGuideActionRendersMarkdown();
     void colorPalettePreferenceIsPersistedAndApplied();
     void bandmapSpotLifetimeIsConfigurable();
+    void onlineScoreboardCanBeEnabledAndDisabled();
+    void bandmapRetainsActiveSpotsUnderHeavyTraffic();
     void clusterAnnouncementsShowOnlyLiveSpots();
     void ctrlWipeClearsCallAndReceivedExchange();
     void supportDataDownloadActionsExist();
@@ -1775,6 +1844,8 @@ void MainWindowUiTest::bandmapSortAndKeyboardNavigation()
     QVERIFY(addSpot(QStringLiteral("K1MID"), 7'030'000, 30));
 
     auto *bandmap = m_window->findChild<QTableWidget *>(QStringLiteral("dxBandmap"));
+    auto *bandFilter = m_window->findChild<QComboBox *>(
+        QStringLiteral("bandmapBandFilter"));
     auto *sortSelector = m_window->findChild<QComboBox *>(
         QStringLiteral("bandmapSortSelector"));
     auto *previousAction = m_window->findChild<QAction *>(
@@ -1782,9 +1853,11 @@ void MainWindowUiTest::bandmapSortAndKeyboardNavigation()
     auto *nextAction = m_window->findChild<QAction *>(
         QStringLiteral("nextBandmapSpotAction"));
     QVERIFY(bandmap != nullptr);
+    QVERIFY(bandFilter != nullptr);
     QVERIFY(sortSelector != nullptr);
     QVERIFY(previousAction != nullptr);
     QVERIFY(nextAction != nullptr);
+    bandFilter->setCurrentIndex(bandFilter->findData(QString()));
     QCOMPARE(bandmap->rowCount(), 3);
     QCOMPARE(bandmap->item(0, 1)->text(), QStringLiteral("K1OLD"));
     QCOMPARE(bandmap->item(1, 1)->text(), QStringLiteral("K1MID"));
@@ -1797,13 +1870,13 @@ void MainWindowUiTest::bandmapSortAndKeyboardNavigation()
 
     callEdit()->setFocus();
     QTest::keyClick(callEdit(), Qt::Key_Down, Qt::ControlModifier);
-    QCOMPARE(bandmap->currentRow(), 0);
+    QCOMPARE(bandmap->item(bandmap->currentRow(), 1)->text(), QStringLiteral("K1NEW"));
     QTest::keyClick(callEdit(), Qt::Key_Down, Qt::ControlModifier);
-    QCOMPARE(bandmap->currentRow(), 1);
+    QCOMPARE(bandmap->item(bandmap->currentRow(), 1)->text(), QStringLiteral("K1MID"));
     QTest::keyClick(callEdit(), Qt::Key_Up, Qt::ControlModifier);
-    QCOMPARE(bandmap->currentRow(), 0);
+    QCOMPARE(bandmap->item(bandmap->currentRow(), 1)->text(), QStringLiteral("K1NEW"));
     QTest::keyClick(callEdit(), Qt::Key_Up, Qt::ControlModifier);
-    QCOMPARE(bandmap->currentRow(), 2);
+    QCOMPARE(bandmap->item(bandmap->currentRow(), 1)->text(), QStringLiteral("K1OLD"));
 
     auto *nextMultiplierAction = m_window->findChild<QAction *>(
         QStringLiteral("nextNewMultiplierSpotAction"));
@@ -1812,6 +1885,8 @@ void MainWindowUiTest::bandmapSortAndKeyboardNavigation()
              QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_Down));
     enterQso(QStringLiteral("K1OLD"), QString(), QStringLiteral("1"));
     QVERIFY(addSpot(QStringLiteral("W1NEW"), 7'050'000, 5));
+    QTRY_COMPARE(bandmap->rowCount(), 3);
+    bandmap->setCurrentCell(bandmap->rowCount() - 1, 0);
     nextMultiplierAction->trigger();
     QCOMPARE(bandmap->item(bandmap->currentRow(), 1)->text(),
              QStringLiteral("W1NEW"));
@@ -1821,6 +1896,340 @@ void MainWindowUiTest::bandmapSortAndKeyboardNavigation()
     nextMultiplierAction->trigger();
     QVERIFY(m_window->statusBar()->currentMessage().contains(
         QStringLiteral("No unworked new-multiplier spot")));
+}
+
+void MainWindowUiTest::bandmapSelectionDoesNotFollowRadioFrequency()
+{
+    const auto addSpot = [this](const QString &callsign, qint64 frequency) {
+        Spot spot;
+        spot.callsign = callsign;
+        spot.frequencyHz = frequency;
+        spot.band = QStringLiteral("40m");
+        spot.mode = QStringLiteral("CW");
+        spot.spotter = QStringLiteral("K1ABC");
+        spot.comment = QStringLiteral("CQ TEST");
+        spot.source = QStringLiteral("test");
+        spot.timestampUtc = QDateTime::currentDateTimeUtc();
+        return QMetaObject::invokeMethod(
+            m_window.get(), "receiveSpot", Qt::DirectConnection,
+            Q_ARG(logger::Spot, spot));
+    };
+    QVERIFY(addSpot(QStringLiteral("K1ONE"), 7'020'000));
+    QVERIFY(addSpot(QStringLiteral("K1CLOSE"), 7'020'600));
+    QVERIFY(addSpot(QStringLiteral("K1TWO"), 7'030'000));
+    auto *bandmap = m_window->findChild<QTableWidget *>(QStringLiteral("dxBandmap"));
+    QVERIFY(bandmap != nullptr);
+    auto *bandFilter = m_window->findChild<QComboBox *>(QStringLiteral("bandmapBandFilter"));
+    QVERIFY(bandFilter != nullptr);
+    bandFilter->setCurrentIndex(bandFilter->findData(QString()));
+    QTRY_COMPARE(bandmap->rowCount(), 3);
+    RadioSnapshot snapshot;
+    snapshot.state = ConnectionState::Connected;
+    const auto tune = [&](qint64 frequency) {
+        snapshot.frequencyHz = frequency;
+        return QMetaObject::invokeMethod(
+            m_window.get(), "updateRadioSnapshotForRadio", Qt::DirectConnection,
+            Q_ARG(int, 0), Q_ARG(logger::RadioSnapshot, snapshot));
+    };
+    QVERIFY(tune(7'019'000));
+    QCOMPARE(bandmap->currentRow(), -1);
+    QVERIFY(tune(7'020'500));
+    QCOMPARE(bandmap->currentRow(), -1);
+    QTest::mouseClick(bandmap->viewport(), Qt::LeftButton, Qt::NoModifier,
+                      bandmap->visualItemRect(bandmap->item(1, 0)).center());
+    QVERIFY(tune(7'029'000));
+    QVERIFY(bandmap->currentRow() >= 0);
+    QCOMPARE(bandmap->item(bandmap->currentRow(), 1)->text(), QStringLiteral("K1CLOSE"));
+    QVERIFY(tune(7'028'999));
+    QCOMPARE(bandmap->item(bandmap->currentRow(), 1)->text(), QStringLiteral("K1CLOSE"));
+
+    snapshot.dualVfoSupported = true;
+    snapshot.vfos = {
+        {QStringLiteral("A"), 0, 7'020'000, QStringLiteral("CW"), ConnectionState::Connected},
+        {QStringLiteral("B"), 1, 7'030'000, QStringLiteral("CW"), ConnectionState::Connected}
+    };
+    QVERIFY(QMetaObject::invokeMethod(
+        m_window.get(), "updateRadioSnapshotForRadio", Qt::DirectConnection,
+        Q_ARG(int, 0), Q_ARG(logger::RadioSnapshot, snapshot)));
+    auto *so2v = m_window->findChild<QCheckBox *>(QStringLiteral("so2vToggle"));
+    auto *radioABandmap = m_window->findChild<QTableWidget *>(QStringLiteral("dxBandmapRadioA"));
+    QVERIFY(so2v != nullptr);
+    QVERIFY(radioABandmap != nullptr);
+    so2v->setChecked(true);
+    QVERIFY(so2v->isChecked());
+    QCOMPARE(radioABandmap->currentRow(), -1);
+    QVERIFY(bandmap->currentRow() >= 0);
+    QCOMPARE(bandmap->item(bandmap->currentRow(), 1)->text(), QStringLiteral("K1CLOSE"));
+    QTest::mouseClick(radioABandmap->viewport(), Qt::LeftButton, Qt::NoModifier,
+                      radioABandmap->visualItemRect(radioABandmap->item(0, 0)).center());
+    QCOMPARE(radioABandmap->item(radioABandmap->currentRow(), 1)->text(),
+             QStringLiteral("K1ONE"));
+
+    RadioSnapshot radioB;
+    radioB.state = ConnectionState::Connected;
+    radioB.focusVfo = 1;
+    radioB.frequencyHz = 7'030'000;
+    QVERIFY(QMetaObject::invokeMethod(
+        m_window.get(), "updateRadioSnapshotForRadio", Qt::DirectConnection,
+        Q_ARG(int, 1), Q_ARG(logger::RadioSnapshot, radioB)));
+    auto *so2r = m_window->findChild<QCheckBox *>(QStringLiteral("so2rToggle"));
+    QVERIFY(so2r != nullptr);
+    so2r->setChecked(true);
+    QVERIFY(so2r->isChecked());
+    QVERIFY(radioABandmap->currentRow() >= 0);
+    QVERIFY(bandmap->currentRow() >= 0);
+    QCOMPARE(radioABandmap->item(radioABandmap->currentRow(), 1)->text(),
+             QStringLiteral("K1ONE"));
+    QCOMPARE(bandmap->item(bandmap->currentRow(), 1)->text(), QStringLiteral("K1CLOSE"));
+}
+
+void MainWindowUiTest::bandmapKeepsSelectionUntilUserOrSpotChange()
+{
+    const QDateTime now = QDateTime::currentDateTimeUtc();
+    const auto addSpot = [this, &now](const QString &callsign, qint64 frequency,
+                                      const QString &mode, int ageSeconds) {
+        Spot spot;
+        spot.callsign = callsign;
+        spot.frequencyHz = frequency;
+        spot.band = QStringLiteral("40m");
+        spot.mode = mode;
+        spot.spotter = QStringLiteral("K1ABC");
+        spot.comment = QStringLiteral("CQ TEST");
+        spot.source = QStringLiteral("test");
+        spot.timestampUtc = now.addSecs(-ageSeconds);
+        return QMetaObject::invokeMethod(
+            m_window.get(), "receiveSpot", Qt::DirectConnection,
+            Q_ARG(logger::Spot, spot));
+    };
+    QVERIFY(addSpot(QStringLiteral("K1ONE"), 7'020'000, QStringLiteral("CW"), 30));
+    QVERIFY(addSpot(QStringLiteral("K1CLOSE"), 7'020'600, QStringLiteral("CW"), 20));
+    QVERIFY(addSpot(QStringLiteral("K1TWO"), 7'030'000, QStringLiteral("CW"), 10));
+    QVERIFY(addSpot(QStringLiteral("K1SSBLOW"), 7'010'000, QStringLiteral("SSB"), 5));
+    QVERIFY(addSpot(QStringLiteral("K1SSBHIGH"), 7'035'000, QStringLiteral("SSB"), 50));
+
+    auto *bandmap = m_window->findChild<QTableWidget *>(QStringLiteral("dxBandmap"));
+    auto *bandFilter = m_window->findChild<QComboBox *>(
+        QStringLiteral("bandmapBandFilter"));
+    auto *modeFilter = m_window->findChild<QComboBox *>(
+        QStringLiteral("bandmapModeFilter"));
+    auto *sortSelector = m_window->findChild<QComboBox *>(
+        QStringLiteral("bandmapSortSelector"));
+    auto *hideWorked = m_window->findChild<QCheckBox *>(
+        QStringLiteral("hideWorkedSpots"));
+    auto *nextAction = m_window->findChild<QAction *>(
+        QStringLiteral("nextBandmapSpotAction"));
+    QVERIFY(bandmap != nullptr);
+    QVERIFY(bandFilter != nullptr);
+    QVERIFY(modeFilter != nullptr);
+    QVERIFY(sortSelector != nullptr);
+    QVERIFY(hideWorked != nullptr);
+    QVERIFY(nextAction != nullptr);
+    bandFilter->setCurrentIndex(bandFilter->findData(QString()));
+    modeFilter->setCurrentIndex(modeFilter->findData(QString()));
+    sortSelector->setCurrentIndex(sortSelector->findData(QStringLiteral("time")));
+    hideWorked->setChecked(false);
+    QTRY_COMPARE(bandmap->rowCount(), 5);
+    RadioSnapshot radioSnapshot;
+    radioSnapshot.state = ConnectionState::Connected;
+    radioSnapshot.frequencyHz = 7'020'000;
+    QVERIFY(QMetaObject::invokeMethod(
+        m_window.get(), "updateRadioSnapshotForRadio", Qt::DirectConnection,
+        Q_ARG(int, 0), Q_ARG(logger::RadioSnapshot, radioSnapshot)));
+
+    const auto rowForCall = [bandmap](const QString &callsign) {
+        for (int row = 0; row < bandmap->rowCount(); ++row) {
+            if (bandmap->item(row, 1)->text() == callsign) {
+                return row;
+            }
+        }
+        return -1;
+    };
+    const auto selectedCall = [bandmap] {
+        return bandmap->currentRow() < 0
+            ? QString() : bandmap->item(bandmap->currentRow(), 1)->text();
+    };
+    const auto chooseCall = [&bandmap, &rowForCall, &selectedCall](const QString &callsign) {
+        const int row = rowForCall(callsign);
+        QVERIFY(row >= 0);
+        const QRect itemRect = bandmap->visualItemRect(bandmap->item(row, 0));
+        QTest::mouseClick(bandmap->viewport(), Qt::LeftButton, Qt::NoModifier,
+                          itemRect.center());
+        QCOMPARE(selectedCall(), callsign);
+    };
+
+    chooseCall(QStringLiteral("K1TWO"));
+    nextAction->trigger();
+    QCOMPARE(selectedCall(), QStringLiteral("K1CLOSE"));
+    QVERIFY(addSpot(QStringLiteral("K1CLOSE"), 7'060'000, QStringLiteral("CW"), 1));
+    QTRY_COMPARE(bandmap->rowCount(), 5);
+    QCOMPARE(selectedCall(), QStringLiteral("K1CLOSE"));
+
+    enterQso(QStringLiteral("K1CLOSE"), QString(), QStringLiteral("1"));
+    QCOMPARE(selectedCall(), QString());
+
+    chooseCall(QStringLiteral("K1TWO"));
+    modeFilter->setCurrentIndex(modeFilter->findData(QStringLiteral("SSB")));
+    QCOMPARE(selectedCall(), QString());
+    modeFilter->setCurrentIndex(modeFilter->findData(QStringLiteral("CW")));
+    QCOMPARE(selectedCall(), QString());
+}
+
+void MainWindowUiTest::onlineScoreboardCanBeEnabledAndDisabled()
+{
+#ifndef Q_OS_LINUX
+    QSKIP("The isolated secret-store fixture uses the Linux secret-tool backend.");
+#else
+    QTemporaryDir fixture;
+    QVERIFY(fixture.isValid());
+    const QByteArray oldPath = qgetenv("PATH");
+    const QByteArray oldSecretPath = qgetenv("CONTEST_LOGGER_TEST_SECRET");
+    const bool hadSecretPath = qEnvironmentVariableIsSet("CONTEST_LOGGER_TEST_SECRET");
+    const auto restoreEnvironment = qScopeGuard([&] {
+        qputenv("PATH", oldPath);
+        if (hadSecretPath) {
+            qputenv("CONTEST_LOGGER_TEST_SECRET", oldSecretPath);
+        } else {
+            qunsetenv("CONTEST_LOGGER_TEST_SECRET");
+        }
+    });
+    QFile script(fixture.filePath(QStringLiteral("secret-tool")));
+    QVERIFY(script.open(QIODevice::WriteOnly));
+    const QByteArray contents = QByteArrayLiteral(
+        "#!/bin/sh\n"
+        "case \"$1\" in\n"
+        "store) /bin/cat > \"$CONTEST_LOGGER_TEST_SECRET\" ;;\n"
+        "lookup) /bin/cat \"$CONTEST_LOGGER_TEST_SECRET\"; printf '\\n' ;;\n"
+        "clear) /bin/rm -f \"$CONTEST_LOGGER_TEST_SECRET\" ;;\n"
+        "esac\n");
+    QCOMPARE(script.write(contents), contents.size());
+    script.close();
+    QVERIFY(script.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+    const QString secretPath = fixture.filePath(QStringLiteral("secret"));
+    qputenv("CONTEST_LOGGER_TEST_SECRET", secretPath.toUtf8());
+    qputenv("PATH", fixture.path().toUtf8() + ':' + oldPath);
+
+    auto *action = m_window->findChild<QAction *>(QStringLiteral("configureOnlineScoreboardAction"));
+    auto *status = m_window->findChild<QLabel *>(QStringLiteral("onlineScoreboardStatus"));
+    QVERIFY(action != nullptr);
+    QVERIFY(status != nullptr);
+    QVERIFY(status->text().contains(QStringLiteral("Disabled")));
+    runWhenModalAppears([](QDialog *dialog) {
+        QCOMPARE(dialog->objectName(), QStringLiteral("onlineScoreboardDialog"));
+        auto *enabled = dialog->findChild<QCheckBox *>(QStringLiteral("onlineScoreboardEnabled"));
+        auto *username = dialog->findChild<QLineEdit *>(QStringLiteral("onlineScoreboardUsername"));
+        auto *password = dialog->findChild<QLineEdit *>(QStringLiteral("onlineScoreboardPassword"));
+        QVERIFY(enabled != nullptr);
+        QVERIFY(username != nullptr);
+        QVERIFY(password != nullptr);
+        QVERIFY(!enabled->isChecked());
+        QCOMPARE(password->echoMode(), QLineEdit::Password);
+        enabled->setChecked(true);
+        username->setText(QStringLiteral("sp9test"));
+        password->setText(QStringLiteral(" secret "));
+        dialog->accept();
+    });
+    action->trigger();
+    QVERIFY(QSettings().value(QStringLiteral("onlineScoreboard/enabled")).toBool());
+    QCOMPARE(QSettings().value(QStringLiteral("onlineScoreboard/username")).toString(),
+             QStringLiteral("SP9TEST"));
+    QVERIFY(!QSettings().contains(QStringLiteral("onlineScoreboard/password")));
+    QFile secretFile(secretPath);
+    QVERIFY(secretFile.open(QIODevice::ReadOnly));
+    QCOMPARE(secretFile.readAll(), QByteArray(" secret "));
+    secretFile.close();
+    auto *timer = m_window->findChild<QTimer *>(QStringLiteral("onlineScoreboardTimer"));
+    QVERIFY(timer != nullptr);
+    QVERIFY(QMetaObject::invokeMethod(timer, "timeout", Qt::DirectConnection));
+    QVERIFY(status->text().contains(QStringLiteral("not supported")));
+
+    m_window.reset();
+    ScoreboardTestNetwork network;
+    m_window = std::make_unique<MainWindow>(*m_repository, nullptr, &network);
+    m_window->show();
+    action = m_window->findChild<QAction *>(QStringLiteral("configureOnlineScoreboardAction"));
+    status = m_window->findChild<QLabel *>(QStringLiteral("onlineScoreboardStatus"));
+    timer = m_window->findChild<QTimer *>(QStringLiteral("onlineScoreboardTimer"));
+    QVERIFY(action != nullptr);
+    QVERIFY(status != nullptr);
+    QVERIFY(timer != nullptr);
+    QVERIFY2(status->text().contains(QStringLiteral("Waiting")), qPrintable(status->text()));
+    QVERIFY(QMetaObject::invokeMethod(timer, "timeout", Qt::DirectConnection));
+    QVERIFY(status->text().contains(QStringLiteral("not supported")));
+    QCOMPARE(network.requests, 0);
+    auto *selector = m_window->findChild<QComboBox *>(QStringLiteral("contestSelector"));
+    QVERIFY(selector != nullptr);
+    const int wpx = selector->findText(QStringLiteral("CQ WPX Contest"), Qt::MatchContains);
+    QVERIFY(wpx >= 0);
+    selector->setCurrentIndex(wpx);
+    QString error;
+    const qint64 contestId = selector->currentData().toLongLong();
+    const auto contests = m_repository->contests(&error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto contest = std::find_if(contests.cbegin(), contests.cend(),
+                                      [contestId](const Contest &item) {
+                                          return item.id == contestId;
+                                      });
+    QVERIFY(contest != contests.cend());
+    Qso qso;
+    qso.contestId = contestId;
+    qso.callsign = QStringLiteral("W1AW");
+    qso.stationCallsign = QStringLiteral("SP9TEST");
+    qso.band = QStringLiteral("20m");
+    qso.mode = selector->currentText().contains(QStringLiteral("CW"))
+        ? QStringLiteral("CW") : QStringLiteral("SSB");
+    qso.frequencyHz = 14'025'000;
+    qso.timestampUtc = QDateTime::currentDateTimeUtc();
+    qso.sentExchange = QStringLiteral("599 001");
+    qso.receivedExchange = QStringLiteral("599 002");
+    qso.points = 3;
+    QVERIFY2(m_repository->saveQso(qso, &error), qPrintable(error));
+    QVERIFY2(m_repository->setSynchronizationEnabled(contest->logUuid, true, &error),
+             qPrintable(error));
+    QVERIFY(QMetaObject::invokeMethod(timer, "timeout", Qt::DirectConnection));
+    QCOMPARE(network.requests, 0);
+    QVERIFY(status->text().contains(QStringLiteral("synchronization")));
+    QVERIFY2(m_repository->setSynchronizationEnabled(contest->logUuid, false, &error),
+             qPrintable(error));
+    QVERIFY(QMetaObject::invokeMethod(timer, "timeout", Qt::DirectConnection));
+    QCOMPARE(network.requests, 1);
+    QCOMPARE(network.request.url(), QUrl(QStringLiteral("https://contestonlinescore.com/post/")));
+    QCOMPARE(network.request.rawHeader("Authorization"),
+             QByteArray("Basic ") + QByteArray("SP9TEST: secret ").toBase64());
+    QVERIFY(network.body.contains("<contest>CQ-WPX-"));
+    QVERIFY(network.body.contains("<score>3</score>"));
+    network.reply->complete(R"({"status":404})");
+    QCOMPARE(timer->interval(), 60000);
+    QVERIFY(status->text().contains(QStringLiteral("rejected")));
+    qso.points = 7;
+    QVERIFY2(m_repository->updateQso(qso, &error), qPrintable(error));
+    QVERIFY(QMetaObject::invokeMethod(timer, "timeout", Qt::DirectConnection));
+    QCOMPARE(network.requests, 2);
+    QVERIFY(network.body.contains("<score>7</score>"));
+    network.reply->complete(R"({"status":200})");
+    QCOMPARE(timer->interval(), 300000);
+    QVERIFY(status->text().contains(QStringLiteral("accepted")));
+    QVERIFY(QMetaObject::invokeMethod(timer, "timeout", Qt::DirectConnection));
+    QCOMPARE(network.requests, 3);
+    QVERIFY(m_window->findChild<OnlineScorePublisher *>()->isSending());
+    runWhenModalAppears([](QDialog *dialog) {
+        auto *enabled = dialog->findChild<QCheckBox *>(QStringLiteral("onlineScoreboardEnabled"));
+        auto *password = dialog->findChild<QLineEdit *>(QStringLiteral("onlineScoreboardPassword"));
+        QVERIFY(enabled != nullptr);
+        QVERIFY(password != nullptr);
+        QVERIFY(enabled->isChecked());
+        QVERIFY(password->text().isEmpty());
+        enabled->setChecked(false);
+        dialog->accept();
+    });
+    action->trigger();
+    QVERIFY(!QSettings().value(QStringLiteral("onlineScoreboard/enabled")).toBool());
+    QVERIFY(!timer->isActive());
+    QVERIFY(status->text().contains(QStringLiteral("Disabled")));
+    QVERIFY(QMetaObject::invokeMethod(timer, "timeout", Qt::DirectConnection));
+    QVERIFY(!m_window->findChild<OnlineScorePublisher *>()->isSending());
+    QCOMPARE(network.requests, 3);
+    m_window.reset();
+#endif
 }
 
 void MainWindowUiTest::bandmapSpotLifetimeIsConfigurable()
@@ -1853,6 +2262,131 @@ void MainWindowUiTest::bandmapSpotLifetimeIsConfigurable()
     QCOMPARE(bandmap->rowCount(), 0);
 }
 
+void MainWindowUiTest::bandmapRetainsActiveSpotsUnderHeavyTraffic()
+{
+    Spot spot;
+    spot.frequencyHz = 7'040'000;
+    spot.band = QStringLiteral("40m");
+    spot.mode = QStringLiteral("CW");
+    spot.spotter = QStringLiteral("K1ABC");
+    spot.comment = QStringLiteral("CQ TEST");
+    spot.timestampUtc = QDateTime::currentDateTimeUtc();
+    spot.source = QStringLiteral("test");
+    for (int index = 0; index < 501; ++index) {
+        spot.callsign = QStringLiteral("K1TEST%1").arg(index);
+        QVERIFY(QMetaObject::invokeMethod(m_window.get(), "receiveSpot", Qt::DirectConnection,
+                                          Q_ARG(logger::Spot, spot)));
+    }
+    auto *bandmap = m_window->findChild<QTableWidget *>(QStringLiteral("dxBandmap"));
+    auto *bandFilter = m_window->findChild<QComboBox *>(QStringLiteral("bandmapBandFilter"));
+    QVERIFY(bandmap != nullptr);
+    QVERIFY(bandFilter != nullptr);
+    bandFilter->setCurrentIndex(bandFilter->findData(QString()));
+    QVERIFY(QMetaObject::invokeMethod(m_window.get(), "refreshBandmap"));
+    QCOMPARE(bandmap->rowCount(), 501);
+
+    m_window.reset();
+    m_window = std::make_unique<MainWindow>(*m_repository);
+    bandmap = m_window->findChild<QTableWidget *>(QStringLiteral("dxBandmap"));
+    bandFilter = m_window->findChild<QComboBox *>(QStringLiteral("bandmapBandFilter"));
+    QVERIFY(bandmap != nullptr);
+    QVERIFY(bandFilter != nullptr);
+    bandFilter->setCurrentIndex(bandFilter->findData(QString()));
+    QCOMPARE(bandmap->rowCount(), 501);
+}
+
+void MainWindowUiTest::bandmapCanSwitchBetweenListAndAxis()
+{
+    const auto addSpot = [this](const QString &callsign, const QString &band,
+                                qint64 frequency) {
+        Spot spot;
+        spot.callsign = callsign;
+        spot.frequencyHz = frequency;
+        spot.band = band;
+        spot.mode = QStringLiteral("CW");
+        spot.spotter = QStringLiteral("K1ABC");
+        spot.comment = QStringLiteral("CQ TEST");
+        spot.timestampUtc = QDateTime::currentDateTimeUtc();
+        spot.source = QStringLiteral("test");
+        return QMetaObject::invokeMethod(
+            m_window.get(), "receiveSpot", Qt::DirectConnection,
+            Q_ARG(logger::Spot, spot));
+    };
+    QVERIFY(addSpot(QStringLiteral("K1FORTY"), QStringLiteral("40m"), 7'040'000));
+    QVERIFY(addSpot(QStringLiteral("K1TWENTY"), QStringLiteral("20m"), 14'020'000));
+
+    auto *bandmap = m_window->findChild<QTableWidget *>(QStringLiteral("dxBandmap"));
+    auto *axis = m_window->findChild<QWidget *>(QStringLiteral("dxBandmapFrequencyAxis"));
+    auto *bandFilter = m_window->findChild<QComboBox *>(
+        QStringLiteral("bandmapBandFilter"));
+    auto *viewSelector = m_window->findChild<QComboBox *>(
+        QStringLiteral("bandmapViewSelector"));
+    auto *modeFilter = m_window->findChild<QComboBox *>(
+        QStringLiteral("bandmapModeFilter"));
+    auto *activeBand = m_window->findChild<QComboBox *>(QStringLiteral("bandSelectorA"));
+    QVERIFY(bandmap != nullptr);
+    QVERIFY(axis != nullptr);
+    QVERIFY(bandFilter != nullptr);
+    QVERIFY(viewSelector != nullptr);
+    QVERIFY(modeFilter != nullptr);
+    QVERIFY(activeBand != nullptr);
+    bandFilter->setCurrentIndex(bandFilter->findData(QStringLiteral("40m")));
+    QTRY_COMPARE(bandmap->rowCount(), 1);
+    QCOMPARE(viewSelector->currentData().toString(), QStringLiteral("list"));
+    QVERIFY(bandmap->isVisible());
+    QVERIFY(!axis->isVisible());
+
+    viewSelector->setCurrentIndex(viewSelector->findData(QStringLiteral("axis")));
+    QCoreApplication::processEvents();
+    QVERIFY(!bandmap->isVisible());
+    QVERIFY(axis->isVisible());
+    QCOMPARE(axis->property("band").toString(), QStringLiteral("40m"));
+    QCOMPARE(axis->property("spotCount").toInt(), 1);
+    QCOMPARE(axis->property("lowerFrequencyHz").toLongLong(), 7'000'000);
+    QCOMPARE(axis->property("upperFrequencyHz").toLongLong(), 7'300'000);
+    QTRY_VERIFY(axis->height() > 200);
+    const qreal markerY = 24.0 + (1.0 - (7'040'000.0 - 7'000'000.0)
+        / (7'300'000.0 - 7'000'000.0)) * (axis->height() - 48.0);
+    const QPoint markerPoint(58, qRound(markerY));
+    QTest::mouseClick(axis, Qt::LeftButton, Qt::NoModifier, markerPoint);
+    QCOMPARE(axis->property("selectedKey").toString(),
+             QStringLiteral("K1FORTY|40m|CW"));
+    QTest::mouseDClick(axis, Qt::LeftButton, Qt::NoModifier, markerPoint);
+    QCOMPARE(callEdit()->text(), QStringLiteral("K1FORTY"));
+
+    const QPoint zoomPoint(58, axis->height() / 2);
+    const auto sendWheel = [axis, &zoomPoint](int delta) {
+        QWheelEvent event(QPointF(zoomPoint), QPointF(axis->mapToGlobal(zoomPoint)),
+                          QPoint(), QPoint(0, delta), Qt::NoButton, Qt::NoModifier,
+                          Qt::NoScrollPhase, false);
+        QApplication::sendEvent(axis, &event);
+    };
+    sendWheel(120);
+    qint64 viewLower = axis->property("viewLowerFrequencyHz").toLongLong();
+    qint64 viewUpper = axis->property("viewUpperFrequencyHz").toLongLong();
+    QCOMPARE(viewUpper - viewLower, qint64(240'000));
+    QVERIFY(qAbs(viewLower + viewUpper - qint64(14'300'000)) <= qint64(100));
+
+    modeFilter->setCurrentIndex(modeFilter->findData(QStringLiteral("SSB")));
+    QCOMPARE(axis->property("spotCount").toInt(), 0);
+    QCOMPARE(axis->property("viewUpperFrequencyHz").toLongLong()
+                 - axis->property("viewLowerFrequencyHz").toLongLong(),
+             qint64(240'000));
+    sendWheel(-120);
+    QCOMPARE(axis->property("viewUpperFrequencyHz").toLongLong()
+                 - axis->property("viewLowerFrequencyHz").toLongLong(),
+             qint64(300'000));
+    sendWheel(120);
+    QTest::mouseDClick(axis, Qt::LeftButton, Qt::NoModifier, QPoint(70, 50));
+    QCOMPARE(axis->property("viewLowerFrequencyHz").toLongLong(), qint64(7'000'000));
+    QCOMPARE(axis->property("viewUpperFrequencyHz").toLongLong(), qint64(7'300'000));
+    modeFilter->setCurrentIndex(modeFilter->findData(QString()));
+    bandFilter->setCurrentIndex(bandFilter->findData(QString()));
+    activeBand->setCurrentText(QStringLiteral("20m"));
+    QCOMPARE(axis->property("band").toString(), QStringLiteral("20m"));
+    QCOMPARE(axis->property("spotCount").toInt(), 1);
+}
+
 void MainWindowUiTest::bandmapFiltersSpotsByMode()
 {
     const auto addSpot = [this](const QString &callsign, const QString &mode) {
@@ -1874,10 +2408,14 @@ void MainWindowUiTest::bandmapFiltersSpotsByMode()
     QVERIFY(addSpot(QStringLiteral("K1UNKNOWN"), QString()));
 
     auto *bandmap = m_window->findChild<QTableWidget *>(QStringLiteral("dxBandmap"));
+    auto *bandFilter = m_window->findChild<QComboBox *>(
+        QStringLiteral("bandmapBandFilter"));
     auto *modeFilter = m_window->findChild<QComboBox *>(
         QStringLiteral("bandmapModeFilter"));
     QVERIFY(bandmap != nullptr);
+    QVERIFY(bandFilter != nullptr);
     QVERIFY(modeFilter != nullptr);
+    bandFilter->setCurrentIndex(bandFilter->findData(QString()));
     QCOMPARE(bandmap->rowCount(), 3);
 
     modeFilter->setCurrentIndex(modeFilter->findData(QStringLiteral("CW")));
@@ -2126,6 +2664,15 @@ void MainWindowUiTest::polishCatalogTranslatesWindowAfterRestart()
     auto *newLog = m_window->findChild<QAction *>(QStringLiteral("newLogAction"));
     QVERIFY(newLog != nullptr);
     QCOMPARE(newLog->text(), QString::fromUtf8("&Nowy log..."));
+    auto *scoreboardAction = m_window->findChild<QAction *>(
+        QStringLiteral("configureOnlineScoreboardAction"));
+    QVERIFY(scoreboardAction != nullptr);
+    QCOMPARE(scoreboardAction->text(), QString::fromUtf8("Ustawienia tablicy wyników online..."));
+    auto *scoreboardStatus = m_window->findChild<QLabel *>(QStringLiteral("onlineScoreboardStatus"));
+    QVERIFY(scoreboardStatus != nullptr);
+    QCOMPARE(scoreboardStatus->text(), QString::fromUtf8("Wynik online: Wyłączony"));
+    QCOMPARE(QCoreApplication::translate("logger::OnlineScorePublisher", "Score accepted."),
+             QString::fromUtf8("Wynik przyjęty."));
     auto *bandmap = m_window->findChild<QTableWidget *>(QStringLiteral("dxBandmap"));
     QVERIFY(bandmap != nullptr);
     QCOMPARE(bandmap->horizontalHeaderItem(1)->text(), QString::fromUtf8("Znak"));

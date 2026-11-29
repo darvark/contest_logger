@@ -47,12 +47,13 @@ Spis funkcji dostępnych w obecnej wersji Contest Logger. Funkcje wymagające fi
 
 - Wiele równoległych połączeń TCP/Telnet do clusterów i zgodnych lokalnych skimmerów, z ponownym łączeniem i parserem czasu uwzględniającym przejście przez północ. Konfiguracje są zapamiętywane, a źródło każdego spotu widoczne w bandmapie i ogłoszeniach.
 - Bandmapa z filtrem pasma, emisji, kontynentu i nowych mnożników, sortowaniem, ukrywaniem zrobionych łączności, wyborem spotu i strojeniem wybranego radia. Powtórzenia znaku/pasma zwijane są w bandmapie do najnowszego spotu; panel ogłoszeń zachowuje wpisy z każdego źródła.
-- Spoty są przechowywane w SQLite i usuwane według retencji oraz limitu liczby rekordów.
+- Spoty są przechowywane w SQLite i automatycznie usuwane po 24 godzinach, bez limitu liczby aktualnych rekordów.
 - Import call history CSV/TXT, `master.cpy` i `wl_cty.dat`; walidacja danych, zapamiętanie ścieżek, sprawdzanie częściowych znaków, podpowiedzi wymiany i lookup CTY.
 
 ## Eksport, kopie i interfejs
 
 - Eksport logu do ADIF i Cabrillo z walidacją przed zapisem atomowym.
+- Opcjonalna publikacja wyniku CQ WW i CQ WPX do Contest Online ScoreBoard przez HTTPS, z domyślnie wyłączoną wysyłką, statusem i ponawianiem; hasło przechowuje systemowy magazyn sekretów.
 - Kopie zapasowe SQLite, kontrola integralności oraz odtwarzanie zweryfikowanej kopii.
 - Lokalny audyt utworzenia, edycji, unieważnienia i usunięcia QSO. **Operating → Undo last QSO change** przywraca poprzedni stan jako nową wersję i wpis outboxa; ograniczenia opisuje [instrukcja użytkownika](docs/USER_GUIDE.md).
 - Układ operatorski z formularzami QSO, tabelą logu i panelami bandmapy, CW oraz informacji contestu; panele można zarządzać z menu, a ich układ jest zapamiętywany.

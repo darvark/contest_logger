@@ -49,6 +49,8 @@ add_library(logger_core
     include/logger/network/sync_consistency.h
     include/logger/network/secret_store.h
     include/logger/network/n1mm_udp_broadcaster.h
+    include/logger/network/online_scoreboard.h
+    include/logger/network/online_score_publisher.h
     include/logger/radio/radio_service.h
     include/logger/radio/band_plan.h
     include/logger/ui/operator_dialog.h
@@ -66,6 +68,8 @@ add_library(logger_core
     src/network/sync_client.cpp
     src/network/secret_store.cpp
     src/network/n1mm_udp_broadcaster.cpp
+    src/network/online_scoreboard.cpp
+    src/network/online_score_publisher.cpp
     src/cluster/dx_cluster_service.cpp
     src/data/sqlite_repository.cpp
     src/radio/radio_service.cpp
@@ -113,6 +117,7 @@ qt_add_translations(contest_logger
     TS_FILES translations/contest_logger_pl.ts
     RESOURCE_PREFIX "/i18n"
     SOURCES src/main.cpp src/ui/main_window.cpp src/ui/qtc_dialog.cpp
+            src/network/online_scoreboard.cpp src/network/online_score_publisher.cpp
             src/ui/new_log_dialog.cpp src/ui/operator_dialog.cpp
             include/logger/ui/main_window.h include/logger/ui/qtc_dialog.h
             include/logger/ui/new_log_dialog.h include/logger/ui/operator_dialog.h
@@ -217,6 +222,16 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 include(CPack)
 
+if(CMAKE_BUILD_TYPE STREQUAL "Release")
+    set(_contest_logger_build_testing_default OFF)
+else()
+    set(_contest_logger_build_testing_default ON)
+endif()
+option(BUILD_TESTING
+    "Build the testing tree."
+    ${_contest_logger_build_testing_default}
+)
+
 include(CTest)
 if(BUILD_TESTING)
     find_package(Qt6 6.2 REQUIRED COMPONENTS Test)
@@ -236,6 +251,11 @@ if(BUILD_TESTING)
     add_executable(contest_tests
         tests/test_contest_definitions.cpp
     )
+    add_executable(online_score_tests
+        tests/test_online_score_publisher.cpp
+    )
+    target_link_libraries(online_score_tests PRIVATE logger_core Qt6::Test)
+    add_test(NAME online_score_tests COMMAND online_score_tests)
     add_executable(radio_tests
         tests/test_radio_service.cpp
     )

@@ -457,9 +457,15 @@ ContestScore ContestEngine::scoreInternal(const ContestDefinition &definition,
         if (qso.invalid) {
             continue;
         }
+        const QString band = qso.band.trimmed().toLower();
+        const QString mode = qso.mode.trimmed().toUpper();
+        ContestBandScore &bandScore = result.perBand[band];
+        ContestBandScore &modeScore = result.perMode[mode];
+        ContestBandScore &bandModeScore = result.perBandMode[band][mode];
         ++result.totalQsos;
-        ++result.perBand[qso.band.trimmed().toLower()].qsos;
-        ++result.perMode[qso.mode.trimmed().toUpper()].qsos;
+        ++bandScore.qsos;
+        ++modeScore.qsos;
+        ++bandModeScore.qsos;
         const QString identity = dupeIdentity(definition.dupeKey, qso);
         const bool duplicate = seenDupeKeys.contains(identity);
         seenDupeKeys.insert(identity);
@@ -495,8 +501,9 @@ ContestScore ContestEngine::scoreInternal(const ContestDefinition &definition,
         }
         const int contactPoints = points + qtcPoints;
         result.totalPoints += contactPoints;
-        result.perBand[qso.band.trimmed().toLower()].points += contactPoints;
-        result.perMode[qso.mode.trimmed().toUpper()].points += contactPoints;
+        bandScore.points += contactPoints;
+        modeScore.points += contactPoints;
+        bandModeScore.points += contactPoints;
         ContestEvaluationContext context;
         context.resolvedMultiplierValues = scoreFacts;
         const QMap<QString, QString> exchange = receivedFieldsFor(qso, definition);
@@ -521,12 +528,16 @@ ContestScore ContestEngine::scoreInternal(const ContestDefinition &definition,
             ++result.newMultipliersByQsoId[qso.id];
             ++result.totalMultipliers;
             ++result.multiplierCounts[multiplier.type];
-            ContestBandScore &bandScore = result.perBand[qso.band.trimmed().toLower()];
+            ++result.multiplierCountsByField[multiplier.type][multiplier.field];
             ++bandScore.multipliers;
             ++bandScore.multiplierCounts[multiplier.type];
-            ContestBandScore &modeScore = result.perMode[qso.mode.trimmed().toUpper()];
+            ++bandScore.multiplierCountsByField[multiplier.type][multiplier.field];
             ++modeScore.multipliers;
             ++modeScore.multiplierCounts[multiplier.type];
+            ++modeScore.multiplierCountsByField[multiplier.type][multiplier.field];
+            ++bandModeScore.multipliers;
+            ++bandModeScore.multiplierCounts[multiplier.type];
+            ++bandModeScore.multiplierCountsByField[multiplier.type][multiplier.field];
         }
     }
     int multiplierScore = result.totalMultipliers;

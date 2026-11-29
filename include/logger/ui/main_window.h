@@ -47,16 +47,19 @@ class QDockWidget;
 class QCloseEvent;
 class QResizeEvent;
 class QWidget;
+class QNetworkAccessManager;
 
 namespace logger {
 
 struct NewLogContestOption;
+class OnlineScorePublisher;
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
 
 public:
-    explicit MainWindow(SqliteRepository &repository, QWidget *parent = nullptr);
+    explicit MainWindow(SqliteRepository &repository, QWidget *parent = nullptr,
+                        QNetworkAccessManager *onlineScoreNetwork = nullptr);
 
 protected:
     void closeEvent(QCloseEvent *event) override;
@@ -81,6 +84,7 @@ private slots:
     void completeRemoteLogMerge();
     void configureHostMode();
     void configureN1mmBroadcast();
+    void configureOnlineScoreboard();
     void broadcastFullLogToN1mm();
     void manageQtc();
     void importLocalLogToHost();
@@ -114,6 +118,7 @@ private slots:
                                const logger::DxClusterStatus &status);
     void receiveSpot(const logger::Spot &spot);
     void refreshBandmap();
+    void rememberBandmapSelection(QTableWidget *bandmap, int row);
     void activateSpot(int row, int column);
     void activateSpotId(qint64 spotId, int radio = -1, int context = -1);
     void showCwInput();
@@ -189,6 +194,9 @@ private:
     void refreshCheckWindows();
     void refreshNeededSummary();
     void refreshScoreSummary();
+    void publishOnlineScore();
+    void sendOnlineScoreSnapshot();
+    void setOnlineScoreStatus(const QString &message, int retrySeconds = 0);
     void refreshRate();
     void updateTopStatus();
     void updateEntryHeaders();
@@ -216,6 +224,14 @@ private:
     SqliteRepository &m_repository;
     std::function<void()> m_retranslateUi;
     N1mmUdpBroadcaster m_n1mmBroadcaster;
+    OnlineScorePublisher *m_onlineScorePublisher = nullptr;
+    QTimer *m_onlineScoreTimer = nullptr;
+    QLabel *m_onlineScoreStatus = nullptr;
+    QString m_onlineScoreUsername;
+    QString m_onlineScorePassword;
+    bool m_onlineScoreEnabled = false;
+    bool m_onlineScoreAwaitingSync = false;
+    qint64 m_onlineScoreSyncLogId = 0;
     RadioController m_radioControllers[2];
     QVector<DxClusterController *> m_dxClusterControllers;
     QVector<DxClusterConfig> m_dxClusterConfigs;
@@ -310,6 +326,9 @@ private:
     int m_scoreMultipliers = 0;
     QTableWidget *m_bandmap = nullptr;
     QTableWidget *m_radioABandmap = nullptr;
+    QWidget *m_bandmapAxis = nullptr;
+    QWidget *m_radioABandmapAxis = nullptr;
+    QString m_bandmapSelectedSpotKeys[2];
     QTableWidget *m_clusterLog = nullptr;
     bool m_dxClusterConnected = false;
     bool m_spotRefreshPending = false;
@@ -321,6 +340,7 @@ private:
     QComboBox *m_bandmapBandFilter = nullptr;
     QComboBox *m_bandmapModeFilter = nullptr;
     QComboBox *m_bandmapContinentFilter = nullptr;
+    QComboBox *m_bandmapViewSelector = nullptr;
     QComboBox *m_clusterConnectionSelector = nullptr;
     QLineEdit *m_clusterCommandInput = nullptr;
     QCheckBox *m_hideWorkedSpots = nullptr;

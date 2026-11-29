@@ -71,6 +71,7 @@ public:
                               QString *error = nullptr);
     void stopSynchronization();
     bool synchronizeNow();
+    void cancelManualSynchronization();
     void flushPendingChanges();
     bool selectRemoteLog(const QString &logUuid,
                          const QString &contestDefinitionSha256);

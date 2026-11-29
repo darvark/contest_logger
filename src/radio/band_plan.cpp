@@ -45,4 +45,14 @@ QString bandForFrequency(qint64 hz)
     return {};
 }
 
+std::optional<BandFrequencyRange> frequencyRangeForBand(const QString &band)
+{
+    for (const BandRange &range : bandRanges) {
+        if (band.compare(QString::fromLatin1(range.name), Qt::CaseInsensitive) == 0) {
+            return BandFrequencyRange{range.lowerHz, range.upperHz};
+        }
+    }
+    return std::nullopt;
+}
+
 } // namespace logger

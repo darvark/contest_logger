@@ -8,6 +8,9 @@
 #include "logger/contest/contest_engine.h"
 #include "logger/data/application_data.h"
 #include "logger/data/log_importer.h"
+#include "logger/network/online_score_publisher.h"
+#include "logger/network/online_scoreboard.h"
+#include "logger/network/secret_store.h"
 #include "logger/network/station_presence.h"
 #include "logger/radio/band_plan.h"
 #include "logger/ui/new_log_dialog.h"
@@ -58,6 +61,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QMouseEvent>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -83,6 +87,8 @@
 #include <QTabWidget>
 #include <QTimeZone>
 #include <QToolBar>
+#include <QToolTip>
+#include <QWheelEvent>
 #include <QUrl>
 #include <QUuid>
 #include <QVBoxLayout>
@@ -1050,7 +1056,291 @@ bool isSpotBlacklisted(const Spot &spot, const QStringList &tokens)
 struct BandmapSpotRow {
     Spot spot;
     bool worked = false;
+    bool newMultiplier = false;
     int azimuthDegrees = -1;
+};
+
+struct BandmapAxisSpot {
+    qint64 id = 0;
+    QString key;
+    QString callsign;
+    qint64 frequencyHz = 0;
+    bool worked = false;
+    bool newMultiplier = false;
+};
+
+class BandmapFrequencyAxis final : public QWidget {
+public:
+    using SpotHandler = std::function<void(qint64, const QString &)>;
+
+    explicit BandmapFrequencyAxis(QWidget *parent = nullptr)
+        : QWidget(parent)
+    {
+        setObjectName(QStringLiteral("bandmapFrequencyAxis"));
+        setMinimumSize(138, 260);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+        setMouseTracking(true);
+        setCursor(Qt::PointingHandCursor);
+        setToolTip(QCoreApplication::translate(
+            "MainWindow", "Wheel to zoom at the cursor; double-click empty space to reset. "
+                           "Click a spot to select it; double-click to copy and tune."));
+    }
+
+    void setSpots(QString band, BandFrequencyRange range,
+                  QVector<BandmapAxisSpot> spots, QString selectedKey)
+    {
+        const bool rangeChanged = m_band != band || m_range.lowerHz != range.lowerHz
+            || m_range.upperHz != range.upperHz;
+        m_band = std::move(band);
+        m_range = range;
+        if (rangeChanged) {
+            m_viewRange = m_range;
+        }
+        m_spots = std::move(spots);
+        m_selectedKey = std::move(selectedKey);
+        setProperty("band", m_band);
+        setProperty("selectedKey", m_selectedKey);
+        setProperty("spotCount", m_spots.size());
+        setProperty("lowerFrequencyHz", m_range.lowerHz);
+        setProperty("upperFrequencyHz", m_range.upperHz);
+        updateViewProperties();
+        update();
+    }
+
+    void setSpotHandlers(SpotHandler clicked, SpotHandler activated)
+    {
+        m_spotClicked = std::move(clicked);
+        m_spotActivated = std::move(activated);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.fillRect(rect(), palette().base());
+        const QRectF plot = plotRect();
+        if (plot.width() <= 0.0 || plot.height() <= 0.0
+            || m_viewRange.upperHz <= m_viewRange.lowerHz) {
+            return;
+        }
+
+        painter.setPen(palette().text().color());
+        painter.drawText(QRectF(8.0, 3.0, width() - 16.0, 18.0),
+                         Qt::AlignLeft | Qt::AlignVCenter,
+                         QStringLiteral("%1  ·  MHz").arg(m_band));
+        const qint64 span = m_viewRange.upperHz - m_viewRange.lowerHz;
+        const qint64 tickStep = niceTickStep(span);
+        const qint64 firstTick = ((m_viewRange.lowerHz + tickStep - 1) / tickStep) * tickStep;
+        painter.setPen(QPen(palette().mid().color(), 1));
+        painter.drawLine(QPointF(plot.left(), plot.top()),
+                 QPointF(plot.left(), plot.bottom()));
+        for (qint64 frequency = firstTick; frequency <= m_viewRange.upperHz;
+             frequency += tickStep) {
+            const qreal y = yForFrequency(frequency, plot);
+            painter.setPen(QPen(palette().mid().color(), 1));
+            painter.drawLine(QPointF(plot.left() - 3.0, y), QPointF(plot.right(), y));
+            painter.setPen(palette().text().color());
+            painter.drawText(QRectF(2.0, y - 8.0, plot.left() - 8.0, 16.0),
+                     Qt::AlignRight | Qt::AlignVCenter,
+                             QString::number(static_cast<double>(frequency) / 1'000'000.0,
+                                             'f', 3));
+        }
+
+        QVector<int> laneBottomEdges(3, qRound(plot.top()) - 1);
+        QVector<int> order(m_spots.size());
+        int visibleSpotCount = 0;
+        for (int index = 0; index < m_spots.size(); ++index) {
+            const qint64 frequency = m_spots.at(index).frequencyHz;
+            if (frequency >= m_viewRange.lowerHz && frequency <= m_viewRange.upperHz) {
+                order[visibleSpotCount++] = index;
+            }
+        }
+        order.resize(visibleSpotCount);
+        std::sort(order.begin(), order.end(), [this](int left, int right) {
+            const bool leftSelected = m_spots.at(left).key == m_selectedKey;
+            const bool rightSelected = m_spots.at(right).key == m_selectedKey;
+            if (leftSelected != rightSelected) {
+                return leftSelected;
+            }
+            return m_spots.at(left).frequencyHz > m_spots.at(right).frequencyHz;
+        });
+        const QFontMetrics metrics(font());
+        for (const int index : std::as_const(order)) {
+            const BandmapAxisSpot &spot = m_spots.at(index);
+            const qreal y = yForFrequency(spot.frequencyHz, plot);
+            const bool selected = spot.key == m_selectedKey;
+            QColor color = spot.worked ? palette().mid().color()
+                : spot.newMultiplier ? QColor(QStringLiteral("#C62828"))
+                                     : palette().link().color();
+            if (selected) {
+                color = QColor(QStringLiteral("#008577"));
+            }
+            painter.setPen(QPen(color, selected ? 2.5 : 1.5));
+            painter.drawLine(QPointF(plot.left(), y),
+                             QPointF(plot.left() + (selected ? 22.0 : 13.0), y));
+            painter.setBrush(color);
+            painter.drawEllipse(QPointF(plot.left(), y), selected ? 4.0 : 3.0,
+                                selected ? 4.0 : 3.0);
+
+            const int labelHeight = metrics.height() + 2;
+            int lane = -1;
+            if (selected) {
+                lane = 0;
+                laneBottomEdges[0] = qRound(y);
+            } else {
+                for (int candidate = 0; candidate < laneBottomEdges.size(); ++candidate) {
+                    if (qRound(y) - labelHeight > laneBottomEdges[candidate] + 2) {
+                        lane = candidate;
+                        laneBottomEdges[candidate] = qRound(y);
+                        break;
+                    }
+                }
+            }
+            if (lane >= 0) {
+                painter.setPen(color);
+                painter.setFont(selected ? QFont(font().family(), font().pointSize(), QFont::Bold)
+                                         : font());
+                painter.drawText(QRectF(plot.left() + 18.0 + lane * 72.0,
+                             y - labelHeight / 2.0, 68.0, labelHeight),
+                         Qt::AlignLeft | Qt::AlignVCenter, spot.callsign);
+            }
+        }
+    }
+
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        const int index = spotAt(event->position());
+        if (index >= 0 && m_spotClicked) {
+            const BandmapAxisSpot &spot = m_spots.at(index);
+            m_spotClicked(spot.id, spot.key);
+            event->accept();
+            return;
+        }
+        QWidget::mousePressEvent(event);
+    }
+
+    void mouseDoubleClickEvent(QMouseEvent *event) override
+    {
+        const int index = spotAt(event->position());
+        if (index >= 0 && m_spotActivated) {
+            const BandmapAxisSpot &spot = m_spots.at(index);
+            m_spotActivated(spot.id, spot.key);
+            event->accept();
+            return;
+        }
+        m_viewRange = m_range;
+        updateViewProperties();
+        update();
+        event->accept();
+    }
+
+    void wheelEvent(QWheelEvent *event) override
+    {
+        const QRectF plot = plotRect();
+        const int angleDelta = event->angleDelta().y();
+        const int pixelDelta = event->pixelDelta().y();
+        if (!plot.contains(event->position()) || m_range.upperHz <= m_range.lowerHz
+            || m_viewRange.upperHz <= m_viewRange.lowerHz
+            || (angleDelta == 0 && pixelDelta == 0)) {
+            QWidget::wheelEvent(event);
+            return;
+        }
+
+        const qreal steps = angleDelta != 0 ? angleDelta / 120.0 : pixelDelta / 40.0;
+        const qint64 fullSpan = m_range.upperHz - m_range.lowerHz;
+        const qint64 currentSpan = m_viewRange.upperHz - m_viewRange.lowerHz;
+        const qint64 minimumSpan = qMin(fullSpan, qMax<qint64>(1'000, fullSpan / 1'000));
+        const qint64 nextSpan = qBound(minimumSpan,
+                                       qRound64(currentSpan * qPow(1.25, -steps)),
+                                       fullSpan);
+        const qreal verticalFraction = (event->position().y() - plot.top()) / plot.height();
+        const qint64 anchorFrequency = m_viewRange.upperHz
+            - qRound64(verticalFraction * currentSpan);
+        qint64 nextLower = anchorFrequency
+            - qRound64((1.0 - verticalFraction) * nextSpan);
+        nextLower = qBound(m_range.lowerHz, nextLower, m_range.upperHz - nextSpan);
+        m_viewRange = {nextLower, nextLower + nextSpan};
+        updateViewProperties();
+        update();
+        event->accept();
+    }
+
+    void mouseMoveEvent(QMouseEvent *event) override
+    {
+        const int index = spotAt(event->position());
+        if (index >= 0) {
+            const BandmapAxisSpot &spot = m_spots.at(index);
+            QToolTip::showText(event->globalPosition().toPoint(),
+                               QStringLiteral("%1 · %2 kHz")
+                                   .arg(spot.callsign)
+                                   .arg(static_cast<double>(spot.frequencyHz) / 1000.0, 0,
+                                        'f', 1), this);
+        } else {
+            QToolTip::hideText();
+        }
+        QWidget::mouseMoveEvent(event);
+    }
+
+private:
+    QRectF plotRect() const
+    {
+        return QRectF(58.0, 24.0, qMax(0, width() - 72), qMax(0, height() - 48));
+    }
+
+    qreal yForFrequency(qint64 frequency, const QRectF &plot) const
+    {
+        const qreal viewFraction = static_cast<qreal>(frequency - m_viewRange.lowerHz)
+            / static_cast<qreal>(m_viewRange.upperHz - m_viewRange.lowerHz);
+        return plot.bottom() - viewFraction * plot.height();
+    }
+
+    int spotAt(const QPointF &position) const
+    {
+        const QRectF plot = plotRect();
+        if (!plot.adjusted(-7.0, -8.0, 7.0, 8.0).contains(position)) {
+            return -1;
+        }
+        int nearest = -1;
+        qreal nearestDistance = 11.0;
+        for (int index = 0; index < m_spots.size(); ++index) {
+            if (m_spots.at(index).frequencyHz < m_viewRange.lowerHz
+                || m_spots.at(index).frequencyHz > m_viewRange.upperHz) {
+                continue;
+            }
+            const qreal distance = qAbs(yForFrequency(m_spots.at(index).frequencyHz, plot)
+                                        - position.y());
+            if (distance < nearestDistance) {
+                nearestDistance = distance;
+                nearest = index;
+            }
+        }
+        return nearest;
+    }
+
+    static qint64 niceTickStep(qint64 span)
+    {
+        const double raw = static_cast<double>(span) / 6.0;
+        const double magnitude = std::pow(10.0, std::floor(std::log10(raw)));
+        const double normalized = raw / magnitude;
+        const double factor = normalized <= 1.0 ? 1.0
+            : normalized <= 2.0 ? 2.0 : normalized <= 5.0 ? 5.0 : 10.0;
+        return qMax<qint64>(1, qRound64(factor * magnitude));
+    }
+
+    void updateViewProperties()
+    {
+        setProperty("viewLowerFrequencyHz", m_viewRange.lowerHz);
+        setProperty("viewUpperFrequencyHz", m_viewRange.upperHz);
+    }
+
+    QString m_band;
+    BandFrequencyRange m_range;
+    BandFrequencyRange m_viewRange;
+    QVector<BandmapAxisSpot> m_spots;
+    QString m_selectedKey;
+    SpotHandler m_spotClicked;
+    SpotHandler m_spotActivated;
 };
 
 class RatePaceChart final : public QWidget {
@@ -1675,7 +1965,8 @@ QString clientSecretKey(const QString &host, quint16 port,
 
 } // namespace
 
-MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent)
+MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
+                       QNetworkAccessManager *onlineScoreNetwork)
     : QMainWindow(parent)
     , m_repository(repository)
 {
@@ -1822,6 +2113,9 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent)
     n1mmSettingsAction->setObjectName(QStringLiteral("configureN1mmUdpAction"));
     connect(n1mmSettingsAction, &QAction::triggered,
             this, &MainWindow::configureN1mmBroadcast);
+    auto *onlineScoreAction = settingsMenu->addAction(tr("Online scoreboard settings..."));
+    onlineScoreAction->setObjectName(QStringLiteral("configureOnlineScoreboardAction"));
+    connect(onlineScoreAction, &QAction::triggered, this, &MainWindow::configureOnlineScoreboard);
     settingsMenu->addSeparator();
     QMenu *languageMenu = settingsMenu->addMenu(tr("Language"));
     languageMenu->setObjectName(QStringLiteral("languageMenu"));
@@ -2062,6 +2356,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent)
         if (item == nullptr) {
             return;
         }
+        rememberBandmapSelection(bandmap, bandmap->currentRow());
         if (bandmap == m_radioABandmap) {
             const int radio = m_so2rToggle->isChecked()
                 ? 0 : m_activeRadioSelector->currentData().toInt();
@@ -2145,6 +2440,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent)
                 continue;
             }
             bandmap->setCurrentCell(row, 0);
+            rememberBandmapSelection(bandmap, row);
             if (bandmap == m_radioABandmap) {
                 const int radio = m_so2rToggle->isChecked()
                     ? 0 : m_activeRadioSelector->currentData().toInt();
@@ -2986,13 +3282,21 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent)
     bandmapSortSelector->addItem(tr("Azimuth"), QStringLiteral("azimuth"));
     bandmapSortSelector->setToolTip(
         tr("Sort spots by frequency, time, or azimuth."));
+    m_bandmapViewSelector = new QComboBox(bandmapPane);
+    m_bandmapViewSelector->setObjectName(QStringLiteral("bandmapViewSelector"));
+    m_bandmapViewSelector->addItem(tr("List"), QStringLiteral("list"));
+    m_bandmapViewSelector->addItem(tr("Band axis"), QStringLiteral("axis"));
+    m_bandmapViewSelector->setToolTip(
+        tr("Show filtered spots as a list or on a frequency axis."));
     m_hideWorkedSpots = new QCheckBox(tr("Hide worked"), bandmapPane);
+    m_hideWorkedSpots->setObjectName(QStringLiteral("hideWorkedSpots"));
     m_hideWorkedSpots->setChecked(true);
 
     bandmapControls->addWidget(m_bandmapBandFilter, 0, 0);
     bandmapControls->addWidget(m_bandmapModeFilter, 0, 1);
     bandmapControls->addWidget(m_bandmapContinentFilter, 1, 0);
     bandmapControls->addWidget(bandmapSortSelector, 1, 1);
+    bandmapControls->addWidget(m_bandmapViewSelector, 2, 0, 1, 2);
     bandmapControls->setColumnStretch(0, 1);
     bandmapControls->setColumnStretch(1, 1);
     static_cast<QVBoxLayout *>(bandmapPane->layout())->addLayout(bandmapControls);
@@ -3023,14 +3327,36 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent)
     m_bandmap->installEventFilter(this);
     m_bandmap->setToolTip(
         tr("Ctrl+Up/Down selects a spot, copies its callsign and tunes the active radio; Enter repeats it. "
-           "Orange = spot nearest the active radio frequency; grey = already worked."));
+           "Grey = already worked."));
     connect(m_bandmap, &QTableWidget::cellDoubleClicked,
             this, &MainWindow::activateSpot);
+        connect(m_bandmap, &QTableWidget::cellClicked, this,
+            [this](int row, int) { rememberBandmapSelection(m_bandmap, row); });
+        auto *bandmapAxis = new BandmapFrequencyAxis(bandmapPane);
+        bandmapAxis->setObjectName(QStringLiteral("dxBandmapFrequencyAxis"));
+        m_bandmapAxis = bandmapAxis;
+        bandmapAxis->setSpotHandlers(
+            [this](qint64, const QString &key) {
+                m_bandmapSelectedSpotKeys[0] = key;
+                refreshBandmap();
+            },
+            [this](qint64 spotId, const QString &key) {
+                m_bandmapSelectedSpotKeys[0] = key;
+                if (m_so2vToggle->isChecked() || m_so2rToggle->isChecked()) {
+                    const int radio = m_so2rToggle->isChecked()
+                        ? 1 : m_activeRadioSelector->currentData().toInt();
+                    activateSpotId(spotId, radio, 1);
+                } else {
+                    activateSpotId(spotId);
+                }
+            });
     connect(m_bandmapBandFilter, &QComboBox::currentIndexChanged,
             this, &MainWindow::refreshBandmap);
     connect(m_bandmapModeFilter, &QComboBox::currentIndexChanged,
             this, &MainWindow::refreshBandmap);
     connect(m_bandmapContinentFilter, &QComboBox::currentIndexChanged,
+            this, &MainWindow::refreshBandmap);
+        connect(m_bandmapViewSelector, &QComboBox::currentIndexChanged,
             this, &MainWindow::refreshBandmap);
     connect(bandmapSortSelector, &QComboBox::currentIndexChanged,
             this, &MainWindow::refreshBandmap);
@@ -3039,6 +3365,8 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent)
     connect(m_onlyNewMultiplierSpots, &QCheckBox::toggled,
             this, &MainWindow::refreshBandmap);
     bandmapPane->layout()->addWidget(m_bandmap);
+    bandmapPane->layout()->addWidget(m_bandmapAxis);
+    m_bandmapAxis->hide();
     m_bandmapDock = createPaneDock(tr("Bandmap"), QStringLiteral("dxBandmapDock"),
                                    bandmapPane);
 
@@ -3063,6 +3391,21 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent)
     m_radioABandmap->installEventFilter(this);
     m_radioABandmap->setToolTip(
         tr("Radio A spots. Enter or double-click to copy the callsign and tune Radio A."));
+    auto *radioAAxis = new BandmapFrequencyAxis(radioABandmapPane);
+    radioAAxis->setObjectName(QStringLiteral("dxRadioABandmapFrequencyAxis"));
+    m_radioABandmapAxis = radioAAxis;
+    radioAAxis->setSpotHandlers(
+        [this](qint64, const QString &key) {
+            m_bandmapSelectedSpotKeys[1] = key;
+            refreshBandmap();
+        },
+        [this](qint64 spotId, const QString &key) {
+            m_bandmapSelectedSpotKeys[1] = key;
+            const int radio = m_so2rToggle->isChecked()
+                ? 0 : m_activeRadioSelector->currentData().toInt();
+            activateSpotId(spotId, radio, 0);
+        });
+    radioAAxis->hide();
     connect(m_radioABandmap, &QTableWidget::cellDoubleClicked, this,
             [this](int row, int) {
                 if (const QTableWidgetItem *item = m_radioABandmap->item(row, 0)) {
@@ -3071,6 +3414,9 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent)
                     activateSpotId(item->data(Qt::UserRole).toLongLong(), radio, 0);
                 }
             });
+    connect(m_radioABandmap, &QTableWidget::cellClicked, this,
+            [this](int row, int) { rememberBandmapSelection(m_radioABandmap, row); });
+        radioABandmapPane->layout()->addWidget(m_radioABandmapAxis);
     radioABandmapPane->layout()->addWidget(m_radioABandmap);
     m_radioABandmapDock = createPaneDock(
         tr("Bandmap — Radio A"), QStringLiteral("radioABandmapDock"),
@@ -3348,6 +3694,19 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent)
     m_radioABandmapDock->hide();
     updateFunctionKeyButtons();
 
+    m_onlineScorePublisher = new OnlineScorePublisher(this, onlineScoreNetwork);
+    m_onlineScoreTimer = new QTimer(this);
+    m_onlineScoreTimer->setObjectName(QStringLiteral("onlineScoreboardTimer"));
+    m_onlineScoreTimer->setSingleShot(true);
+    connect(m_onlineScoreTimer, &QTimer::timeout, this, &MainWindow::publishOnlineScore);
+    m_onlineScoreStatus = new QLabel(this);
+    m_onlineScoreStatus->setObjectName(QStringLiteral("onlineScoreboardStatus"));
+    statusBar()->addPermanentWidget(m_onlineScoreStatus);
+    connect(m_onlineScorePublisher, &OnlineScorePublisher::finished, this,
+            [this](bool success, const QString &message) {
+                setOnlineScoreStatus(message, success ? 300 : 60);
+            });
+    setOnlineScoreStatus(tr("Disabled"));
     statusBar()->showMessage(tr("Database ready"));
     loadBuiltInDefinitions();
     loadOperator();
@@ -3371,7 +3730,8 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent)
         1, QSettings().value(QStringLiteral("dxCluster/spotLifetimeMinutes"), 60).toInt(),
         1440);
     QString spotError;
-    const QVector<Spot> storedSpots = m_repository.recentSpots(500, &spotError);
+    const QVector<Spot> storedSpots =
+        m_repository.recentSpots(std::numeric_limits<int>::max(), &spotError);
     if (!spotError.isEmpty()) {
         QMessageBox::critical(this, tr("Unable to load DX spots"), spotError);
     } else {
@@ -3386,6 +3746,19 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent)
     updateEntryHeaders();
     setActiveEntryContext(0);
     refreshBandmap();
+    if (QSettings().value(QStringLiteral("onlineScoreboard/enabled"), false).toBool()) {
+        QString error;
+        m_onlineScoreUsername = QSettings().value(
+            QStringLiteral("onlineScoreboard/username")).toString();
+        if (SecretStore::read(QStringLiteral("online-scoreboard/password"),
+                              &m_onlineScorePassword, &error)
+            && !m_onlineScorePassword.isEmpty() && !m_onlineScoreUsername.isEmpty()) {
+            m_onlineScoreEnabled = true;
+            setOnlineScoreStatus(tr("Waiting"), 5);
+        } else {
+            setOnlineScoreStatus(tr("Password unavailable; check settings."));
+        }
+    }
     updateTopStatus();
     refreshRate();
     m_callsignEdits[0]->setFocus();
@@ -3400,6 +3773,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent)
                        monokaiPaletteAction, operatorAction, operatorCallsignAction, radioAction,
                        radioBAction, clusterAction, undoQsoAction,
                        allowDupeLoggingAction, configureEsmAction,
+                       onlineScoreAction,
                        exportCabrilloAction, exportAdifAction,
                        bandmapSortSelector, sendClusterCommand] {
         fileMenu->setTitle(tr("&File"));
@@ -3410,6 +3784,10 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent)
         aboutAction->setText(tr("&About Contest Logger"));
         radioMenu->setTitle(tr("&Radio"));
         settingsMenu->setTitle(tr("Op&tions"));
+        onlineScoreAction->setText(tr("Online scoreboard settings..."));
+        if (!QSettings().value(QStringLiteral("onlineScoreboard/enabled"), false).toBool()) {
+            setOnlineScoreStatus(tr("Disabled"));
+        }
         languageMenu->setTitle(tr("Language"));
         englishAction->setText(tr("English"));
         polishAction->setText(tr("Polski"));
@@ -3450,6 +3828,10 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent)
         m_bandmapContinentFilter->setItemText(0, tr("All continents"));
         m_bandmapContinentFilter->setItemText(
             m_bandmapContinentFilter->findData(QStringLiteral("@unknown")), tr("Unknown"));
+        m_bandmapViewSelector->setItemText(0, tr("List"));
+        m_bandmapViewSelector->setItemText(1, tr("Band axis"));
+        m_bandmapViewSelector->setToolTip(
+            tr("Show filtered spots as a list or on a frequency axis."));
         bandmapSortSelector->setItemText(0, tr("Frequency"));
         bandmapSortSelector->setItemText(1, tr("Newest first"));
         bandmapSortSelector->setItemText(2, tr("Azimuth"));
@@ -3947,6 +4329,163 @@ void MainWindow::configureN1mmBroadcast()
             configuration.enabled ? tr("N1MM UDP QSO broadcast enabled.")
                                   : tr("N1MM UDP QSO broadcast disabled."),
             5000);
+}
+
+void MainWindow::configureOnlineScoreboard()
+{
+    QSettings settings;
+    QDialog dialog(this);
+    dialog.setObjectName(QStringLiteral("onlineScoreboardDialog"));
+    dialog.setWindowTitle(tr("Online scoreboard"));
+    auto *layout = new QVBoxLayout(&dialog);
+    auto *form = new QFormLayout;
+    auto *enabled = new QCheckBox(tr("Enable publishing from this station"), &dialog);
+    enabled->setObjectName(QStringLiteral("onlineScoreboardEnabled"));
+    enabled->setChecked(settings.value(QStringLiteral("onlineScoreboard/enabled"), false).toBool());
+    auto *username = new QLineEdit(
+        settings.value(QStringLiteral("onlineScoreboard/username")).toString(), &dialog);
+    username->setObjectName(QStringLiteral("onlineScoreboardUsername"));
+    auto *password = new QLineEdit(&dialog);
+    password->setObjectName(QStringLiteral("onlineScoreboardPassword"));
+    password->setEchoMode(QLineEdit::Password);
+    password->setPlaceholderText(tr("Leave blank to keep the stored password"));
+    form->addRow(QString(), enabled);
+    form->addRow(tr("Account callsign:"), username);
+    form->addRow(tr("Password:"), password);
+    layout->addLayout(form);
+    auto *notice = new QLabel(tr("For a shared log, enable publishing on only one station."),
+                              &dialog);
+    notice->setWordWrap(true);
+    layout->addWidget(notice);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel,
+                                         &dialog);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    const QString account = username->text().trimmed().toUpper();
+    QString secret;
+    QString error;
+    if (enabled->isChecked()) {
+        if (!ContestEngine::isValidCallsign(account)) {
+            QMessageBox::warning(this, tr("Online scoreboard"), tr("Enter a valid account callsign."));
+            return;
+        }
+        secret = password->text();
+        if (secret.isEmpty()) {
+            if (!SecretStore::read(QStringLiteral("online-scoreboard/password"), &secret, &error)
+                || secret.isEmpty()) {
+                QMessageBox::warning(this, tr("Online scoreboard"),
+                    error.isEmpty() ? tr("A password is required.") : error);
+                return;
+            }
+        } else if (!SecretStore::write(QStringLiteral("online-scoreboard/password"), secret, &error)) {
+            QMessageBox::warning(this, tr("Unable to store password"), error);
+            return;
+        }
+    }
+    settings.setValue(QStringLiteral("onlineScoreboard/username"), account);
+    settings.setValue(QStringLiteral("onlineScoreboard/enabled"), enabled->isChecked());
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        QMessageBox::critical(this, tr("Unable to save online scoreboard settings"),
+                              settings.fileName());
+        return;
+    }
+    m_onlineScoreTimer->stop();
+    m_onlineScorePublisher->cancel();
+    m_onlineScoreAwaitingSync = false;
+    m_onlineScoreEnabled = enabled->isChecked();
+    m_onlineScoreUsername = account;
+    m_onlineScorePassword = secret;
+    setOnlineScoreStatus(m_onlineScoreEnabled ? tr("Waiting") : tr("Disabled"),
+                         m_onlineScoreEnabled ? 1 : 0);
+}
+
+void MainWindow::setOnlineScoreStatus(const QString &message, int retrySeconds)
+{
+    m_onlineScoreStatus->setText(tr("Online score: %1").arg(message));
+    m_onlineScoreStatus->setToolTip(message);
+    if (m_onlineScoreEnabled && retrySeconds > 0) {
+        m_onlineScoreTimer->start(retrySeconds * 1000);
+    }
+}
+
+void MainWindow::publishOnlineScore()
+{
+    if (!m_onlineScoreEnabled || m_onlineScorePublisher->isSending()) {
+        return;
+    }
+    if (m_onlineScoreAwaitingSync) {
+        m_onlineScoreAwaitingSync = false;
+        if (m_syncClient) {
+            m_syncClient->cancelManualSynchronization();
+        }
+        setOnlineScoreStatus(tr("Synchronization timed out."), 60);
+        return;
+    }
+    const Contest *contest = activeContest();
+    if (contest == nullptr || activeDefinition() == nullptr) {
+        setOnlineScoreStatus(tr("No active log."), 60);
+        return;
+    }
+    QString error;
+    const bool synchronized = m_repository.synchronizationEnabled(contest->logUuid, &error);
+    if (!error.isEmpty()) {
+        setOnlineScoreStatus(error, 60);
+        return;
+    }
+    if (synchronized && !m_hostServer) {
+        if (!m_syncClient || m_networkLogId != contest->id
+            || m_syncClient->state() != SyncClient::State::Ready) {
+            setOnlineScoreStatus(tr("Waiting for log synchronization."), 60);
+            return;
+        }
+        m_onlineScoreAwaitingSync = true;
+        m_onlineScoreSyncLogId = contest->id;
+        if (!m_syncClient->synchronizeNow()) {
+            m_onlineScoreAwaitingSync = false;
+            setOnlineScoreStatus(tr("Waiting for log synchronization."), 60);
+        } else if (m_onlineScoreAwaitingSync) {
+            setOnlineScoreStatus(tr("Synchronizing log."), 180);
+        }
+        return;
+    }
+    sendOnlineScoreSnapshot();
+}
+
+void MainWindow::sendOnlineScoreSnapshot()
+{
+    if (!m_onlineScoreEnabled || m_onlineScorePublisher->isSending()) {
+        return;
+    }
+    const Contest *contest = activeContest();
+    const ContestDefinition *definition = activeDefinition();
+    if (contest == nullptr || definition == nullptr) {
+        setOnlineScoreStatus(tr("No active log."), 60);
+        return;
+    }
+    QString error;
+    const QVector<Qso> qsos = m_repository.qsosForContest(contest->id, 0, &error);
+    if (!error.isEmpty()) {
+        setOnlineScoreStatus(error, 60);
+        return;
+    }
+    const ContestScore score = ContestEngine().score(*definition, qsos, multiplierResolver());
+    const auto snapshot = OnlineScoreboard::snapshot(
+        *definition, *contest, m_station, score, QDateTime::currentDateTimeUtc(), &error);
+    if (!snapshot) {
+        setOnlineScoreStatus(error, 60);
+        return;
+    }
+    const QByteArray xml = OnlineScoreboard::toXml(*snapshot, QStringLiteral(CONTEST_LOGGER_VERSION));
+    if (!m_onlineScorePublisher->send(xml, m_onlineScoreUsername, m_onlineScorePassword, &error)) {
+        setOnlineScoreStatus(error, 60);
+        return;
+    }
+    setOnlineScoreStatus(tr("Sending."));
 }
 
 void MainWindow::broadcastFullLogToN1mm()
@@ -4760,6 +5299,18 @@ void MainWindow::configureClientConnection(bool automatic)
                         refreshRecentQsos();
                     } else {
                         showOperatorMessage(detail, true);
+                    }
+                    if (m_onlineScoreAwaitingSync) {
+                        m_onlineScoreAwaitingSync = false;
+                        m_onlineScoreTimer->stop();
+                        const Contest *contest = activeContest();
+                        if (success && m_onlineScoreEnabled && contest != nullptr
+                            && contest->id == m_onlineScoreSyncLogId
+                            && m_syncClient && m_syncClient->state() == SyncClient::State::Ready) {
+                            sendOnlineScoreSnapshot();
+                        } else if (m_onlineScoreEnabled) {
+                            setOnlineScoreStatus(tr("Waiting for log synchronization."), 60);
+                        }
                     }
                 });
         connect(m_syncClient.get(), &SyncClient::readOnlyChanged,
@@ -8154,6 +8705,13 @@ void MainWindow::focusVfo(int vfo)
 
 void MainWindow::selectContest(int index)
 {
+    if (m_onlineScorePublisher != nullptr) {
+        m_onlineScorePublisher->cancel();
+        m_onlineScoreAwaitingSync = false;
+        if (m_onlineScoreEnabled) {
+            setOnlineScoreStatus(tr("Waiting"), 1);
+        }
+    }
     if (index < 0 || index >= m_contests.size()) {
         for (int vfo = 0; vfo < 2; ++vfo) {
             m_serialReservationUuids[vfo].clear();
@@ -11308,6 +11866,22 @@ void MainWindow::logQsoForVfo(int vfo)
     }
     refreshRecentQsos();
     updateSerialFields();
+    const int selectionIndex = (m_so2rToggle->isChecked()
+                                || m_so2vToggle->isChecked()) && vfo == 0
+        ? 1 : 0;
+    Spot loggedSpot;
+    loggedSpot.callsign = qso.callsign;
+    loggedSpot.band = qso.band;
+    loggedSpot.mode = qso.mode;
+    const QString selectedSpotKey = m_bandmapSelectedSpotKeys[selectionIndex];
+    const QString selectedCallBandPrefix =
+        qso.callsign.trimmed().toUpper() + QLatin1Char('|')
+        + qso.band.trimmed().toLower() + QLatin1Char('|');
+    if (!selectedSpotKey.isEmpty()
+        && (selectedSpotKey == spotAggregationKey(loggedSpot)
+            || selectedSpotKey == selectedCallBandPrefix)) {
+        m_bandmapSelectedSpotKeys[selectionIndex].clear();
+    }
     refreshBandmap();
     updateDupeIndicator();
     callsignEdit->setFocus();
@@ -12223,15 +12797,6 @@ void MainWindow::receiveSpot(const Spot &receivedSpot)
         return;
     }
     m_spots.insert(spot.id, spot);
-    if (m_spots.size() > 500) {
-        auto oldest = m_spots.cbegin();
-        for (auto it = m_spots.cbegin(); it != m_spots.cend(); ++it) {
-            if (it.value().timestampUtc < oldest.value().timestampUtc) {
-                oldest = it;
-            }
-        }
-        m_spots.remove(oldest.key());
-    }
     if (m_dxClusterConnected) {
         const bool atBottom = m_clusterLog->verticalScrollBar()->value()
             >= m_clusterLog->verticalScrollBar()->maximum() - 2;
@@ -12252,18 +12817,23 @@ void MainWindow::receiveSpot(const Spot &receivedSpot)
 
 void MainWindow::refreshBandmap()
 {
-    if (m_bandmap == nullptr || m_radioABandmap == nullptr) {
+    if (m_bandmap == nullptr || m_radioABandmap == nullptr
+        || m_bandmapAxis == nullptr || m_radioABandmapAxis == nullptr) {
         return;
     }
+    const bool showAxis = m_bandmapViewSelector != nullptr
+        && m_bandmapViewSelector->currentData().toString() == QLatin1String("axis");
+    m_bandmap->setVisible(!showAxis);
+    m_bandmapAxis->setVisible(showAxis);
+    m_radioABandmap->setVisible(!showAxis);
+    m_radioABandmapAxis->setVisible(showAxis);
     refreshNeededSummary();
     const ContestDefinition *definition = activeDefinition();
     const QStringList dupeKey = definition != nullptr ? definition->dupeKey : QStringList{};
     const QStringList blacklist = spotBlacklistTokens(
         QSettings().value(QStringLiteral("dxCluster/spotBlacklist")).toString());
-    QSet<QString> loggedCalls;
     QHash<QString, QVector<const Qso *>> qsosByCall;
     for (const Qso &qso : std::as_const(m_logQsos)) {
-        loggedCalls.insert(qso.callsign.toUpper());
         if (!qso.invalid) {
             qsosByCall[qso.callsign.toUpper()].append(&qso);
         }
@@ -12317,6 +12887,13 @@ void MainWindow::refreshBandmap()
     const int spotLifetimeMinutes = qBound(
         1, QSettings().value(QStringLiteral("dxCluster/spotLifetimeMinutes"), 60).toInt(),
         1440);
+    for (auto spot = m_spots.begin(); spot != m_spots.end();) {
+        if (spot->timestampUtc.secsTo(now) > 24 * 60 * 60) {
+            spot = m_spots.erase(spot);
+        } else {
+            ++spot;
+        }
+    }
     QVector<Spot> ordered = m_spots.values().toVector();
     std::sort(ordered.begin(), ordered.end(), [](const Spot &left, const Spot &right) {
         return left.timestampUtc > right.timestampUtc;
@@ -12337,15 +12914,21 @@ void MainWindow::refreshBandmap()
     }
 
     const auto populate = [this, &ordered, &isWorked, &hasNewMultiplier,
-                           &loggedCalls, &now, &blacklist, sortByTime, sortByAzimuth,
+                           &now, &blacklist, sortByTime, sortByAzimuth,
                            spotLifetimeMinutes, hasStationLocation,
                            stationLatitude, stationLongitude](
                               QTableWidget *bandmap, QDockWidget *dock,
                               int context, int radio, int labelRadio) {
-        qint64 selectedSpot = -1;
-        if (const QTableWidgetItem *selected =
-                bandmap->item(bandmap->currentRow(), 0)) {
-            selectedSpot = selected->data(Qt::UserRole).toLongLong();
+        const int selectionIndex = bandmap == m_radioABandmap ? 1 : 0;
+        const QString selectedSpotKey = m_bandmapSelectedSpotKeys[selectionIndex];
+        const int previousScrollPosition = bandmap->verticalScrollBar()->value();
+        qint64 topVisibleSpot = -1;
+        const QModelIndex topVisibleIndex = bandmap->indexAt(QPoint(1, 1));
+        if (topVisibleIndex.isValid()) {
+            if (const QTableWidgetItem *topVisibleItem =
+                    bandmap->item(topVisibleIndex.row(), 0)) {
+                topVisibleSpot = topVisibleItem->data(Qt::UserRole).toLongLong();
+            }
         }
         QString filterBand = m_bandmapBandFilter->currentData().toString();
         if (filterBand == QStringLiteral("@active")) {
@@ -12388,8 +12971,8 @@ void MainWindow::refreshBandmap()
             }
             displayed.insert(dedupeKey);
             const bool worked = isWorked(spot);
-            if (m_onlyNewMultiplierSpots->isChecked()
-                && !hasNewMultiplier(spot, context)) {
+            const bool newMultiplier = hasNewMultiplier(spot, context);
+            if (m_onlyNewMultiplierSpots->isChecked() && !newMultiplier) {
                 continue;
             }
             if (worked && m_hideWorkedSpots->isChecked()) {
@@ -12398,6 +12981,7 @@ void MainWindow::refreshBandmap()
             BandmapSpotRow row;
             row.spot = spot;
             row.worked = worked;
+            row.newMultiplier = newMultiplier;
             if (hasStationLocation && !m_bandmapAzimuths.contains(spot.callsign)) {
                 int azimuth = -1;
                 const CtyPrefixEntry *entry =
@@ -12412,8 +12996,9 @@ void MainWindow::refreshBandmap()
             row.azimuthDegrees = m_bandmapAzimuths.value(spot.callsign, -1);
             visible.append(std::move(row));
         }
-        std::sort(visible.begin(), visible.end(), [sortByTime, sortByAzimuth](
-                      const auto &left, const auto &right) {
+        const auto rowComesBefore = [sortByTime, sortByAzimuth](
+                                        const BandmapSpotRow &left,
+                                        const BandmapSpotRow &right) {
             if (sortByAzimuth) {
                 const bool leftHasAzimuth = left.azimuthDegrees >= 0;
                 const bool rightHasAzimuth = right.azimuthDegrees >= 0;
@@ -12426,42 +13011,29 @@ void MainWindow::refreshBandmap()
                 if (left.spot.frequencyHz != right.spot.frequencyHz) {
                     return left.spot.frequencyHz < right.spot.frequencyHz;
                 }
-                return left.spot.timestampUtc > right.spot.timestampUtc;
+                if (left.spot.timestampUtc != right.spot.timestampUtc) {
+                    return left.spot.timestampUtc > right.spot.timestampUtc;
+                }
+                return left.spot.id < right.spot.id;
             }
             if (sortByTime) {
                 if (left.spot.timestampUtc != right.spot.timestampUtc) {
                     return left.spot.timestampUtc > right.spot.timestampUtc;
                 }
-                return left.spot.frequencyHz < right.spot.frequencyHz;
+                if (left.spot.frequencyHz != right.spot.frequencyHz) {
+                    return left.spot.frequencyHz < right.spot.frequencyHz;
+                }
+                return left.spot.id < right.spot.id;
             }
             if (left.spot.frequencyHz != right.spot.frequencyHz) {
                 return left.spot.frequencyHz < right.spot.frequencyHz;
             }
-            return left.spot.timestampUtc > right.spot.timestampUtc;
-        });
-
-        const RadioSnapshot &snapshot = m_radioSnapshots[radio];
-        qint64 radioFrequency = 0;
-        if (snapshot.state == ConnectionState::Connected) {
-            radioFrequency = snapshot.frequencyHz;
-            const int vfoNumber = m_so2rToggle->isChecked()
-                ? snapshot.focusVfo : context;
-            for (const Vfo &vfo : snapshot.vfos) {
-                if (vfo.number == vfoNumber && vfo.frequencyHz > 0) {
-                    radioFrequency = vfo.frequencyHz;
-                }
+            if (left.spot.timestampUtc != right.spot.timestampUtc) {
+                return left.spot.timestampUtc > right.spot.timestampUtc;
             }
-        }
-        int nearestRow = -1;
-        qint64 nearestDistance = 3'000;
-        for (int row = 0; row < visible.size(); ++row) {
-            const qint64 distance =
-                qAbs(visible.at(row).spot.frequencyHz - radioFrequency);
-            if (radioFrequency > 0 && distance <= nearestDistance) {
-                nearestDistance = distance;
-                nearestRow = row;
-            }
-        }
+            return left.spot.id < right.spot.id;
+        };
+        std::sort(visible.begin(), visible.end(), rowComesBefore);
 
         bandmap->setUpdatesEnabled(false);
         bandmap->setRowCount(static_cast<int>(visible.size()));
@@ -12473,7 +13045,7 @@ void MainWindow::refreshBandmap()
             const BandmapSpotRow &displayRow = visible.at(row);
             const Spot &spot = displayRow.spot;
             const bool worked = displayRow.worked;
-            const bool newStation = !loggedCalls.contains(spot.callsign.toUpper());
+            const bool newMultiplier = displayRow.newMultiplier;
             const qint64 ageMinutes = spot.timestampUtc.secsTo(now) / 60;
             const QStringList values{
                 QString::number(static_cast<double>(spot.frequencyHz) / 1000.0, 'f', 1),
@@ -12485,16 +13057,14 @@ void MainWindow::refreshBandmap()
             for (int column = 0; column < values.size(); ++column) {
                 auto *item = new QTableWidgetItem(values.at(column));
                 item->setFont(worked ? workedFont : normal);
-                if (worked) {
+                if (column == 1 && newMultiplier) {
+                    item->setForeground(QColor(QStringLiteral("#C62828")));
+                } else if (worked) {
                     item->setForeground(QColor(QStringLiteral("#707070")));
                 } else if (column == 1) {
-                    item->setForeground(newStation ? QColor(QStringLiteral("#006400"))
-                                                   : QColor(Qt::black));
+                    item->setForeground(QColor(Qt::black));
                 } else {
                     item->setForeground(QColor(QStringLiteral("#000080")));
-                }
-                if (row == nearestRow) {
-                    item->setBackground(QColor(QStringLiteral("#FFA500")));
                 }
                 if (column == 0) {
                     item->setData(Qt::UserRole, spot.id);
@@ -12502,17 +13072,73 @@ void MainWindow::refreshBandmap()
                 }
                 bandmap->setItem(row, column, item);
             }
-            if (spot.id == selectedSpot) {
-                selectRow = row;
+        }
+        if (!selectedSpotKey.isEmpty()) {
+            for (int row = 0; row < visible.size(); ++row) {
+                if (spotAggregationKey(visible.at(row).spot) == selectedSpotKey) {
+                    selectRow = row;
+                    break;
+                }
+            }
+            if (selectRow < 0) {
+                m_bandmapSelectedSpotKeys[selectionIndex].clear();
             }
         }
+        QString axisBand = filterBand;
+        if (axisBand.isEmpty()) {
+            for (const Spot &spot : std::as_const(ordered)) {
+                if (spotAggregationKey(spot) == selectedSpotKey) {
+                    axisBand = spot.band.trimmed().toLower();
+                    break;
+                }
+            }
+            if (axisBand.isEmpty()) {
+                axisBand = m_bandSelectors[context]->currentText().trimmed().toLower();
+            }
+        }
+        QVector<BandmapAxisSpot> axisSpots;
+        const auto axisRange = frequencyRangeForBand(axisBand);
+        if (axisRange.has_value()) {
+            for (const BandmapSpotRow &row : std::as_const(visible)) {
+                if (row.spot.band.compare(axisBand, Qt::CaseInsensitive) != 0
+                    || row.spot.frequencyHz < axisRange->lowerHz
+                    || row.spot.frequencyHz > axisRange->upperHz) {
+                    continue;
+                }
+                axisSpots.append({row.spot.id, spotAggregationKey(row.spot),
+                                  row.spot.callsign, row.spot.frequencyHz,
+                                  row.worked, row.newMultiplier});
+            }
+        }
+        auto *axis = static_cast<BandmapFrequencyAxis *>(
+            bandmap == m_radioABandmap ? m_radioABandmapAxis : m_bandmapAxis);
+        axis->setSpots(axisBand, axisRange.value_or(BandFrequencyRange{}),
+                       std::move(axisSpots),
+                       m_bandmapSelectedSpotKeys[selectionIndex]);
         bandmap->resizeColumnsToContents();
         bandmap->setUpdatesEnabled(true);
         if (selectRow >= 0) {
             bandmap->setCurrentCell(selectRow, 0);
-        } else if (nearestRow >= 0) {
-            bandmap->scrollToItem(bandmap->item(nearestRow, 0),
-                                  QAbstractItemView::PositionAtCenter);
+        } else {
+            bandmap->setCurrentCell(-1, -1);
+            bandmap->clearSelection();
+        }
+        int topVisibleRow = -1;
+        for (int row = 0; row < visible.size(); ++row) {
+            if (visible.at(row).spot.id == topVisibleSpot) {
+                topVisibleRow = row;
+                break;
+            }
+        }
+        if (selectRow >= 0
+            && spotAggregationKey(visible.at(selectRow).spot) != selectedSpotKey) {
+            bandmap->scrollToItem(bandmap->item(selectRow, 0),
+                                  QAbstractItemView::EnsureVisible);
+        } else if (topVisibleRow >= 0) {
+            bandmap->scrollToItem(bandmap->item(topVisibleRow, 0),
+                                  QAbstractItemView::PositionAtTop);
+        } else {
+            bandmap->verticalScrollBar()->setValue(previousScrollPosition);
         }
         const QString radioLabel = labelRadio == 0 ? tr("Radio A") : tr("Radio B");
         dock->setWindowTitle(
@@ -12533,6 +13159,19 @@ void MainWindow::refreshBandmap()
         const int radio = m_activeRadioSelector->currentData().toInt();
         populate(m_bandmap, m_bandmapDock, currentEntryContext(), radio, radio);
     }
+}
+
+void MainWindow::rememberBandmapSelection(QTableWidget *bandmap, int row)
+{
+    const int selectionIndex = bandmap == m_radioABandmap ? 1 : 0;
+    const QTableWidgetItem *item = bandmap->item(row, 0);
+    if (item == nullptr) {
+        m_bandmapSelectedSpotKeys[selectionIndex].clear();
+        return;
+    }
+    const auto spot = m_spots.constFind(item->data(Qt::UserRole).toLongLong());
+    m_bandmapSelectedSpotKeys[selectionIndex] = spot == m_spots.cend()
+        ? QString() : spotAggregationKey(*spot);
 }
 
 void MainWindow::activateSpot(int row, int)

@@ -112,10 +112,18 @@ bool SecretStore::read(const QString &key, QString *secret, QString *error)
     return true;
 #elif defined(Q_OS_LINUX)
     QByteArray output;
-    if (!runSecretTool(secretAttributes(key), {}, &output, error)) {
+    QStringList arguments{QStringLiteral("lookup")};
+    arguments.append(secretAttributes(key));
+    if (!runSecretTool(arguments, {}, &output, error)) {
         return false;
     }
-    *secret = QString::fromUtf8(output).trimmed();
+    if (output.endsWith('\n')) {
+        output.chop(1);
+        if (output.endsWith('\r')) {
+            output.chop(1);
+        }
+    }
+    *secret = QString::fromUtf8(output);
     return true;
 #else
     Q_UNUSED(key);
@@ -153,7 +161,7 @@ bool SecretStore::write(const QString &key, const QString &secret, QString *erro
     return true;
 #elif defined(Q_OS_LINUX)
     QStringList arguments{QStringLiteral("store"),
-                          QStringLiteral("--label=Contest Logger synchronization token")};
+                          QStringLiteral("--label=Contest Logger credential")};
     arguments.append(secretAttributes(key));
     return runSecretTool(arguments, secret.toUtf8(), nullptr, error);
 #else

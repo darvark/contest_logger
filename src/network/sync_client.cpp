@@ -258,6 +258,11 @@ bool SyncClient::synchronizeNow()
     return m_state == State::Ready;
 }
 
+void SyncClient::cancelManualSynchronization()
+{
+    finishManualSynchronization(false, tr("Synchronization canceled."));
+}
+
 bool SyncClient::selectRemoteLog(
     const QString &logUuid, const QString &contestDefinitionSha256)
 {

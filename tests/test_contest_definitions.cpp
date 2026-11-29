@@ -5,6 +5,9 @@
 
 #include "logger/contest/contest_definition_loader.h"
 #include "logger/contest/contest_engine.h"
+#include "logger/network/online_scoreboard.h"
+
+#include <QXmlStreamReader>
 
 #include <QtTest>
 
@@ -174,6 +177,9 @@ private slots:
     void awardsOnlyNewMultipliers();
     void validatesOperatorSentExchange();
     void rebuildsMultiplierContextAndScores();
+    void serializesOnlineScoreboardSnapshot();
+    void validatesOnlineScoreboardMappings();
+    void scoresByBandModeAndMultiplierField();
     void rescoringUsesChronologyAndLocation();
     void generatesNextSerialFromStoredValues();
     void calculatesWpxPrefixes();
@@ -1015,6 +1021,12 @@ void ContestDefinitionTest::scoresWaeQtcMessages()
     QCOMPARE(score.perBand.value(QStringLiteral("20m")).points, 3);
     QCOMPARE(score.perBand.value(QStringLiteral("40m")).points, 1);
     QCOMPARE(score.perMode.value(QStringLiteral("CW")).points, 4);
+    QCOMPARE(score.perBandMode.value(QStringLiteral("20m"))
+                 .value(QStringLiteral("CW")).points, 3);
+    QCOMPARE(score.perBandMode.value(QStringLiteral("40m"))
+                 .value(QStringLiteral("CW")).points, 1);
+    QCOMPARE(score.perBandMode.value(QStringLiteral("20m"))
+                 .value(QStringLiteral("CW")).multipliers, 1);
 
     for (const QString &profile : {QStringLiteral("wae-cw.yaml"),
                                    QStringLiteral("wae-ssb.yaml"),
@@ -1309,6 +1321,249 @@ void ContestDefinitionTest::validatesOperatorSentExchange()
     QVERIFY(supplied.valid);
     QCOMPARE(supplied.sentExchange.value(QStringLiteral("zone")),
              QStringLiteral("5"));
+}
+
+void ContestDefinitionTest::serializesOnlineScoreboardSnapshot()
+{
+    const auto definition = loadExample(QStringLiteral("cqww-ssb.yaml"));
+    logger::Qso qso;
+    qso.id = 1;
+    qso.callsign = QStringLiteral("DL1ABC");
+    qso.band = QStringLiteral("20m");
+    qso.mode = QStringLiteral("SSB");
+    qso.points = 3;
+    qso.timestampUtc = QDateTime::fromSecsSinceEpoch(100).toUTC();
+    qso.receivedExchangeFields.insert(QStringLiteral("zone"), QStringLiteral("14"));
+    const auto score = logger::ContestEngine().score(
+        definition, {qso}, [](const logger::Qso &) {
+            return QMap<QString, QString>{{QStringLiteral("dxcc"), QStringLiteral("DL")}};
+        });
+    logger::Contest contest;
+    contest.stationCallsign = QStringLiteral("SP6ABC");
+    contest.properties = {{QStringLiteral("OPERATORS"), QStringLiteral("SP6ABC, SP6XYZ")},
+                          {QStringLiteral("CLUB"), QStringLiteral("A & B")},
+                          {QStringLiteral("CATEGORY-MODE"), QStringLiteral("SSB")}};
+    logger::Station station;
+    station.callsign = QStringLiteral("SP6OTHER");
+    station.grid = QStringLiteral("JO80ab");
+    const QDateTime timestamp = QDateTime::fromString(
+        QStringLiteral("2026-10-25T10:00:00Z"), Qt::ISODate);
+    QString error;
+    const auto snapshot = logger::OnlineScoreboard::snapshot(
+        definition, contest, station, score, timestamp, &error);
+    QVERIFY2(snapshot.has_value(), qPrintable(error));
+    const QByteArray xml = logger::OnlineScoreboard::toXml(*snapshot, QStringLiteral("0.2.0"));
+    QXmlStreamReader reader(xml);
+    QMap<QString, QString> values;
+    while (!reader.atEnd()) {
+        reader.readNext();
+        if (!reader.isStartElement()) {
+            continue;
+        }
+        const QString name = reader.name().toString();
+        if (name == QStringLiteral("class")) {
+            values.insert(QStringLiteral("class.mode"),
+                          reader.attributes().value(QStringLiteral("mode")).toString());
+        } else if (name == QStringLiteral("qso") || name == QStringLiteral("point")
+                   || name == QStringLiteral("mult")) {
+            const auto attributes = reader.attributes();
+            const QString key = name + QLatin1Char(':')
+                + attributes.value(QStringLiteral("band")).toString() + QLatin1Char(':')
+                + attributes.value(QStringLiteral("mode")).toString() + QLatin1Char(':')
+                + attributes.value(QStringLiteral("type")).toString();
+            QVERIFY(!values.contains(key));
+            values.insert(key, reader.readElementText());
+        } else if (name == QStringLiteral("contest") || name == QStringLiteral("call")
+                   || name == QStringLiteral("ops") || name == QStringLiteral("club")
+                   || name == QStringLiteral("grid6") || name == QStringLiteral("score")
+                   || name == QStringLiteral("timestamp")) {
+            values.insert(name, reader.readElementText());
+        }
+    }
+    QVERIFY2(!reader.hasError(), qPrintable(reader.errorString()));
+    QCOMPARE(values.value(QStringLiteral("contest")), QStringLiteral("CQ-WW-SSB"));
+    QCOMPARE(values.value(QStringLiteral("call")), QStringLiteral("SP6ABC"));
+    QCOMPARE(values.value(QStringLiteral("ops")), QStringLiteral("SP6ABC,SP6XYZ"));
+    QCOMPARE(values.value(QStringLiteral("club")), QStringLiteral("A & B"));
+    QCOMPARE(values.value(QStringLiteral("grid6")), QStringLiteral("JO80AB"));
+    QCOMPARE(values.value(QStringLiteral("class.mode")), QStringLiteral("PH"));
+    QCOMPARE(values.value(QStringLiteral("qso:20:PH:")), QStringLiteral("1"));
+    QCOMPARE(values.value(QStringLiteral("point:20:PH:")), QStringLiteral("3"));
+    QCOMPARE(values.value(QStringLiteral("mult:20:PH:zone")), QStringLiteral("1"));
+    QCOMPARE(values.value(QStringLiteral("mult:total:ALL:country")), QStringLiteral("1"));
+    QCOMPARE(values.value(QStringLiteral("score")), QStringLiteral("6"));
+    QCOMPARE(values.value(QStringLiteral("timestamp")), QStringLiteral("2026-10-25 10:00:00"));
+
+    auto unsupported = definition;
+    unsupported.id = QStringLiteral("unknown");
+    QVERIFY(!logger::OnlineScoreboard::snapshot(
+        unsupported, contest, station, score, timestamp, &error));
+    QVERIFY(!error.isEmpty());
+}
+
+void ContestDefinitionTest::validatesOnlineScoreboardMappings()
+{
+    const QDateTime now = QDateTime::fromString(QStringLiteral("2026-10-25T10:00:00Z"),
+                                                Qt::ISODate);
+    logger::Station station;
+    station.callsign = QStringLiteral("SP6ABC");
+    logger::Contest contest;
+    for (const QString &file : {QStringLiteral("cqww-cw.yaml"),
+                                QStringLiteral("cqww-ssb.yaml"),
+                                QStringLiteral("cqwpx-cw.yaml"),
+                                QStringLiteral("cqwpx-ssb.yaml")}) {
+        const auto definition = loadExample(file);
+        const bool phone = file.contains(QStringLiteral("ssb"));
+        const bool wpx = file.contains(QStringLiteral("wpx"));
+        logger::Qso first;
+        first.id = 1;
+        first.callsign = QStringLiteral("DL1ABC");
+        first.band = QStringLiteral("20m");
+        first.mode = phone ? QStringLiteral("SSB") : QStringLiteral("CW");
+        first.points = 3;
+        first.timestampUtc = now;
+        first.receivedExchangeFields.insert(QStringLiteral("zone"), QStringLiteral("14"));
+        logger::Qso second = first;
+        second.id = 2;
+        second.callsign = QStringLiteral("DK2ABC");
+        second.mode = phone ? QStringLiteral("USB") : QStringLiteral("CW");
+        second.timestampUtc = now.addSecs(1);
+        logger::Qso duplicate = first;
+        duplicate.id = 3;
+        duplicate.timestampUtc = now.addSecs(2);
+        logger::Qso invalid = first;
+        invalid.id = 4;
+        invalid.invalid = true;
+        const auto score = logger::ContestEngine().score(
+            definition, {first, second, duplicate, invalid}, [](const logger::Qso &) {
+                return QMap<QString, QString>{{QStringLiteral("dxcc"), QStringLiteral("DL")}};
+            });
+        QString error;
+        const auto snapshot = logger::OnlineScoreboard::snapshot(
+            definition, contest, station, score, now, &error);
+        QVERIFY2(snapshot.has_value(), qPrintable(file + QStringLiteral(": ") + error));
+        QCOMPARE(snapshot->callsign, station.callsign);
+        const QByteArray xml = logger::OnlineScoreboard::toXml(*snapshot, QStringLiteral("test"));
+        QXmlStreamReader reader(xml);
+        QMap<QString, QString> values;
+        while (!reader.atEnd()) {
+            reader.readNext();
+            if (!reader.isStartElement()) {
+                continue;
+            }
+            const QString name = reader.name().toString();
+            if (name != QStringLiteral("qso") && name != QStringLiteral("point")
+                && name != QStringLiteral("mult")) {
+                continue;
+            }
+            const auto attributes = reader.attributes();
+            const QString key = name + QLatin1Char(':')
+                + attributes.value(QStringLiteral("band")).toString() + QLatin1Char(':')
+                + attributes.value(QStringLiteral("mode")).toString() + QLatin1Char(':')
+                + attributes.value(QStringLiteral("type")).toString();
+            QVERIFY(!values.contains(key));
+            values.insert(key, reader.readElementText());
+        }
+        QVERIFY2(!reader.hasError(), qPrintable(reader.errorString()));
+        const QString mode = phone ? QStringLiteral("PH") : QStringLiteral("CW");
+        QCOMPARE(values.value(QStringLiteral("qso:20:") + mode + QLatin1Char(':')),
+                 QStringLiteral("3"));
+        QCOMPARE(values.value(QStringLiteral("point:20:") + mode + QLatin1Char(':')),
+                 QStringLiteral("6"));
+        QCOMPARE(values.value(QStringLiteral("mult:total:ALL:")
+                                  + (wpx ? QStringLiteral("wpxprefix")
+                                         : QStringLiteral("country"))),
+                 wpx ? QStringLiteral("2") : QStringLiteral("1"));
+        QCOMPARE(score.finalScore, 12);
+
+        auto modified = definition;
+        modified.multipliers[0].perMode = true;
+        QVERIFY(!logger::OnlineScoreboard::snapshot(modified, contest, station, score, now, &error));
+        QVERIFY(!error.isEmpty());
+        auto incomplete = score;
+        incomplete.unresolvedMultiplierKeys.append(QStringLiteral("dxcc:UNKNOWN"));
+        QVERIFY(!logger::OnlineScoreboard::snapshot(definition, contest, station, incomplete,
+                                                    now, &error));
+        auto badContest = contest;
+        badContest.properties.insert(QStringLiteral("CATEGORY-TRANSMITTER"),
+                                     QStringLiteral("SWL"));
+        QVERIFY(!logger::OnlineScoreboard::snapshot(definition, badContest, station, score,
+                                                    now, &error));
+        badContest.properties.clear();
+        badContest.properties.insert(QStringLiteral("OPERATORS"), QStringLiteral("SP6ABC, BAD!"));
+        QVERIFY(!logger::OnlineScoreboard::snapshot(definition, badContest, station, score,
+                                                    now, &error));
+        QVERIFY(!logger::OnlineScoreboard::snapshot(definition, contest, station, score,
+                                                    QDateTime(), &error));
+        auto badScore = score;
+        badScore.perBandMode[QStringLiteral("6m")][QStringLiteral("CW")].qsos = 1;
+        QVERIFY(!logger::OnlineScoreboard::snapshot(definition, contest, station, badScore,
+                                                    now, &error));
+    }
+    const auto wae = loadExample(QStringLiteral("wae-cw.yaml"));
+    QString error;
+    QVERIFY(!logger::OnlineScoreboard::snapshot(wae, contest, station, {}, now, &error));
+    QVERIFY(!error.isEmpty());
+}
+
+void ContestDefinitionTest::scoresByBandModeAndMultiplierField()
+{
+    auto definition = loadDefinition(GridContestYaml);
+    definition.multipliers.append(
+        {QStringLiteral("exchange"), QStringLiteral("state"), true});
+    logger::Qso first;
+    first.id = 1;
+    first.callsign = QStringLiteral("W1AA");
+    first.band = QStringLiteral(" 20M ");
+    first.mode = QStringLiteral(" cw ");
+    first.timestampUtc = QDateTime::fromSecsSinceEpoch(1).toUTC();
+    first.receivedExchangeFields = {{QStringLiteral("grid"), QStringLiteral("FN20")},
+                                    {QStringLiteral("state"), QStringLiteral("PA")}};
+    logger::Qso duplicate = first;
+    duplicate.id = 2;
+    duplicate.timestampUtc = first.timestampUtc.addSecs(1);
+    logger::Qso otherMode = first;
+    otherMode.id = 3;
+    otherMode.callsign = QStringLiteral("K2BB");
+    otherMode.mode = QStringLiteral("SSB");
+    otherMode.timestampUtc = first.timestampUtc.addSecs(2);
+    logger::Qso invalid = first;
+    invalid.id = 4;
+    invalid.callsign = QStringLiteral("K3CC");
+    invalid.invalid = true;
+
+    const logger::ContestEngine engine;
+    const auto score = engine.score(definition, {first, duplicate, otherMode, invalid});
+    const auto cw = score.perBandMode.value(QStringLiteral("20m")).value(QStringLiteral("CW"));
+    const auto ssb = score.perBandMode.value(QStringLiteral("20m")).value(QStringLiteral("SSB"));
+    QCOMPARE(cw.qsos, 2);
+    QCOMPARE(ssb.qsos, 1);
+    QCOMPARE(cw.points, 3);
+    QCOMPARE(ssb.points, 3);
+    QCOMPARE(cw.points + ssb.points, score.totalPoints);
+    QCOMPARE(cw.multipliers + ssb.multipliers, score.totalMultipliers);
+    QCOMPARE(score.totalQsos, 3);
+    QCOMPARE(score.perBand.value(QStringLiteral("20m")).qsos, cw.qsos + ssb.qsos);
+    QCOMPARE(score.perMode.value(QStringLiteral("CW")).points, cw.points);
+    QCOMPARE(score.multiplierCountsByField.value(QStringLiteral("exchange"))
+                 .value(QStringLiteral("grid")), 1);
+    QCOMPARE(score.multiplierCountsByField.value(QStringLiteral("exchange"))
+                 .value(QStringLiteral("state")), 1);
+    QCOMPARE(cw.multiplierCountsByField.value(QStringLiteral("exchange"))
+                 .value(QStringLiteral("grid")), 1);
+    QCOMPARE(cw.multiplierCountsByField.value(QStringLiteral("exchange"))
+                 .value(QStringLiteral("state")), 1);
+
+    otherMode.band = QStringLiteral("40m");
+    const auto edited = engine.score(definition, {first, duplicate, otherMode, invalid});
+    QCOMPARE(edited.perBandMode.value(QStringLiteral("40m"))
+                 .value(QStringLiteral("SSB")).qsos, 1);
+    QVERIFY(!edited.perBandMode.value(QStringLiteral("20m")).contains(QStringLiteral("SSB")));
+    QCOMPARE(edited.perBandMode.value(QStringLiteral("20m"))
+                 .value(QStringLiteral("CW")).multipliers
+                 + edited.perBandMode.value(QStringLiteral("40m"))
+                       .value(QStringLiteral("SSB")).multipliers,
+             edited.totalMultipliers);
 }
 
 void ContestDefinitionTest::rebuildsMultiplierContextAndScores()

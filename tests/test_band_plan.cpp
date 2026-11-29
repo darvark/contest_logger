@@ -13,6 +13,7 @@ class BandPlanTest final : public QObject {
 private slots:
     void returnsBandAtBothEdges();
     void returnsEmptyOutsideBands();
+    void returnsFrequencyRangeForBand();
 };
 
 void BandPlanTest::returnsBandAtBothEdges()
@@ -45,6 +46,15 @@ void BandPlanTest::returnsEmptyOutsideBands()
     QVERIFY(logger::bandForFrequency(2'000'001).isEmpty());
     QVERIFY(logger::bandForFrequency(100'000'000).isEmpty());
     QVERIFY(logger::bandForFrequency(450'000'001).isEmpty());
+}
+
+void BandPlanTest::returnsFrequencyRangeForBand()
+{
+    const auto range = logger::frequencyRangeForBand(QStringLiteral("40M"));
+    QVERIFY(range.has_value());
+    QCOMPARE(range->lowerHz, 7'000'000);
+    QCOMPARE(range->upperHz, 7'300'000);
+    QVERIFY(!logger::frequencyRangeForBand(QStringLiteral("unknown")).has_value());
 }
 
 QTEST_GUILESS_MAIN(BandPlanTest)

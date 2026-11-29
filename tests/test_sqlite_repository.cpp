@@ -834,13 +834,12 @@ void SqliteRepositoryTest::prunesRetainedSpots()
         spot.spotter = QStringLiteral("K1TEST");
         spot.comment = QStringLiteral("");
         spot.source = QStringLiteral("test");
-        spot.timestampUtc = now.addSecs(index - 6000);
+        spot.timestampUtc = index < 200 ? now.addSecs(-90000) : now.addSecs(index - 6000);
         QVERIFY2(repository.saveSpot(spot, &error), qPrintable(error));
     }
     const QVector<logger::Spot> retained = repository.recentSpots(6000, &error);
     QVERIFY2(error.isEmpty(), qPrintable(error));
-    QVERIFY(retained.size() <= 5000);
-    QVERIFY(retained.size() >= 4800);
+    QCOMPARE(retained.size(), 5800);
 
     QVERIFY2(repository.pruneSpots(now.addSecs(-100), 25, &error), qPrintable(error));
     QCOMPARE(repository.recentSpots(100, &error).size(), 25);

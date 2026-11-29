@@ -58,10 +58,17 @@ Powiązane dokumenty:
 ```sh
 sudo apt install cmake ninja-build g++ qt6-base-dev qt6-tools-dev \
   libqt6sql6-sqlite libyaml-cpp-dev libhamlib-dev
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-ctest --test-dir build --output-on-failure
-./build/contest_logger
+cmake --preset release
+cmake --build --preset release
+./build/release/contest_logger
+```
+
+Testy buduj i uruchamiaj w osobnym katalogu Debug:
+
+```sh
+cmake --preset debug
+cmake --build --preset debug
+ctest --test-dir build/debug --output-on-failure
 ```
 
 Budowanie bez Hamlib: `-DLOGGER_ENABLE_HAMLIB=OFF`. Instrukcja dla Windows
@@ -80,7 +87,7 @@ Budowanie bez Hamlib: `-DLOGGER_ENABLE_HAMLIB=OFF`. Instrukcja dla Windows
 |---|---|---|
 | `LOGGER_ENABLE_HAMLIB` | wykrywane | Włącza/wyłącza obsługę Hamlib. |
 | `HAMLIB_INCLUDE_DIR`, `HAMLIB_LIBRARY` | — | Ręczne wskazanie Hamlib. |
-| `BUILD_TESTING` | `ON` | Buduje testy (`ctest`). |
+| `BUILD_TESTING` | `ON` w Debug, `OFF` w Release | Buduje testy (`ctest`). |
 | `CONTEST_LOGGER_BUILD_DOC_TOOLS` | `OFF` | Buduje narzędzie `doc_screenshots` do generowania zrzutów ekranu dokumentacji. |
 
 ## 2. Pliki programu i ich położenie
@@ -155,7 +162,7 @@ Okna narzędziowe (docki; można je przesuwać, odłączać i ukrywać w menu
 | **Needed QSO / Mult** | Dla każdej kombinacji pasma i emisji pokazuje liczbę różnych aktualnych spotów będących nowym QSO oraz liczbę nowych mnożników. Kliknięcie wiersza ustawia filtry bandmapy. |
 | **Check partial** | Znaki pasujące do fragmentu wpisanego znaku z Master.SCP/MASTER.CPY, call history i logu. Biały — nowy, zielony — zrobiony na innym paśmie/emisji, czerwony — dubel, pogrubiony — dokładne trafienie. Kliknięcie wstawia znak do pola Call. Pole Call pokazuje też podpowiedzi dla wpisanego prefiksu; tekst zmienia się dopiero po wybraniu sugestii. |
 | **Contest info** | Opis aktywnej definicji: pasma, emisje, wymiana, punktacja, mnożniki, klucz dubli. |
-| **Bandmap** | Spoty: filtr pasma (aktywne/wszystkie/konkretne), emisji i kontynentu, blacklistę znaków stacji/spotterów, **New mult only**, sortowanie po częstotliwości, czasie lub azymucie, **Hide worked**, **Tune**. Spoty bez znanego azymutu trafiają na koniec sortowania azymutem. Powtórzone spoty są agregowane osobno dla znaku, pasma i emisji. Kolumny `kHz, Call, Age, Azimuth`. Pomarańczowy — spot najbliższy częstotliwości radia, szary — zrobiony. |
+| **Bandmap** | Spoty: filtr pasma (aktywne/wszystkie/konkretne), emisji i kontynentu, blacklistę znaków stacji/spotterów, **New mult only**, sortowanie po częstotliwości, czasie lub azymucie, **Hide worked**, **Tune**. Spoty bez znanego azymutu trafiają na koniec sortowania azymutem. Powtórzone spoty są agregowane osobno dla znaku, pasma i emisji. Kolumny `kHz, Call, Age, Azimuth`. Szary — zrobiony. |
 | **Rate** | QSO/h z ostatnich 10 i 100 QSO, liczba QSO z ostatnich 60 i 10 minut, suma QSO, prędkość CW oraz wykres liczby QSO w kolejnych 5-minutowych przedziałach ostatniej godziny. Zawiera też podsumowanie QSO/punktów/mnożników per pasmo i emisja. |
 | **Summary** | Tabela per pasmo: QSO, punkty, mnożniki, średnia; wiersz TOTAL i **FINAL SCORE**. |
 | **DX Cluster announcements** | Surowa, chronologiczna lista ogłoszeń clustera; dwuklik — przejście do spotu. |
@@ -588,6 +595,23 @@ implementacją regulaminu: mnożniki jednostek WAE/DXCC zależne od regionu stac
 nie są modelowane, dlatego wynik zgłoszony jako `CLAIMED-SCORE` może być
 niekompletny i wymaga niezależnego sprawdzenia.
 
+### Contest Online ScoreBoard
+
+W **Options → Online scoreboard settings…** można włączyć lub wyłączyć publikowanie
+z tego stanowiska oraz podać znak konta i hasło serwisu. Domyślnie wysyłanie jest
+wyłączone. Hasło jest przechowywane w systemowym magazynie sekretów (na Linuksie
+wymaga `secret-tool` i działającego magazynu Secret Service); puste pole hasła
+pozostawia zapisane hasło bez zmian.
+Wyłączenie publikowania zatrzymuje wysyłanie, ale nie usuwa zapisanego hasła.
+
+Aktualnie obsługiwane są CQ WW CW/SSB i CQ WPX CW/SSB. Wynik z otwartego logu
+jest wysyłany przez HTTPS co 5 minut, a po błędzie próba jest ponawiana po minucie.
+Stan i błędy są widoczne na pasku stanu. Nieobsługiwane zawody, nierozpoznane
+mnożniki lub nieobsługiwane kategorie nie są wysyłane. We wspólnym logu włącz
+publikowanie tylko na jednym wyznaczonym stanowisku; klient synchronizuje log
+przed wysłaniem i wstrzymuje publikację bez połączenia. Wysłanie wyniku online
+nie zastępuje zgłoszenia logu organizatorowi.
+
 ### Broadcast N1MM UDP
 
 **Options → N1MM UDP broadcast settings…** konfiguruje adres IP i port odbiorcy
@@ -702,6 +726,7 @@ wymianę nadaną i odebraną.
 | | Abort CW transmission | `Ctrl+Esc` (także `Esc` podczas nadawania) |
 | **Options** | Operator and station… | |
 | | N1MM UDP broadcast settings… | |
+| | Online scoreboard settings… | |
 | | Network operation… (Praca w sieci…) — wybór serwer/klient | |
 | | Start/stop network server… | |
 | | Disconnect network | |

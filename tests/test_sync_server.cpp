@@ -1546,6 +1546,11 @@ void SyncServerTest::synchronizesOutboxAndChangesAtomically()
         QCOMPARE(syncFinishedSpy.first().at(1).toInt(), 0);
         QVERIFY(syncFinishedSpy.first().at(2).toLongLong() >= 0);
         QVERIFY(syncFinishedSpy.first().at(3).toBool());
+        QVERIFY(client.synchronizeNow());
+        client.cancelManualSynchronization();
+        QCOMPARE(syncFinishedSpy.count(), 2);
+        QVERIFY(!syncFinishedSpy.last().at(3).toBool());
+        syncFinishedSpy.removeLast();
         const QString consistencyRequest = client.checkConsistency();
         QVERIFY(!consistencyRequest.isEmpty());
         QTRY_VERIFY_WITH_TIMEOUT(std::any_of(

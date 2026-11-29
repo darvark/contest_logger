@@ -146,13 +146,13 @@ else
     cat > "$stage/install/slack-desc" <<'EOF'
 contest-logger: contest-logger (amateur radio contest logger)
 contest-logger:
-contest-logger: C++20 / Qt 6 contest logging application and sync server.
-contest-logger: Includes YAML contest definitions and documentation.
-contest-logger: Supports SQLite storage, Cabrillo/ADIF export and DX clusters.
+contest-logger: Qt 6 application for logging amateur radio contests.
+contest-logger: Includes sync server, sample contests, and docs.
+contest-logger: Supports SQLite, Cabrillo/ADIF, and DX clusters.
 contest-logger:
-contest-logger: Requires Qt 6 (including QSQLITE and platform plugins),
-contest-logger: yaml-cpp, and the C++ runtime.
-contest-logger: Hardware CAT/CW support requires Hamlib unless disabled.
+contest-logger: Requires Qt 6 and QSQLITE.
+contest-logger: Also requires yaml-cpp and the C++ runtime.
+contest-logger: Hamlib is needed for CAT/CW hardware control.
 contest-logger:
 contest-logger: License: GPL version 3.
 EOF

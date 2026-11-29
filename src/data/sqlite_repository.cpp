@@ -36,7 +36,6 @@ namespace {
 constexpr int CurrentSchemaVersion = 21;
 constexpr int SpotPruneInterval = 200;
 constexpr int SpotRetentionHours = 24;
-constexpr int MaximumRetainedSpots = 5000;
 
 bool isSyncUuid(const QString &value)
 {
@@ -4795,7 +4794,7 @@ bool SqliteRepository::saveSpot(Spot &spot, QString *error)
         m_spotInsertCount = 0;
         const QDateTime cutoff = QDateTime::currentDateTimeUtc()
             .addSecs(-SpotRetentionHours * 60 * 60);
-        if (!pruneSpots(cutoff, MaximumRetainedSpots, error)) {
+        if (!pruneSpots(cutoff, std::numeric_limits<int>::max(), error)) {
             return false;
         }
     }
@@ -4816,6 +4815,9 @@ bool SqliteRepository::pruneSpots(const QDateTime &olderThanUtc, int maxRows,
     if (!oldSpots.exec()) {
         setError(error, queryError(oldSpots));
         return false;
+    }
+    if (maxRows == std::numeric_limits<int>::max()) {
+        return true;
     }
     QSqlQuery excess(m_database);
     excess.prepare(QStringLiteral(
