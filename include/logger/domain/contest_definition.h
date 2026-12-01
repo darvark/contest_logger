@@ -91,6 +91,8 @@ struct ContestEvaluationContext {
     QVector<Qso> previousQsos;
     QSet<QString> workedMultiplierKeys;
     QMap<QString, QString> resolvedMultiplierValues;
+    // When set, duplicate detection uses these identities instead of scanning previousQsos.
+    const QSet<QString> *seenDupeIdentities = nullptr;
 };
 
 struct ContestBandScore {
@@ -113,6 +115,13 @@ struct ContestScore {
     QMap<QString, QMap<QString, ContestBandScore>> perBandMode;
     QStringList unresolvedMultiplierKeys;
     QHash<qint64, int> newMultipliersByQsoId;
+};
+
+// Running state that lets a score be extended one QSO at a time (in chronological order).
+struct ContestScoreState {
+    QSet<QString> worked;
+    QSet<QString> seenDupeKeys;
+    QSet<QString> contextKeys;
 };
 
 struct ContestEvaluationResult {

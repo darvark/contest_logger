@@ -164,6 +164,10 @@ private:
     void rebuildQsoForm(int vfo);
     void refreshRecentQsos();
     void refreshRecentQsoTable();
+    void populateRecentQsoRow(int row, qsizetype index);
+    bool appendLoggedQso(qint64 id);
+    void rebuildCallIndex();
+    const QVector<int> &callIndices(const QString &upperCallsign) const;
     void exportCurrentLog(LogExportFormat format);
     bool newLogOptions(QVector<NewLogContestOption> *options, QString *error) const;
     QString chooseNewLogPath(const QString &name);
@@ -317,7 +321,8 @@ private:
     QTimer *m_logFilterTimer = nullptr;
     bool m_logTableNeedsColumnResize = true;
     QVector<Qso> m_logQsos;
-    QSet<QString> m_workedMultiplierKeys;
+    ContestScoreState m_scoreState;
+    QHash<QString, QVector<int>> m_callIndex;
     ContestScore m_score;
     mutable QHash<QString, QMap<QString, QString>> m_ctyCache;
     QHash<QString, int> m_bandmapAzimuths;

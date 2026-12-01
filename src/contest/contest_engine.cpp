@@ -372,7 +372,7 @@ ContestEvaluationContext ContestEngine::buildContext(
         if (qso.invalid) {
             continue;
         }
-        const QString identity = dupeIdentity(definition.dupeKey, qso);
+        const QString identity = logger::dupeIdentity(definition.dupeKey, qso);
         if (seenDupeKeys.contains(identity)) {
             continue;
         }
@@ -382,6 +382,11 @@ ContestEvaluationContext ContestEngine::buildContext(
         }
     }
     return context;
+}
+
+QString ContestEngine::dupeIdentity(const ContestDefinition &definition, const Qso &qso)
+{
+    return logger::dupeIdentity(definition.dupeKey, qso);
 }
 
 int ContestEngine::nextSerialNumber(const ContestDefinition &definition,
@@ -453,108 +458,125 @@ ContestScore ContestEngine::scoreInternal(const ContestDefinition &definition,
         }
         return left.id < right.id;
     });
-    QSet<QString> worked;
-    QSet<QString> seenDupeKeys;
+    ContestScoreState state;
     for (const Qso &qso : ordered) {
-        if (qso.invalid) {
-            continue;
-        }
-        const QString band = qso.band.trimmed().toLower();
-        const QString mode = qso.mode.trimmed().toUpper();
-        ContestBandScore &bandScore = result.perBand[band];
-        ContestBandScore &modeScore = result.perMode[mode];
-        ContestBandScore &bandModeScore = result.perBandMode[band][mode];
-        ++result.totalQsos;
-        ++bandScore.qsos;
-        ++modeScore.qsos;
-        ++bandModeScore.qsos;
-        const QString identity = dupeIdentity(definition.dupeKey, qso);
-        const bool duplicate = seenDupeKeys.contains(identity);
-        seenDupeKeys.insert(identity);
-        result.newMultipliersByQsoId.insert(qso.id, 0);
-        if (duplicate) {
-            continue;
-        }
-        const QMap<QString, QString> resolved = resolver ? resolver(qso)
-                                                          : QMap<QString, QString>{};
-        const MultiplierResolver currentResolver = [&resolved](const Qso &) {
-            return resolved;
-        };
-        const QStringList keys = multiplierKeys(definition, qso, currentResolver);
-        QMap<QString, QString> scoreFacts = resolved;
-        const bool hasNewMultiplier = std::any_of(
-            keys.cbegin(), keys.cend(),
-            [&worked](const QString &key) { return !worked.contains(key); });
-        scoreFacts.insert(QStringLiteral("new_multiplier"),
-                          hasNewMultiplier ? QStringLiteral("true")
-                                           : QStringLiteral("false"));
-        const int points = rescoredPoints == nullptr && qso.points > 0
-            ? qso.points : pointsForQso(definition, qso, scoreFacts);
-        if (rescoredPoints != nullptr) {
-            rescoredPoints->insert(qso.id, points);
-        }
-        int qtcPoints = 0;
-        if (definition.id.startsWith(QStringLiteral("wae-"), Qt::CaseInsensitive)
-            || definition.cabrilloContest.startsWith(
-                QStringLiteral("WAE-DC"), Qt::CaseInsensitive)) {
-            for (const QtcTransfer &transfer : qso.qtcTransfers) {
-                qtcPoints += transfer.messages.size();
-            }
-        }
-        const int contactPoints = points + qtcPoints;
-        result.totalPoints += contactPoints;
-        bandScore.points += contactPoints;
-        modeScore.points += contactPoints;
-        bandModeScore.points += contactPoints;
-        ContestEvaluationContext context;
-        context.resolvedMultiplierValues = scoreFacts;
-        const QMap<QString, QString> exchange = receivedFieldsFor(qso, definition);
-        for (qsizetype index = 0; index < definition.multipliers.size(); ++index) {
-            const MultiplierDefinition &multiplier = definition.multipliers.at(index);
-            const QString value = multiplierValue(multiplier, exchange, context,
-                                                  qso.callsign, qso.band,
-                                                  qso.mode);
-            if (value.isEmpty()) {
-                const QString unresolved = multiplier.type + QLatin1Char(':')
-                    + qso.callsign.trimmed().toUpper();
-                if (!result.unresolvedMultiplierKeys.contains(unresolved)) {
-                    result.unresolvedMultiplierKeys.append(unresolved);
-                }
-                continue;
-            }
-            const QString key = multiplierKey(multiplier, value, qso.band, qso.mode);
-            if (!keys.contains(key) || worked.contains(key)) {
-                continue;
-            }
-            worked.insert(key);
-            ++result.newMultipliersByQsoId[qso.id];
-            ++result.totalMultipliers;
-            ++result.multiplierCounts[multiplier.type];
-            ++result.multiplierCountsByField[multiplier.type][multiplier.field];
-            ++bandScore.multipliers;
-            ++bandScore.multiplierCounts[multiplier.type];
-            ++bandScore.multiplierCountsByField[multiplier.type][multiplier.field];
-            ++modeScore.multipliers;
-            ++modeScore.multiplierCounts[multiplier.type];
-            ++modeScore.multiplierCountsByField[multiplier.type][multiplier.field];
-            ++bandModeScore.multipliers;
-            ++bandModeScore.multiplierCounts[multiplier.type];
-            ++bandModeScore.multiplierCountsByField[multiplier.type][multiplier.field];
+        accumulate(definition, qso, resolver, state, result, rescoredPoints);
+    }
+    finalizeScore(definition, result);
+    return result;
+}
+
+void ContestEngine::accumulate(const ContestDefinition &definition, const Qso &qso,
+                               const MultiplierResolver &resolver,
+                               ContestScoreState &state, ContestScore &score,
+                               QMap<qint64, int> *rescoredPoints) const
+{
+    if (qso.invalid) {
+        return;
+    }
+    const QString band = qso.band.trimmed().toLower();
+    const QString mode = qso.mode.trimmed().toUpper();
+    ContestBandScore &bandScore = score.perBand[band];
+    ContestBandScore &modeScore = score.perMode[mode];
+    ContestBandScore &bandModeScore = score.perBandMode[band][mode];
+    ++score.totalQsos;
+    ++bandScore.qsos;
+    ++modeScore.qsos;
+    ++bandModeScore.qsos;
+    const QString identity = logger::dupeIdentity(definition.dupeKey, qso);
+    const bool duplicate = state.seenDupeKeys.contains(identity);
+    state.seenDupeKeys.insert(identity);
+    score.newMultipliersByQsoId.insert(qso.id, 0);
+    if (duplicate) {
+        return;
+    }
+    const QMap<QString, QString> resolved = resolver ? resolver(qso)
+                                                      : QMap<QString, QString>{};
+    const MultiplierResolver currentResolver = [&resolved](const Qso &) {
+        return resolved;
+    };
+    const QStringList keys = multiplierKeys(definition, qso, currentResolver);
+    for (const QString &key : keys) {
+        state.contextKeys.insert(key);
+    }
+    QMap<QString, QString> scoreFacts = resolved;
+    const bool hasNewMultiplier = std::any_of(
+        keys.cbegin(), keys.cend(),
+        [&state](const QString &key) { return !state.worked.contains(key); });
+    scoreFacts.insert(QStringLiteral("new_multiplier"),
+                      hasNewMultiplier ? QStringLiteral("true")
+                                       : QStringLiteral("false"));
+    const int points = rescoredPoints == nullptr && qso.points > 0
+        ? qso.points : pointsForQso(definition, qso, scoreFacts);
+    if (rescoredPoints != nullptr) {
+        rescoredPoints->insert(qso.id, points);
+    }
+    int qtcPoints = 0;
+    if (definition.id.startsWith(QStringLiteral("wae-"), Qt::CaseInsensitive)
+        || definition.cabrilloContest.startsWith(
+            QStringLiteral("WAE-DC"), Qt::CaseInsensitive)) {
+        for (const QtcTransfer &transfer : qso.qtcTransfers) {
+            qtcPoints += transfer.messages.size();
         }
     }
-    int multiplierScore = result.totalMultipliers;
+    const int contactPoints = points + qtcPoints;
+    score.totalPoints += contactPoints;
+    bandScore.points += contactPoints;
+    modeScore.points += contactPoints;
+    bandModeScore.points += contactPoints;
+    ContestEvaluationContext context;
+    context.resolvedMultiplierValues = scoreFacts;
+    const QMap<QString, QString> exchange = receivedFieldsFor(qso, definition);
+    for (qsizetype index = 0; index < definition.multipliers.size(); ++index) {
+        const MultiplierDefinition &multiplier = definition.multipliers.at(index);
+        const QString value = multiplierValue(multiplier, exchange, context,
+                                              qso.callsign, qso.band,
+                                              qso.mode);
+        if (value.isEmpty()) {
+            const QString unresolved = multiplier.type + QLatin1Char(':')
+                + qso.callsign.trimmed().toUpper();
+            if (!score.unresolvedMultiplierKeys.contains(unresolved)) {
+                score.unresolvedMultiplierKeys.append(unresolved);
+            }
+            continue;
+        }
+        const QString key = multiplierKey(multiplier, value, qso.band, qso.mode);
+        if (!keys.contains(key) || state.worked.contains(key)) {
+            continue;
+        }
+        state.worked.insert(key);
+        ++score.newMultipliersByQsoId[qso.id];
+        ++score.totalMultipliers;
+        ++score.multiplierCounts[multiplier.type];
+        ++score.multiplierCountsByField[multiplier.type][multiplier.field];
+        ++bandScore.multipliers;
+        ++bandScore.multiplierCounts[multiplier.type];
+        ++bandScore.multiplierCountsByField[multiplier.type][multiplier.field];
+        ++modeScore.multipliers;
+        ++modeScore.multiplierCounts[multiplier.type];
+        ++modeScore.multiplierCountsByField[multiplier.type][multiplier.field];
+        ++bandModeScore.multipliers;
+        ++bandModeScore.multiplierCounts[multiplier.type];
+        ++bandModeScore.multiplierCountsByField[multiplier.type][multiplier.field];
+    }
+}
+
+void ContestEngine::finalizeScore(const ContestDefinition &definition,
+                                  ContestScore &score) const
+{
+    int multiplierScore = score.totalMultipliers;
     if (!definition.multiplierBandWeights.isEmpty()) {
         multiplierScore = 0;
-        for (auto it = result.perBand.cbegin(); it != result.perBand.cend(); ++it) {
+        for (auto it = score.perBand.cbegin(); it != score.perBand.cend(); ++it) {
             const int weight = definition.multiplierBandWeights.value(
                 it.key(), 1);
             multiplierScore += it.value().multipliers * weight;
         }
     }
-    result.finalScore = result.totalPoints
+    score.finalScore = score.totalPoints
         * (definition.multipliers.isEmpty() ? 1 : multiplierScore);
-    return result;
 }
+
 
 ContestEvaluationResult ContestEngine::evaluate(
     const ContestDefinition &definition, const QString &callsign,
@@ -635,6 +657,19 @@ ContestEvaluationResult ContestEngine::evaluate(
         }
     }
 
+    if (context.seenDupeIdentities != nullptr) {
+        Qso probe;
+        probe.callsign = normalizedCall;
+        probe.band = normalizedBand;
+        probe.mode = normalizedMode;
+        if (context.seenDupeIdentities->contains(logger::dupeIdentity(definition.dupeKey, probe))) {
+            result.duplicate = true;
+            if (!allowDuplicate) {
+                addIssue(result, QStringLiteral("callsign"),
+                         QStringLiteral("is a duplicate for the configured dupe key"));
+            }
+        }
+    } else
     for (const Qso &previous : context.previousQsos) {
         if (previous.invalid) {
             continue;

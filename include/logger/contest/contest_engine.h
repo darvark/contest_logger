@@ -30,6 +30,11 @@ public:
     QVector<Qso> rescore(const ContestDefinition &definition,
                          const QVector<Qso> &qsos,
                          const MultiplierResolver &resolver = {}) const;
+    void accumulate(const ContestDefinition &definition, const Qso &qso,
+                    const MultiplierResolver &resolver, ContestScoreState &state,
+                    ContestScore &score, QMap<qint64, int> *rescoredPoints = nullptr) const;
+    void finalizeScore(const ContestDefinition &definition, ContestScore &score) const;
+    static QString dupeIdentity(const ContestDefinition &definition, const Qso &qso);
     int nextSerialNumber(const ContestDefinition &definition,
                          const QVector<Qso> &qsos) const;
 

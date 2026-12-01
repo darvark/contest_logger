@@ -2260,7 +2260,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
             if (std::none_of(keys.cbegin(), keys.cend(),
                              [this](const QString &key) {
                                  return !key.isEmpty()
-                                     && !m_workedMultiplierKeys.contains(key);
+                                     && !m_scoreState.contextKeys.contains(key);
                              })) {
                 continue;
             }
@@ -8912,6 +8912,8 @@ void MainWindow::activateLogFile(SqliteRepository &candidate)
     }
     m_repository.swap(candidate);
     m_logQsos.clear();
+    m_callIndex.clear();
+    m_scoreState = ContestScoreState{};
     loadOperator();
     loadSupportData();
     loadContests();
@@ -10129,7 +10131,8 @@ void MainWindow::refreshRecentQsos()
     const bool resizeColumns = m_recentQsos->rowCount() < 10;
     m_recentQsos->setRowCount(0);
     m_logQsos.clear();
-    m_workedMultiplierKeys.clear();
+    m_callIndex.clear();
+    m_scoreState = ContestScoreState{};
     if (m_contestSelector->currentIndex() >= 0) {
         QString error;
         QVector<Qso> qsos = m_repository.qsosForContest(
@@ -10151,10 +10154,13 @@ void MainWindow::refreshRecentQsos()
     if (definition != nullptr) {
         const ContestEngine engine;
         const auto resolver = multiplierResolver();
-        m_score = engine.score(*definition, m_logQsos, resolver);
-        m_workedMultiplierKeys =
-            engine.buildContext(*definition, m_logQsos, resolver).workedMultiplierKeys;
+        // m_logQsos is already in chronological order, as accumulate() requires.
+        for (const Qso &qso : std::as_const(m_logQsos)) {
+            engine.accumulate(*definition, qso, resolver, m_scoreState, m_score);
+        }
+        engine.finalizeScore(*definition, m_score);
     }
+    rebuildCallIndex();
 
     const auto updateFilterOptions = [this](
                                          QComboBox *filter,
@@ -10194,6 +10200,125 @@ void MainWindow::refreshRecentQsos()
     refreshRate();
     updateTopStatus();
     refreshCheckWindows();
+}
+
+void MainWindow::populateRecentQsoRow(int row, qsizetype index)
+{
+    const QColor multColor(QStringLiteral("#CE0000"));
+    const Qso &qso = m_logQsos.at(index);
+    const int increment = m_score.newMultipliersByQsoId.value(qso.id);
+    const QStringList values{
+        QString::number(index + 1),
+        qso.timestampUtc.toUTC().toString(QStringLiteral("HHmm")),
+        qso.band, qso.mode,
+        qso.frequencyHz > 0
+            ? QString::number(static_cast<double>(qso.frequencyHz) / 1000.0, 'f', 1)
+            : QString(),
+        qso.callsign,
+        exchangeDisplay(qso.sentExchangeFields, qso.sentExchange, true),
+        exchangeDisplay(qso.receivedExchangeFields, qso.receivedExchange, false),
+        increment > 0 ? QString::number(increment) : QString(),
+        QString::number(qso.points)};
+    for (int column = 0; column < values.size(); ++column) {
+        auto *item = new QTableWidgetItem(values.at(column));
+        if (column == 0) {
+            item->setData(Qt::UserRole, qso.id);
+            item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        } else if (column == 4 || column == 9) {
+            item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        }
+        if (column == 8 && increment > 0) {
+            item->setForeground(multColor);
+        }
+        if (qso.invalid) {
+            QFont font = item->font();
+            font.setStrikeOut(true);
+            item->setFont(font);
+            item->setForeground(QColor(QStringLiteral("#A0A0A0")));
+            item->setToolTip(tr("Invalid QSO; excluded from scoring and exports."));
+        }
+        m_recentQsos->setItem(row, column, item);
+    }
+}
+
+void MainWindow::rebuildCallIndex()
+{
+    m_callIndex.clear();
+    for (qsizetype index = 0; index < m_logQsos.size(); ++index) {
+        const Qso &qso = m_logQsos.at(index);
+        if (!qso.invalid) {
+            m_callIndex[qso.callsign.toUpper()].append(static_cast<int>(index));
+        }
+    }
+}
+
+const QVector<int> &MainWindow::callIndices(const QString &upperCallsign) const
+{
+    static const QVector<int> none;
+    const auto found = m_callIndex.constFind(upperCallsign);
+    return found == m_callIndex.cend() ? none : found.value();
+}
+
+bool MainWindow::appendLoggedQso(qint64 id)
+{
+    const ContestDefinition *definition = activeDefinition();
+    if (definition == nullptr || m_contestSelector->currentIndex() < 0
+        || m_recentQsos == nullptr) {
+        return false;
+    }
+    if (m_syncClient) {
+        m_syncClient->flushPendingChanges();
+    }
+    QString error;
+    const std::optional<Qso> stored = m_repository.qsoById(id, &error);
+    if (!stored || stored->invalid
+        || stored->contestId != m_contestSelector->currentData().toLongLong()) {
+        return false;
+    }
+    if (!m_logQsos.isEmpty()) {
+        const Qso &last = m_logQsos.constLast();
+        if (stored->timestampUtc < last.timestampUtc
+            || (stored->timestampUtc == last.timestampUtc && stored->id < last.id)) {
+            return false;
+        }
+    }
+    const bool tableUnfiltered = m_logSearchEdit->text().trimmed().isEmpty()
+        && m_logBandFilter->currentData().toString() == QStringLiteral("all")
+        && m_logModeFilter->currentData().toString() == QStringLiteral("all")
+        && m_logValidityFilter->currentData().toString() == QStringLiteral("all")
+        && m_logBandFilter->findData(stored->band.toLower()) >= 0
+        && m_logModeFilter->findData(stored->mode.toUpper()) >= 0
+        && !m_logTableNeedsColumnResize;
+
+    m_logQsos.append(*stored);
+    const qsizetype index = m_logQsos.size() - 1;
+    m_callIndex[stored->callsign.toUpper()].append(static_cast<int>(index));
+    const ContestEngine engine;
+    engine.accumulate(*definition, m_logQsos.constLast(), multiplierResolver(),
+                      m_scoreState, m_score);
+    engine.finalizeScore(*definition, m_score);
+
+    if (tableUnfiltered) {
+        constexpr int kVisibleRows = 1000;
+        m_recentQsos->setUpdatesEnabled(false);
+        if (m_recentQsos->rowCount() >= kVisibleRows) {
+            m_recentQsos->removeRow(0);
+        }
+        const int row = m_recentQsos->rowCount();
+        m_recentQsos->setRowCount(row + 1);
+        populateRecentQsoRow(row, index);
+        m_logFilterResultLabel->setText(
+            tr("%1 of %2 QSOs").arg(m_logQsos.size()).arg(m_logQsos.size()));
+        m_recentQsos->setUpdatesEnabled(true);
+        m_recentQsos->scrollToBottom();
+    } else {
+        refreshRecentQsoTable();
+    }
+    refreshScoreSummary();
+    refreshRate();
+    updateTopStatus();
+    refreshCheckWindows();
+    return true;
 }
 
 void MainWindow::refreshRecentQsoTable()
@@ -10243,44 +10368,8 @@ void MainWindow::refreshRecentQsoTable()
 
     m_recentQsos->setUpdatesEnabled(false);
     m_recentQsos->setRowCount(static_cast<int>(matchingIndices.size()));
-    const QColor multColor(QStringLiteral("#CE0000"));
     for (qsizetype rowIndex = 0; rowIndex < matchingIndices.size(); ++rowIndex) {
-        const qsizetype index = matchingIndices.at(rowIndex);
-        const Qso &qso = m_logQsos.at(index);
-        const int increment = m_score.newMultipliersByQsoId.value(qso.id);
-        const int row = static_cast<int>(rowIndex);
-        const QStringList values{
-            QString::number(index + 1),
-            qso.timestampUtc.toUTC().toString(QStringLiteral("HHmm")),
-            qso.band, qso.mode,
-            qso.frequencyHz > 0
-                ? QString::number(static_cast<double>(qso.frequencyHz) / 1000.0, 'f', 1)
-                : QString(),
-            qso.callsign,
-            exchangeDisplay(qso.sentExchangeFields, qso.sentExchange, true),
-            exchangeDisplay(qso.receivedExchangeFields, qso.receivedExchange, false),
-            increment > 0 ? QString::number(increment) : QString(),
-            QString::number(qso.points)};
-        for (int column = 0; column < values.size(); ++column) {
-            auto *item = new QTableWidgetItem(values.at(column));
-            if (column == 0) {
-                item->setData(Qt::UserRole, qso.id);
-                item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
-            } else if (column == 4 || column == 9) {
-                item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
-            }
-            if (column == 8 && increment > 0) {
-                item->setForeground(multColor);
-            }
-            if (qso.invalid) {
-                QFont font = item->font();
-                font.setStrikeOut(true);
-                item->setFont(font);
-                item->setForeground(QColor(QStringLiteral("#A0A0A0")));
-                item->setToolTip(tr("Invalid QSO; excluded from scoring and exports."));
-            }
-            m_recentQsos->setItem(row, column, item);
-        }
+        populateRecentQsoRow(static_cast<int>(rowIndex), matchingIndices.at(rowIndex));
     }
     m_logFilterResultLabel->setText(
         tr("%1 of %2 QSOs").arg(matchingCount).arg(m_logQsos.size()));
@@ -11173,7 +11262,7 @@ void MainWindow::refreshCheckWindows()
                 multiplierKeys.cbegin(), multiplierKeys.cend(),
                 [this](const QString &key) {
                     return !key.isEmpty()
-                        && !m_workedMultiplierKeys.contains(key);
+                        && !m_scoreState.contextKeys.contains(key);
                 });
             QString cellText = time;
             if (cellText.isEmpty()) {
@@ -11328,7 +11417,7 @@ void MainWindow::refreshNeededSummary()
         const QStringList keys =
             engine.multiplierKeys(*definition, candidate, resolver);
         for (const QString &key : keys) {
-            if (!key.isEmpty() && !m_workedMultiplierKeys.contains(key)) {
+            if (!key.isEmpty() && !m_scoreState.contextKeys.contains(key)) {
                 availableMultiplierKeys[cellKey].insert(key);
             }
         }
@@ -11538,7 +11627,8 @@ void MainWindow::logQsoForVfo(int vfo)
         const auto resolver = multiplierResolver();
         ContestEvaluationContext context;
         context.previousQsos = previousQsos;
-        context.workedMultiplierKeys = m_workedMultiplierKeys;
+        context.workedMultiplierKeys = m_scoreState.contextKeys;
+        context.seenDupeIdentities = &m_scoreState.seenDupeKeys;
         Qso candidate;
         candidate.callsign = callsign;
         candidate.stationCallsign = m_station.callsign;
@@ -11677,7 +11767,9 @@ void MainWindow::logQsoForVfo(int vfo)
     for (QLineEdit *edit : exchangeEdits) {
         edit->clear();
     }
-    refreshRecentQsos();
+    if (!appendLoggedQso(qso.id)) {
+        refreshRecentQsos();
+    }
     updateSerialFields();
     const int selectionIndex = (m_so2rToggle->isChecked()
                                 || m_so2vToggle->isChecked()) && vfo == 0
@@ -12307,7 +12399,7 @@ void MainWindow::updateDupeIndicatorForVfo(int vfo)
             const QStringList keys =
                 ContestEngine().multiplierKeys(*definition, candidate, multiplierResolver());
             for (const QString &key : keys) {
-                if (!m_workedMultiplierKeys.contains(key)) {
+                if (!m_scoreState.contextKeys.contains(key)) {
                     newMultipliers.append(
                         key.section(QLatin1Char(':'), -1).section(QLatin1Char('@'), 0, 0));
                 }
@@ -12693,7 +12785,7 @@ void MainWindow::refreshBandmap()
         return std::any_of(keys.cbegin(), keys.cend(),
                            [this](const QString &key) {
                                return !key.isEmpty()
-                                   && !m_workedMultiplierKeys.contains(key);
+                                   && !m_scoreState.contextKeys.contains(key);
                            });
     };
     const QDateTime now = QDateTime::currentDateTimeUtc();
