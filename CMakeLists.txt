@@ -218,7 +218,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(CPACK_RPM_PACKAGE_LICENSE "GPL-3.0-only")
     set(CPACK_RPM_PACKAGE_GROUP "Applications/Communications")
     set(CPACK_RPM_PACKAGE_AUTOREQ ON)
-    set(CPACK_RPM_PACKAGE_REQUIRES "qt6-qtbase-sqlite, qt6-qtbase-gui")
+    set(CPACK_RPM_PACKAGE_REQUIRES "qt6-qtbase")
 endif()
 include(CPack)
 

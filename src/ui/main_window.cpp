@@ -10125,6 +10125,8 @@ void MainWindow::refreshRecentQsos()
     if (m_syncClient) {
         m_syncClient->flushPendingChanges();
     }
+    // Resizing columns over a full table is expensive; do it only for an empty table.
+    const bool resizeColumns = m_recentQsos->rowCount() < 10;
     m_recentQsos->setRowCount(0);
     m_logQsos.clear();
     m_workedMultiplierKeys.clear();
@@ -10185,7 +10187,7 @@ void MainWindow::refreshRecentQsos()
     updateFilterOptions(m_logModeFilter,
                         definition != nullptr ? definition->modes : QStringList{},
                         tr("All modes"), false);
-    m_logTableNeedsColumnResize = true;
+    m_logTableNeedsColumnResize = m_logTableNeedsColumnResize || resizeColumns;
     refreshRecentQsoTable();
 
     refreshScoreSummary();
@@ -11415,12 +11417,8 @@ void MainWindow::logQsoForVfo(int vfo)
     const qint64 contestId =
         m_contestSelector->currentData().toLongLong();
     QString error;
-    const QVector<Qso> previousQsos =
-        m_repository.qsosForContest(contestId, 0, &error);
-    if (!error.isEmpty()) {
-        QMessageBox::critical(this, tr("Unable to check log"), error);
-        return;
-    }
+    // m_logQsos mirrors the stored log and is refreshed after every change.
+    const QVector<Qso> &previousQsos = m_logQsos;
     QMap<QString, QString> receivedFields;
     for (auto it = exchangeEdits.cbegin(); it != exchangeEdits.cend(); ++it) {
         receivedFields.insert(it.key(), it.value()->text().trimmed());
@@ -11538,8 +11536,9 @@ void MainWindow::logQsoForVfo(int vfo)
         }
         const ContestEngine engine;
         const auto resolver = multiplierResolver();
-        ContestEvaluationContext context =
-            engine.buildContext(*definition, previousQsos, resolver);
+        ContestEvaluationContext context;
+        context.previousQsos = previousQsos;
+        context.workedMultiplierKeys = m_workedMultiplierKeys;
         Qso candidate;
         candidate.callsign = callsign;
         candidate.stationCallsign = m_station.callsign;

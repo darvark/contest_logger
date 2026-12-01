@@ -211,8 +211,8 @@ QString multiplierValue(const MultiplierDefinition &multiplier,
             if (value == QStringLiteral("NM")) {
                 return {};
             }
-            const qsizetype firstLetter = value.indexOf(
-                QRegularExpression(QStringLiteral("[A-Z]")));
+            static const QRegularExpression letter(QStringLiteral("[A-Z]"));
+            const qsizetype firstLetter = value.indexOf(letter);
             value = firstLetter < 0 ? QString() : value.mid(firstLetter, 1);
         }
     } else if (multiplier.type == QStringLiteral("prefix")) {
@@ -270,8 +270,8 @@ QMap<QString, QString> sentFieldsFor(const Qso &qso,
 
 bool ContestEngine::isValidCallsign(const QString &callsign)
 {
-    return QRegularExpression(QStringLiteral("^[A-Z0-9/]{3,}$"))
-        .match(normalized(callsign)).hasMatch();
+    static const QRegularExpression pattern(QStringLiteral("^[A-Z0-9/]{3,}$"));
+    return pattern.match(normalized(callsign)).hasMatch();
 }
 
 bool ContestEngine::sentFieldApplies(
@@ -284,6 +284,8 @@ bool ContestEngine::sentFieldApplies(
 
 QString ContestEngine::wpxPrefix(const QString &rawCallsign)
 {
+    static const QRegularExpression letterPattern(QStringLiteral("[A-Z]"));
+    static const QRegularExpression digitPattern(QStringLiteral("[0-9]"));
     const QString callsign = normalized(rawCallsign);
     if (!isValidCallsign(callsign)) {
         return {};
@@ -297,14 +299,14 @@ QString ContestEngine::wpxPrefix(const QString &rawCallsign)
             continue;
         }
         if (base.isEmpty()
-            && part.contains(QRegularExpression(QStringLiteral("[A-Z]")))
-            && part.contains(QRegularExpression(QStringLiteral("[0-9]")))) {
+            && part.contains(letterPattern)
+            && part.contains(digitPattern)) {
             base = part;
         }
     }
     if (base.isEmpty()) {
         for (const QString &part : parts) {
-            if (part.contains(QRegularExpression(QStringLiteral("[A-Z]")))) {
+            if (part.contains(letterPattern)) {
                 base = part;
                 break;
             }
@@ -313,7 +315,7 @@ QString ContestEngine::wpxPrefix(const QString &rawCallsign)
     if (base.isEmpty()) {
         return {};
     }
-    const qsizetype firstDigit = base.indexOf(QRegularExpression(QStringLiteral("[0-9]")));
+    const qsizetype firstDigit = base.indexOf(digitPattern);
     QString prefix;
     if (firstDigit < 0) {
         prefix = base + QLatin1Char('0');
@@ -321,7 +323,7 @@ QString ContestEngine::wpxPrefix(const QString &rawCallsign)
         prefix = base.left(firstDigit + 1);
     }
     if (!numericOverride.isEmpty()) {
-        const qsizetype digit = prefix.indexOf(QRegularExpression(QStringLiteral("[0-9]")));
+        const qsizetype digit = prefix.indexOf(digitPattern);
         if (digit >= 0) {
             prefix = prefix.left(digit) + numericOverride;
         } else {

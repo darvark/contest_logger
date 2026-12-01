@@ -22,6 +22,7 @@
 #include <QTemporaryFile>
 #include <QSqlError>
 #include <QSqlQuery>
+#include <QSqlRecord>
 #include <QRegularExpression>
 #include <QSet>
 #include <QUuid>
@@ -373,17 +374,70 @@ bool enqueueQsoOperation(QSqlDatabase &database, const Qso &qso,
     return true;
 }
 
-Qso readQso(const QSqlQuery &query)
+struct QsoColumns {
+    int band = -1;
+    int callsign = -1;
+    int contest_id = -1;
+    int definition_yaml = -1;
+    int frequency_hz = -1;
+    int id = -1;
+    int is_invalid = -1;
+    int log_uuid = -1;
+    int mode = -1;
+    int points = -1;
+    int qso_uuid = -1;
+    int qso_version = -1;
+    int qtc_json = -1;
+    int received_exchange = -1;
+    int received_exchange_json = -1;
+    int reservation_uuid = -1;
+    int sent_exchange = -1;
+    int sent_exchange_json = -1;
+    int station_callsign = -1;
+    int station_uuid = -1;
+    int sync_status = -1;
+    int timestamp_utc = -1;
+
+    static QsoColumns from(const QSqlRecord &record)
+    {
+        QsoColumns columns;
+        columns.band = record.indexOf(QStringLiteral("band"));
+        columns.callsign = record.indexOf(QStringLiteral("callsign"));
+        columns.contest_id = record.indexOf(QStringLiteral("contest_id"));
+        columns.definition_yaml = record.indexOf(QStringLiteral("definition_yaml"));
+        columns.frequency_hz = record.indexOf(QStringLiteral("frequency_hz"));
+        columns.id = record.indexOf(QStringLiteral("id"));
+        columns.is_invalid = record.indexOf(QStringLiteral("is_invalid"));
+        columns.log_uuid = record.indexOf(QStringLiteral("log_uuid"));
+        columns.mode = record.indexOf(QStringLiteral("mode"));
+        columns.points = record.indexOf(QStringLiteral("points"));
+        columns.qso_uuid = record.indexOf(QStringLiteral("qso_uuid"));
+        columns.qso_version = record.indexOf(QStringLiteral("qso_version"));
+        columns.qtc_json = record.indexOf(QStringLiteral("qtc_json"));
+        columns.received_exchange = record.indexOf(QStringLiteral("received_exchange"));
+        columns.received_exchange_json = record.indexOf(QStringLiteral("received_exchange_json"));
+        columns.reservation_uuid = record.indexOf(QStringLiteral("reservation_uuid"));
+        columns.sent_exchange = record.indexOf(QStringLiteral("sent_exchange"));
+        columns.sent_exchange_json = record.indexOf(QStringLiteral("sent_exchange_json"));
+        columns.station_callsign = record.indexOf(QStringLiteral("station_callsign"));
+        columns.station_uuid = record.indexOf(QStringLiteral("station_uuid"));
+        columns.sync_status = record.indexOf(QStringLiteral("sync_status"));
+        columns.timestamp_utc = record.indexOf(QStringLiteral("timestamp_utc"));
+        return columns;
+    }
+};
+
+Qso readQso(const QSqlQuery &query, const QsoColumns &columns)
 {
     Qso qso;
-    qso.id = query.value(QStringLiteral("id")).toLongLong();
-    qso.contestId = query.value(QStringLiteral("contest_id")).toLongLong();
-    qso.qsoUuid = query.value(QStringLiteral("qso_uuid")).toString();
-    qso.logUuid = query.value(QStringLiteral("log_uuid")).toString();
-    qso.stationUuid = query.value(QStringLiteral("station_uuid")).toString();
-    qso.reservationUuid = query.value(QStringLiteral("reservation_uuid")).toString();
-    qso.qsoVersion = query.value(QStringLiteral("qso_version")).toInt();
-    const QString syncStatus = query.value(QStringLiteral("sync_status")).toString();
+    qso.id = query.value(columns.id).toLongLong();
+    qso.contestId = query.value(columns.contest_id).toLongLong();
+    qso.qsoUuid = query.value(columns.qso_uuid).toString();
+    qso.logUuid = query.value(columns.log_uuid).toString();
+    qso.stationUuid = query.value(columns.station_uuid).toString();
+    qso.reservationUuid = query.value(columns.reservation_uuid).toString();
+    qso.qsoVersion = query.value(columns.qso_version).toInt();
+    const QString syncStatus = query.value(columns.sync_status).toString();
     if (syncStatus == QStringLiteral("pending")) {
         qso.syncStatus = QsoSyncStatus::Pending;
     } else if (syncStatus == QStringLiteral("synced")) {
@@ -391,21 +445,21 @@ Qso readQso(const QSqlQuery &query)
     } else if (syncStatus == QStringLiteral("conflict")) {
         qso.syncStatus = QsoSyncStatus::Conflict;
     }
-    qso.callsign = query.value(QStringLiteral("callsign")).toString();
-    qso.stationCallsign = query.value(QStringLiteral("station_callsign")).toString();
-    qso.band = query.value(QStringLiteral("band")).toString();
+    qso.callsign = query.value(columns.callsign).toString();
+    qso.stationCallsign = query.value(columns.station_callsign).toString();
+    qso.band = query.value(columns.band).toString();
     qso.timestampUtc = QDateTime::fromString(
-        query.value(QStringLiteral("timestamp_utc")).toString(), Qt::ISODateWithMs);
+        query.value(columns.timestamp_utc).toString(), Qt::ISODateWithMs);
     if (!qso.timestampUtc.isValid()) {
         qso.timestampUtc = QDateTime::fromString(
-            query.value(QStringLiteral("timestamp_utc")).toString(), Qt::ISODate);
+            query.value(columns.timestamp_utc).toString(), Qt::ISODate);
     }
     qso.timestampUtc = qso.timestampUtc.toUTC();
-    qso.frequencyHz = query.value(QStringLiteral("frequency_hz")).toLongLong();
-    qso.mode = query.value(QStringLiteral("mode")).toString();
-    qso.sentExchange = query.value(QStringLiteral("sent_exchange")).toString();
-    qso.receivedExchange = query.value(QStringLiteral("received_exchange")).toString();
-    const auto readFields = [&query](const QString &column) {
+    qso.frequencyHz = query.value(columns.frequency_hz).toLongLong();
+    qso.mode = query.value(columns.mode).toString();
+    qso.sentExchange = query.value(columns.sent_exchange).toString();
+    qso.receivedExchange = query.value(columns.received_exchange).toString();
+    const auto readFields = [&query](int column) {
         QMap<QString, QString> result;
         const QJsonDocument document = QJsonDocument::fromJson(
             query.value(column).toByteArray());
@@ -420,29 +474,40 @@ Qso readQso(const QSqlQuery &query)
         }
         return result;
     };
-    qso.sentExchangeFields = readFields(QStringLiteral("sent_exchange_json"));
+    qso.sentExchangeFields = readFields(columns.sent_exchange_json);
     qso.receivedExchangeFields =
-        readFields(QStringLiteral("received_exchange_json"));
+        readFields(columns.received_exchange_json);
     qso.qtcTransfers = QtcService::fromJson(QJsonDocument::fromJson(
-        query.value(QStringLiteral("qtc_json")).toByteArray()).array());
-    ContestDefinition definition;
-    const QString yaml = query.value(QStringLiteral("definition_yaml")).toString();
-    if (!yaml.isEmpty()) {
-        ContestDefinitionLoader().loadText(yaml, QStringLiteral("stored contest"),
-                                           definition, nullptr);
+        query.value(columns.qtc_json).toByteArray()).array());
+    const bool needSent = qso.sentExchangeFields.isEmpty()
+        && !qso.sentExchange.trimmed().isEmpty();
+    const bool needReceived = qso.receivedExchangeFields.isEmpty()
+        && !qso.receivedExchange.trimmed().isEmpty();
+    if (needSent || needReceived) {
+        // The stored definition is only needed for legacy rows without exchange JSON.
+        ContestDefinition definition;
+        const QString yaml = query.value(columns.definition_yaml).toString();
+        if (!yaml.isEmpty()) {
+            ContestDefinitionLoader().loadText(yaml, QStringLiteral("stored contest"),
+                                               definition, nullptr);
+        }
+        if (needSent) {
+            qso.sentExchangeFields = LogExporter::mapLegacyExchange(
+                qso.sentExchange, definition.sentExchange);
+        }
+        if (needReceived) {
+            qso.receivedExchangeFields = LogExporter::mapLegacyExchange(
+                qso.receivedExchange, definition.receivedExchange);
+        }
     }
-    if (qso.sentExchangeFields.isEmpty() && !qso.sentExchange.trimmed().isEmpty()) {
-        qso.sentExchangeFields = LogExporter::mapLegacyExchange(
-            qso.sentExchange, definition.sentExchange);
-    }
-    if (qso.receivedExchangeFields.isEmpty()
-        && !qso.receivedExchange.trimmed().isEmpty()) {
-        qso.receivedExchangeFields = LogExporter::mapLegacyExchange(
-            qso.receivedExchange, definition.receivedExchange);
-    }
-    qso.points = query.value(QStringLiteral("points")).toInt();
-    qso.invalid = query.value(QStringLiteral("is_invalid")).toBool();
+    qso.points = query.value(columns.points).toInt();
+    qso.invalid = query.value(columns.is_invalid).toBool();
     return qso;
+}
+
+Qso readQso(const QSqlQuery &query)
+{
+    return readQso(query, QsoColumns::from(query.record()));
 }
 
 QByteArray exchangeJson(const QMap<QString, QString> &fields)
@@ -4933,8 +4998,9 @@ QVector<Qso> SqliteRepository::qsosForContest(qint64 contestId, int limit,
         setError(error, queryError(query));
         return result;
     }
+    const QsoColumns columns = QsoColumns::from(query.record());
     while (query.next()) {
-        result.append(readQso(query));
+        result.append(readQso(query, columns));
     }
     return result;
 }

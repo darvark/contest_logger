@@ -97,7 +97,7 @@ if ((install_deps)); then
     else
         require_command dnf
         deps=(gcc-c++ cmake ninja-build rpm-build qt6-qtbase-devel
-            qt6-qtbase-sqlite qt6-qtbase-gui yaml-cpp-devel)
+             yaml-cpp-devel)
         [[ $hamlib == OFF ]] || deps+=(hamlib-devel)
         "${root[@]}" dnf install -y "${deps[@]}"
     fi

@@ -13,6 +13,7 @@
 #include "logger/network/station_presence.h"
 #include "logger/network/online_score_publisher.h"
 
+#include <QElapsedTimer>
 #include <QApplication>
 #include <QAction>
 #include <QCheckBox>
@@ -182,6 +183,7 @@ private slots:
     void colorPaletteOptionIsRemoved();
     void bandmapSpotLifetimeIsConfigurable();
     void onlineScoreboardCanBeEnabledAndDisabled();
+    void loggingStaysFastWithTwoThousandQsos();
     void bandmapRetainsActiveSpotsUnderHeavyTraffic();
     void clusterAnnouncementsShowOnlyLiveSpots();
     void ctrlWipeClearsCallAndReceivedExchange();
@@ -3840,3 +3842,62 @@ void MainWindowUiTest::startsWithoutImplicitLog()
 
 QTEST_MAIN(MainWindowUiTest)
 #include "test_main_window_ui.moc"
+
+void MainWindowUiTest::loggingStaysFastWithTwoThousandQsos()
+{
+    const auto call = [](int i) {
+        return QStringLiteral("SP%1%2%3").arg(i % 10).arg(QChar('A' + (i / 10) % 26))
+            .arg(QChar('A' + (i / 260) % 26));
+    };
+    auto *selector = m_window->findChild<QComboBox *>(QStringLiteral("contestSelector"));
+    const qint64 contestId = selector->currentData().toLongLong();
+    QString error;
+    // Serial Sprint limits serials to three digits, so the bulk of the log is seeded directly.
+    constexpr int seeded = 1900;
+    QDateTime when = QDateTime::currentDateTimeUtc().addSecs(-4 * 3600);
+    QVERIFY(QSqlDatabase::database(m_connectionName).transaction());
+    for (int i = 0; i < seeded; ++i) {
+        Qso qso;
+        qso.contestId = contestId;
+        qso.callsign = call(i + 100);
+        qso.stationCallsign = QStringLiteral("SP9TEST");
+        qso.band = QStringLiteral("40m");
+        qso.mode = QStringLiteral("CW");
+        qso.timestampUtc = when.addSecs(i);
+        qso.frequencyHz = 7010000;
+        qso.sentExchangeFields.insert(QStringLiteral("serial"),
+                                      QString::number(i % 800 + 1));
+        qso.receivedExchangeFields.insert(QStringLiteral("serial"),
+                                          QString::number(i % 999 + 1));
+        qso.sentExchange = qso.sentExchangeFields.value(QStringLiteral("serial"));
+        qso.receivedExchange = qso.receivedExchangeFields.value(QStringLiteral("serial"));
+        qso.points = 1;
+        QVERIFY2(m_repository->saveQso(qso, &error), qPrintable(error));
+    }
+    QVERIFY(QSqlDatabase::database(m_connectionName).commit());
+    QElapsedTimer refresh;
+    refresh.start();
+    selector->setCurrentIndex(0);
+    selector->setCurrentIndex(selector->findText(QStringLiteral("Serial Sprint"),
+                                                Qt::MatchContains));
+    QCoreApplication::processEvents();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    panelA()->findChildren<QComboBox *>().first()->setCurrentText(QStringLiteral("40m"));
+    qInfo() << "PERF reselect log with" << seeded << "QSOs:" << refresh.elapsed() << "ms";
+
+    qint64 worst = 0, sum = 0;
+    const int added = qMax(100, qEnvironmentVariableIntValue("PERF_ADD"));
+    for (int i = 0; i < added; ++i) {
+        QElapsedTimer t;
+        t.start();
+        enterQso(call(i), QString(), QString::number(900 + i % 99));
+        const qint64 ms = t.elapsed();
+        worst = qMax(worst, ms);
+        sum += ms;
+    }
+    qInfo() << "PERF add with ~2000 QSOs: avg" << sum / double(added) << "ms, worst"
+            << worst << "ms, rows" << table()->rowCount() << message();
+    const auto stored = m_repository->qsosForContest(contestId, 0, &error);
+    QCOMPARE(stored.size(), seeded + added);
+    QVERIFY2(sum / double(added) < 500.0, "adding QSOs became slow");
+}
