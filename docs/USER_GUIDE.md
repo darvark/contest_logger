@@ -1,6 +1,6 @@
 # Contest Logger — dokumentacja użytkownika
 
-Wersja dokumentu: 0.1.0 (zgodna z `project(VERSION 0.1.0)` w `CMakeLists.txt`).
+Wersja dokumentu: 0.2.0 (zgodna z `project(VERSION 0.2.0)` w `CMakeLists.txt`).
 
 Contest Logger to wieloplatformowy (Linux, Windows) logger zawodów
 krótkofalarskich napisany w C++20/Qt 6. Układ okna i sposób pracy są wzorowane
@@ -41,6 +41,12 @@ Powiązane dokumenty:
 - [../NETWORKING.md](../NETWORKING.md) — protokół, stan implementacji
   i ograniczenia synchronizacji,
 - [../TODO.md](../TODO.md) — lista zadań projektu.
+
+**Pomoc → Podręcznik użytkownika** (**Help → User Guide**) otwiera tę
+instrukcję bez połączenia z Internetem. Lista dokumentów zawiera również
+[plan wyglądu paneli i macierz odbioru](APPEARANCE_IMPLEMENTATION_PLAN.md).
+Plan, lista funkcji i TODO są dołączone do aplikacji; odnośniki między nimi
+działają także bez katalogu źródłowego.
 
 ---
 
@@ -115,7 +121,7 @@ logu. Przy otwieraniu logu program używa wyłącznie danych z jego pliku, bez
 odczytywania oryginalnych plików pomocniczych. Jeżeli nie zaimportowano jeszcze
 SCP/CTY, nowy log nie zawiera tych opcjonalnych danych.
 
-Wbudowane definicje zawodów (18 plików z `contests/examples/`) są wkompilowane
+Wbudowane definicje zawodów (23 pliki z `contests/examples/`) są wkompilowane
 w program i kopiowane do podkatalogu `contests`, jeśli ich brakuje. Istniejące
 pliki nie są nadpisywane. Program odczytuje z tego katalogu pliki `.yaml` i `.yml`
 przy starcie oraz otwieraniu **New log**. Można tam dopisać własne definicje
@@ -164,11 +170,114 @@ Okna narzędziowe (docki; można je przesuwać, odłączać i ukrywać w menu
 | **Contest info** | Opis aktywnej definicji: pasma, emisje, wymiana, punktacja, mnożniki, klucz dubli. |
 | **Bandmap** | Spoty: filtr pasma (aktywne/wszystkie/konkretne), emisji i kontynentu, blacklistę znaków stacji/spotterów, **New mult only**, sortowanie po częstotliwości, czasie lub azymucie, **Hide worked**, **Tune**. Spoty bez znanego azymutu trafiają na koniec sortowania azymutem. Powtórzone spoty są agregowane osobno dla znaku, pasma i emisji. Kolumny `kHz, Call, Age, Azimuth`. Szary — zrobiony. |
 | **Rate** | QSO/h z ostatnich 10 i 100 QSO, liczba QSO z ostatnich 60 i 10 minut, suma QSO, prędkość CW oraz wykres liczby QSO w kolejnych 5-minutowych przedziałach ostatniej godziny. Zawiera też podsumowanie QSO/punktów/mnożników per pasmo i emisja. |
-| **Summary** | Tabela per pasmo: QSO, punkty, mnożniki, średnia; wiersz TOTAL i **FINAL SCORE**. |
+| **Summary** | Tabela per pasmo: QSO, punkty, mnożniki, średnia; wiersz TOTAL i **FINAL SCORE**. Przy kilku rodzajach mnożników każdy ma osobną kolumnę, np. CQ Zone i DXCC w CQ WW. Rozdzielone liczniki są też widoczne na górnym pasku i w podsumowaniach Rate. Wynik końcowy nadal korzysta z reguł zawodów. |
 | **DX Cluster announcements** | Surowa, chronologiczna lista ogłoszeń clustera; dwuklik — przejście do spotu. |
 
 **Window → Restore default layout** przywraca domyślny układ. Geometria okna
 i układ docków zapisywane są przy zamknięciu programu.
+
+Po wczytaniu logu punktacja jest odtwarzana z jego QSO. Zapis nowego QSO
+chronologicznie na końcu logu aktualizuje punktację, duplikaty, mnożniki
+i wiersz tabeli przyrostowo; tabela zachowuje maksymalnie 1000 najnowszych
+rekordów. Edycja QSO, zmiana logu lub zapis wymagający innej kolejności
+uruchamia ponowne odświeżenie stanu. Przy aktywnych filtrach tabela jest
+odświeżana z uwzględnieniem filtrów.
+
+### Indywidualny wygląd paneli — stan wdrożenia
+
+Program wczytuje lokalne ustawienia kolorów i rozmiarów czcionek dla
+16 paneli, niezależnie dla formularzy A/B i obu bandmap. Ustawienia
+obowiązują również po dopisaniu QSO, odebraniu spotu i zmianie zawodów.
+Nie są częścią pliku logu ani synchronizacji między stanowiskami.
+
+Otwórz **Opcje → Wygląd okien...** (**Options → Window appearance...**)
+lub wybierz **Wygląd okien...** z menu kontekstowego panelu/pola.
+Menu pól zachowuje Kopiuj/Wklej, a menu tabeli logu operacje QSO.
+Otwarte może być jedno okno edytora; kolejne wywołanie wybiera w nim
+wskazany panel.
+
+1. Wybierz panel z listy po lewej. Formularze A i B oraz bandmapy są osobne.
+2. Wpisz kolor albo użyj **Wybierz...**. Paleta obsługuje przezroczystość
+   i pokazuje zmiany na żywo; jej anulowanie odtwarza stan sprzed otwarcia.
+3. Ustaw rozmiar tekstu **8–32 pkt**. Formularze mają osobne rozmiary
+   znaku i wymiany nadawanej/odbieranej; rodzina czcionki jest zachowana.
+4. Rozwiń **Zaawansowane**, aby zmienić kolory znaczeniowe i dodatkowe
+   rozmiary właściwe dla panelu.
+5. Zmiany są od razu widoczne w rzeczywistych panelach, ale jeszcze
+   niezapisane. Można przechodzić między panelami bez utraty zmian.
+
+| Przycisk | Działanie |
+|---|---|
+| **Zastosuj** | Zapisuje zmiany wszystkich paneli i pozostawia edytor otwarty. |
+| **OK** | Zapisuje wszystkie zmiany i zamyka dopiero po sukcesie. |
+| **Anuluj**, Escape, krzyżyk | Przywraca ostatni zatwierdzony stan, również po wcześniejszym Zastosuj. |
+| **Domyślne** przy roli | Usuwa jej nadpisanie; powiązane role mogą dziedziczyć bazowe wartości panelu. |
+| **Domyślne dla okna / wszystkich** | Resetuje podgląd wybranego panelu / wszystkich paneli, bez zmiany dokowania. Reset także można anulować. |
+
+Błędny kolor jest oznaczony komunikatem i blokuje zapis oraz zmianę panelu
+do czasu poprawienia lub resetu. Błąd zapisu pozostawia okno otwarte;
+można ponowić próbę lub anulować zmiany. Zamknięcie programu anuluje
+niezatwierdzony podgląd.
+
+Preferencje są przechowywane w `QSettings`, np.
+`ui/appearance/summary/background`, `ui/appearance/summary/foreground`,
+`ui/appearance/summary/fontPointSize` oraz
+`ui/appearance/entryA/callsignPointSize`. Rozmiary wynoszą 8–32 pt;
+rodzina czcionki i oznaczenia znaczeniowe pozostają zachowane.
+Brak klucza oznacza wartość domyślną lub dziedziczoną. Ręczne usunięcie
+klucza poza programem działa przy następnym uruchomieniu. Nieprawidłowe
+wpisy zapisanych preferencji są pomijane z komunikatem
+na pasku stanu i w logu diagnostycznym.
+
+Kolory znaczeniowe są niezależne od zwykłego tekstu. Przykładowe role
+w `ui/appearance/<panel>/`:
+
+| Panel | Role kolorów |
+|---|---|
+| `recentQsos` | `invalidForeground`, `multiplierForeground`, `selectionBackground`, `selectionForeground` |
+| `checkPartial` | `dupeForeground`, `workedForeground` |
+| `bandmapA`, `bandmapB` | `workedForeground`, `multiplierForeground`, `axisSelectedForeground` |
+| `entryA`, `entryB` | `dupeForeground`, `dupeBackground`, `multiplierForeground`, `multiplierBackground`, `workedBandForeground` |
+| `summary` | `currentBackground`, `currentForeground`, `totalBackground`, `totalForeground`, `resultBackground`, `resultForeground` |
+| `greyline` | `ocean`, `land`, `night`, `home`, `target`, `path` |
+| `rate` | `chartBackground`, `chartForeground`, `chartBar` |
+
+Przy zmienionych kolorach program ostrzega o kontraście zwykłego tekstu
+poniżej **4,5:1**, także dla pól, zaznaczenia i opisów osi/wykresu.
+Uwzględnia przezroczystość tekstu i tła. Ostrzeżenie zawiera panel,
+parę ról i zmierzony iloraz; trafia do logu i na 15 sekund na pasek stanu.
+W edytorze pełna lista jest dostępna w osobnym przewijanym polu.
+**Nie blokuje zapisu ani nie zmienia kolorów automatycznie.** Nie jest
+to pełna kontrola wszystkich kombinacji kolorów znaczeniowych.
+
+Nieważne QSO pozostają przekreślone, zaliczone spoty zachowują kursywę,
+a DUPE/NEW MULT nadal mają oznaczenia tekstowe. Zaznaczenie używa własnej
+pary kolorów również po przeniesieniu fokusu do formularza.
+
+Przywrócenie układu docków odtwarza domyślne dokowanie i widoczność paneli,
+ale nie usuwa preferencji wyglądu, również przy dużych fontach.
+Zmiana pliku logu z otwartym edytorem zachowuje roboczy podgląd;
+Anuluj przywraca ostatnio zatwierdzony wygląd także w nowym logu.
+Ustawienia pozostają lokalne — tworzenie logu nie dołącza ich do pliku SQLite.
+Przy dużych fontach formularze, panele i CW mogą otrzymać paski
+przewijania; Summary pozwala przewijać również kolumny. Wiersze uwzględniają
+większe fonty ról, np. nieważnego QSO, a pola i nagłówki dostosowują minima.
+Sam podgląd koloru nie skaluje kolumn. Zmiany zachowują wpisany tekst,
+kursor, zaznaczenie, fokus, przewinięcie i bieżący wynik.
+
+Oś bandmapy dopasowuje podziałki i odstępy do fontu. Kliknięcie etykiety
+wskazuje właśnie tę stację, również gdy kilka spotów ma tę samą
+częstotliwość. Przy braku miejsca część etykiet może zostać pominięta;
+można powiększyć panel lub przybliżyć oś kółkiem myszy. Podpis wykresu
+Rate zawija się pod słupkami, bez nakładania na wykres.
+
+Geometria ma testy automatyczne przy 8/32 pt i skali 100/150/200%,
+również dla niezależnych paneli A/B w SO1R/SO2V/SO2R i osobnych kolumn
+mnożników CQ WW/IARU.
+Pełny odbiór na rzeczywistych ekranach Windows/Linux, także przy
+przenoszeniu między monitorami o różnym DPI, nadal pozostaje do wykonania.
+Integracja, tłumaczenia modułu i dokumentacja są ukończone. Wyniki testów
+oraz pozostały ręczny odbiór opisuje [plan wyglądu okien](APPEARANCE_IMPLEMENTATION_PLAN.md).
 
 ## 5. Nowy log i właściwości logu
 
@@ -1066,7 +1175,7 @@ Dla logu z okna *New log* (CQ WPX CW, SINGLE-OP, LOW) i ustawień jak wyżej:
 
 ```text
 START-OF-LOG: 3.0
-CREATED-BY: Contest Logger 0.1.0
+CREATED-BY: Contest Logger 0.2.0
 CONTEST: CQ-WPX-CW
 CALLSIGN: SN6U
 CATEGORY-OPERATOR: SINGLE-OP
@@ -1099,7 +1208,10 @@ END-OF-LOG:
   stacji (`when`) oraz uporządkowane reguły punktacji QSO
   (`qso_point_rules`). Reguły punktacji mogą uwzględniać pasmo, emisję,
   odebraną wymianę i metadane CTY; pierwsza pasująca reguła wygrywa.
-- Dostępne typy mnożników to `exchange`, `prefix`, `dxcc` i `country`.
+- Dostępne typy mnożników to `exchange`, `exchange_prefix`, `prefix`, `dxcc`
+  i `country`. Reguły punktacji i mnożników mogą być warunkowe; `wl_cty.dat`
+  dostarcza metadane geograficzne, a `multiplier_band_weights` pozwala ustawić
+  wagę mnożnika zależnie od pasma.
   Mnożniki DXCC/kraju oraz warunki geograficzne wymagają załadowanego
   `wl_cty.dat`; bez danych CTY wartość mnożnika może pozostać nierozwiązana.
   Prefiks WPX jest wyznaczany regułą programu, którą należy zweryfikować dla

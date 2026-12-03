@@ -16,6 +16,8 @@
 #include "logger/ui/new_log_dialog.h"
 #include "logger/ui/operator_dialog.h"
 #include "logger/ui/qtc_dialog.h"
+#include "logger/ui/appearance_style.h"
+#include "logger/ui/appearance_dialog.h"
 
 #include <QAction>
 #include <QActionGroup>
@@ -31,7 +33,10 @@
 #include <QLocale>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QScreen>
+#include <QPersistentModelIndex>
 #include <QStyle>
+#include <QStyleOptionFrame>
 #include <QAbstractButton>
 #include <QAbstractItemView>
 #include <QCheckBox>
@@ -80,6 +85,8 @@
 #include <QSpinBox>
 #include <QStatusBar>
 #include <QTextBrowser>
+#include <QTextDocument>
+#include <QTextEdit>
 #include <QTableWidget>
 #include <QTableWidgetItem>
 #include <QTimer>
@@ -97,12 +104,248 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <initializer_list>
 #include <limits>
 #include <optional>
 #include <utility>
 
 namespace logger {
 namespace {
+
+constexpr int appearanceForegroundRole = Qt::UserRole + 100;
+constexpr int appearanceBackgroundRole = Qt::UserRole + 101;
+constexpr int appearanceFontRole = Qt::UserRole + 102;
+
+template<typename Item>
+void refreshAppearanceItem(Item *item, const ResolvedPanelAppearance &appearance,
+                           const ResolvedPanelAppearance *previous = nullptr)
+{
+    const QString foreground = item->data(appearanceForegroundRole).toString();
+    const QString background = item->data(appearanceBackgroundRole).toString();
+    const QString font = item->data(appearanceFontRole).toString();
+    if (!foreground.isEmpty()
+        && (previous == nullptr || previous->colors.value(foreground) != appearance.colors.value(foreground))) {
+        Q_ASSERT(appearance.colors.contains(foreground));
+        item->setForeground(appearance.colors.value(foreground));
+    }
+    if (!background.isEmpty()
+        && (previous == nullptr || previous->colors.value(background) != appearance.colors.value(background))) {
+        Q_ASSERT(appearance.colors.contains(background));
+        item->setBackground(appearance.colors.value(background));
+    }
+    if (!font.isEmpty()
+        && (previous == nullptr || previous->fonts.value(font) != appearance.fonts.value(font))) {
+        Q_ASSERT(appearance.fonts.contains(font));
+        item->setFont(appearance.fonts.value(font));
+    }
+}
+
+template<typename Item>
+void styleAppearanceItem(Item *item, const ResolvedPanelAppearance &appearance,
+                         const char *foreground = "foreground", const char *background = nullptr,
+                         const char *font = nullptr)
+{
+    item->setData(appearanceForegroundRole, QString::fromLatin1(foreground));
+    item->setData(appearanceBackgroundRole, background != nullptr
+                      ? QVariant(QString::fromLatin1(background)) : QVariant());
+    item->setData(appearanceFontRole, font != nullptr
+                      ? QVariant(QString::fromLatin1(font)) : QVariant());
+    refreshAppearanceItem(item, appearance);
+}
+
+void tagAppearanceFont(QWidget *widget, const char *role)
+{
+    widget->setProperty("appearanceFontRole", QString::fromLatin1(role));
+}
+
+class AppearanceScrollArea final : public QScrollArea {
+public:
+    explicit AppearanceScrollArea(QWidget *root) : QScrollArea(root)
+    {
+        // Moving through a viewport can reset QSS-inherited header fonts.
+        QList<QPair<QWidget *, QFont>> fonts;
+        for (QWidget *widget : root->findChildren<QWidget *>()) {
+            fonts.append({widget, widget->font()});
+        }
+        setObjectName(QStringLiteral("appearanceScrollArea"));
+        setFrameShape(QFrame::NoFrame);
+        setWidgetResizable(true);
+        auto *content = new QWidget;
+        content->setLayout(root->layout());
+        setWidget(content);
+        content->setAutoFillBackground(false);
+        viewport()->setAutoFillBackground(false);
+        auto *layout = new QVBoxLayout(root);
+        layout->setContentsMargins(0, 0, 0, 0);
+        layout->addWidget(this);
+        for (const auto &[widget, font] : std::as_const(fonts)) {
+            if (widget->font() != font) {
+                widget->setFont(font);
+            }
+        }
+    }
+
+    QSize sizeHint() const override
+    {
+        const QSize hint = widget()->sizeHint();
+        if (!property("appearanceFlexible").toBool()) {
+            return hint;
+        }
+        const QSize available = screen()->availableGeometry().size() / 2;
+        return hint.boundedTo(available).expandedTo(minimumSizeHint());
+    }
+
+    QSize minimumSizeHint() const override
+    {
+        const QSize hint = widget()->minimumSizeHint();
+        return property("appearanceFlexible").toBool() ? hint.boundedTo(QSize(120, 80)) : hint;
+    }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        const bool result = QScrollArea::eventFilter(watched, event);
+        if (watched == widget() && event->type() == QEvent::LayoutRequest) {
+            updateGeometry();
+        }
+        return result;
+    }
+};
+
+int appearanceItemHeight(const QMap<QString, QFont> &fonts)
+{
+    int height = QFontMetrics(fonts.value(QStringLiteral("text"))).height();
+    for (const char *role : {"invalid", "worked", "item", "exactMatch"}) {
+        const auto font = fonts.constFind(QString::fromLatin1(role));
+        if (font != fonts.cend()) {
+            height = qMax(height, QFontMetrics(*font).height());
+        }
+    }
+    return height;
+}
+
+int appearanceColumnUnit(const QMap<QString, QFont> &fonts)
+{
+    int width = QFontMetrics(fonts.value(QStringLiteral("text"))).horizontalAdvance(QLatin1Char('W'));
+    for (const char *role : {"header", "invalid", "worked", "item", "exactMatch"}) {
+        const auto font = fonts.constFind(QString::fromLatin1(role));
+        if (font != fonts.cend()) {
+            width = qMax(width, QFontMetrics(*font).horizontalAdvance(QLatin1Char('W')));
+        }
+    }
+    return qMax(1, width);
+}
+
+int appearanceFieldWidth(const QLineEdit *edit, int characters)
+{
+    const QMargins margins = edit->textMargins();
+    const int textWidth = edit->fontMetrics().horizontalAdvance(QLatin1Char('W')) * characters;
+    QStyleOptionFrame option;
+    option.initFrom(edit);
+    option.lineWidth = edit->style()->pixelMetric(QStyle::PM_DefaultFrameWidth, &option, edit);
+    return qMax(textWidth + 14, edit->style()->sizeFromContents(QStyle::CT_LineEdit, &option,
+        QSize(textWidth + margins.left() + margins.right(), edit->fontMetrics().height()),
+        edit).width() + 4);
+}
+
+void updateAppearanceHeaderMinimum(QTableWidget *table)
+{
+    const QVariant original = table->property("appearanceMinimumColumnWidth");
+    if (!original.isValid()) {
+        return;
+    }
+    auto *header = table->horizontalHeader();
+    int minimum = original.toInt();
+    if (table->property("appearanceCustomFonts").toBool()) {
+        const int padding = 2 * header->style()->pixelMetric(QStyle::PM_HeaderMargin, nullptr, header) + 8;
+        for (int column = 0; column < table->columnCount(); ++column) {
+            if (const auto *item = table->horizontalHeaderItem(column)) {
+                minimum = qMax(minimum, header->fontMetrics().horizontalAdvance(item->text()) + padding);
+            }
+        }
+    }
+    header->setMinimumSectionSize(minimum);
+    if (table->property("appearanceCustomFonts").toBool()) {
+        for (int column = 0; column < table->columnCount(); ++column) {
+            if (header->sectionSize(column) < minimum) {
+                header->resizeSection(column, minimum);
+            }
+        }
+    }
+}
+
+class AppearanceScrollState {
+public:
+    AppearanceScrollState(QWidget *root, bool fontsChanged) : m_fontsChanged(fontsChanged)
+    {
+        QList<QWidget *> widgets = root->findChildren<QWidget *>();
+        widgets.prepend(root);
+        for (QWidget *widget : std::as_const(widgets)) {
+            if (auto *area = qobject_cast<QAbstractScrollArea *>(widget)) {
+                const auto *view = qobject_cast<QAbstractItemView *>(area);
+                QModelIndex top = view != nullptr ? view->indexAt(QPoint(1, 1)) : QModelIndex();
+                if (const auto *list = qobject_cast<QListWidget *>(area); list != nullptr && fontsChanged) {
+                    for (int row = 0; row < list->count(); ++row) {
+                        if (list->visualItemRect(list->item(row)).intersects(list->viewport()->rect())) {
+                            top = list->model()->index(row, 0);
+                            break;
+                        }
+                    }
+                }
+                m_positions.append({area, top, top.isValid() ? -view->visualRect(top).top() : 0,
+                    area->verticalScrollBar()->value(), area->horizontalScrollBar()->value(),
+                    area->verticalScrollBar()->maximum() > 0
+                        && area->verticalScrollBar()->value() == area->verticalScrollBar()->maximum()});
+            }
+        }
+    }
+
+    void restore() const
+    {
+        for (const auto &position : m_positions) {
+            if (position.area == nullptr) {
+                continue;
+            }
+            if (auto *view = qobject_cast<QAbstractItemView *>(position.area.data());
+                view != nullptr && m_fontsChanged) {
+                view->doItemsLayout();
+                if (position.top.isValid() && (view->verticalScrollMode() == QAbstractItemView::ScrollPerPixel
+                                              || qobject_cast<QListWidget *>(view) != nullptr)) {
+                    view->scrollTo(position.top, QAbstractItemView::PositionAtTop);
+                    if (view->verticalScrollMode() == QAbstractItemView::ScrollPerPixel) {
+                        view->verticalScrollBar()->setValue(view->verticalScrollBar()->value()
+                            + qBound(0, position.topOffset, qMax(0, view->visualRect(position.top).height() - 1)));
+                    }
+                } else {
+                    view->verticalScrollBar()->setValue(position.vertical);
+                }
+            } else {
+                position.area->verticalScrollBar()->setValue(position.vertical);
+            }
+            if (position.bottom) {
+                position.area->verticalScrollBar()->setValue(position.area->verticalScrollBar()->maximum());
+            }
+            position.area->horizontalScrollBar()->setValue(position.horizontal);
+        }
+    }
+
+private:
+    struct Position {
+        QPointer<QAbstractScrollArea> area;
+        QPersistentModelIndex top;
+        int topOffset;
+        int vertical;
+        int horizontal;
+        bool bottom;
+    };
+    QList<Position> m_positions;
+    bool m_fontsChanged;
+};
+
+QColor drawingColor(const QMap<QString, QColor> &colors, const char *role, const QColor &fallback)
+{
+    return colors.value(QString::fromLatin1(role), fallback);
+}
 
 bool isLogSetting(const QString &key)
 {
@@ -863,12 +1106,21 @@ public:
         timer->start(30'000);
     }
 
+    void setAppearanceColors(const QMap<QString, QColor> &colors)
+    {
+        m_colors = colors;
+        update();
+    }
+
 protected:
     void paintEvent(QPaintEvent *) override
     {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
-        p.fillRect(rect(), QColor(QStringLiteral("#40E0D0")));
+        const auto color = [this](const char *role, const QColor &fallback) {
+            return drawingColor(m_colors, role, fallback);
+        };
+        p.fillRect(rect(), color("background", QColor(QStringLiteral("#40E0D0"))));
         const double width = qMin<double>(this->width(), this->height() * 2.0);
         const QRectF map((this->width() - width) / 2.0,
                          (this->height() - width / 2.0) / 2.0, width, width / 2.0);
@@ -876,11 +1128,11 @@ protected:
             return QPointF(map.left() + (lon + 180.0) / 360.0 * map.width(),
                            map.top() + (90.0 - lat) / 180.0 * map.height());
         };
-        p.fillRect(map, QColor(QStringLiteral("#BFEFFF")));
+        p.fillRect(map, color("ocean", QColor(QStringLiteral("#BFEFFF"))));
         p.save();
         p.setClipRect(map);
-        p.setPen(QPen(QColor(QStringLiteral("#3A6B35")), 1));
-        p.setBrush(QColor(QStringLiteral("#8FCB7A")));
+        p.setPen(QPen(color("coastline", QColor(QStringLiteral("#3A6B35"))), 1));
+        p.setBrush(color("land", QColor(QStringLiteral("#8FCB7A"))));
         for (const QPolygonF &ring : std::as_const(m_land)) {
             QPolygonF projected;
             projected.reserve(ring.size());
@@ -924,53 +1176,55 @@ protected:
         p.save();
         p.setClipRect(map);
         p.setPen(Qt::NoPen);
-        p.setBrush(QColor(0, 0, 40, 130));
+        p.setBrush(color("night", QColor(0, 0, 40, 130)));
         p.drawPolygon(night);
         p.restore();
 
-        p.setPen(QPen(QColor(0, 0, 0, 70), 1));
+        p.setPen(QPen(color("grid", QColor(0, 0, 0, 70)), 1));
         for (int lon = -180; lon <= 180; lon += 30) {
             p.drawLine(project(lon, 90), project(lon, -90));
         }
         for (int lat = -90; lat <= 90; lat += 30) {
             p.drawLine(project(-180, lat), project(180, lat));
         }
-        p.setPen(QPen(Qt::black, 1));
+        p.setPen(QPen(color("border", Qt::black), 1));
         p.setBrush(Qt::NoBrush);
         p.drawRect(map);
 
         const QPointF sun = project(sunLon, declination / kRad);
-        p.setPen(QPen(QColor(QStringLiteral("#B8860B")), 1));
-        p.setBrush(QColor(QStringLiteral("#FFD700")));
+        p.setPen(QPen(color("sunBorder", QColor(QStringLiteral("#B8860B"))), 1));
+        p.setBrush(color("sun", QColor(QStringLiteral("#FFD700"))));
         p.drawEllipse(sun, 6, 6);
 
-        const auto marker = [&](const std::optional<QPointF> &point, const QColor &color,
+        const auto marker = [&](const std::optional<QPointF> &point, const QColor &markerColor,
                                 const QString &label) {
             if (!point.has_value()) {
                 return;
             }
             const QPointF position = project(point->x(), point->y());
-            p.setPen(QPen(Qt::black, 1));
-            p.setBrush(color);
+            p.setPen(QPen(color("foreground", Qt::black), 1));
+            p.setBrush(markerColor);
             p.drawEllipse(position, 4, 4);
             p.drawText(position + QPointF(7, -5), label);
         };
         const std::optional<QPointF> home = m_home();
         const std::optional<QPointF> target = m_target();
         if (home.has_value() && target.has_value()) {
-            p.setPen(QPen(QColor(QStringLiteral("#CE0000")), 1, Qt::DashLine));
+            p.setPen(QPen(color("path", QColor(QStringLiteral("#CE0000"))), 1, Qt::DashLine));
             p.drawLine(project(home->x(), home->y()), project(target->x(), target->y()));
         }
-        marker(home, QColor(QStringLiteral("#CE0000")), tr("QTH"));
-        marker(target, QColor(QStringLiteral("#0000CD")), tr("DX"));
+        marker(home, color("home", QColor(QStringLiteral("#CE0000"))), tr("QTH"));
+        marker(target, color("target", QColor(QStringLiteral("#0000CD"))), tr("DX"));
 
-        p.setPen(Qt::black);
+        p.setPen(color("foreground", Qt::black));
         p.drawText(map.adjusted(4, 2, -4, -2), Qt::AlignLeft | Qt::AlignBottom,
                    QDateTime::currentDateTimeUtc().toString(
                        QStringLiteral("yyyy-MM-dd HH:mm 'UTC'")));
     }
 
 private:
+    QMap<QString, QColor> m_colors;
+
     void loadLand()
     {
         QFile file(QStringLiteral(":/map/world_land.txt"));
@@ -1084,6 +1338,7 @@ public:
         setToolTip(QCoreApplication::translate(
             "MainWindow", "Wheel to zoom at the cursor; double-click empty space to reset. "
                            "Click a spot to select it; double-click to copy and tune."));
+        updateAxisGeometry();
     }
 
     void setSpots(QString band, BandFrequencyRange range,
@@ -1104,6 +1359,13 @@ public:
         setProperty("lowerFrequencyHz", m_range.lowerHz);
         setProperty("upperFrequencyHz", m_range.upperHz);
         updateViewProperties();
+        updateAxisGeometry();
+        update();
+    }
+
+    void setAppearanceColors(const QMap<QString, QColor> &colors)
+    {
+        m_colors = colors;
         update();
     }
 
@@ -1114,97 +1376,92 @@ public:
     }
 
 protected:
+    void changeEvent(QEvent *event) override
+    {
+        QWidget::changeEvent(event);
+        if (event->type() == QEvent::FontChange) {
+            updateAxisGeometry();
+        }
+    }
+
     void paintEvent(QPaintEvent *) override
     {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
-        painter.fillRect(rect(), palette().base());
+        const auto color = [this](const char *role, const QColor &fallback) {
+            return drawingColor(m_colors, role, fallback);
+        };
+        painter.fillRect(rect(), color("axisBackground", palette().base().color()));
         const QRectF plot = plotRect();
         if (plot.width() <= 0.0 || plot.height() <= 0.0
             || m_viewRange.upperHz <= m_viewRange.lowerHz) {
             return;
         }
 
-        painter.setPen(palette().text().color());
-        painter.drawText(QRectF(8.0, 3.0, width() - 16.0, 18.0),
+        painter.setPen(color("axisForeground", palette().text().color()));
+        const QFontMetrics metrics(font());
+        painter.drawText(QRectF(8.0, 3.0, width() - 16.0, metrics.height() + 2.0),
                          Qt::AlignLeft | Qt::AlignVCenter,
                          QStringLiteral("%1  ·  MHz").arg(m_band));
         const qint64 span = m_viewRange.upperHz - m_viewRange.lowerHz;
-        const qint64 tickStep = niceTickStep(span);
+        const qint64 tickStep = niceTickStep(span,
+            qBound(1, int(plot.height()) / (metrics.height() + 6), 6));
         const qint64 firstTick = ((m_viewRange.lowerHz + tickStep - 1) / tickStep) * tickStep;
-        painter.setPen(QPen(palette().mid().color(), 1));
+        painter.setPen(QPen(color("axisGrid", palette().mid().color()), 1));
         painter.drawLine(QPointF(plot.left(), plot.top()),
                  QPointF(plot.left(), plot.bottom()));
         for (qint64 frequency = firstTick; frequency <= m_viewRange.upperHz;
              frequency += tickStep) {
             const qreal y = yForFrequency(frequency, plot);
-            painter.setPen(QPen(palette().mid().color(), 1));
+            painter.setPen(QPen(color("axisGrid", palette().mid().color()), 1));
             painter.drawLine(QPointF(plot.left() - 3.0, y), QPointF(plot.right(), y));
-            painter.setPen(palette().text().color());
-            painter.drawText(QRectF(2.0, y - 8.0, plot.left() - 8.0, 16.0),
+            painter.setPen(color("axisForeground", palette().text().color()));
+            painter.drawText(QRectF(2.0, y - metrics.height() / 2.0,
+                                   plot.left() - 8.0, metrics.height()),
                      Qt::AlignRight | Qt::AlignVCenter,
                              QString::number(static_cast<double>(frequency) / 1'000'000.0,
                                              'f', 3));
         }
 
-        QVector<int> laneBottomEdges(3, qRound(plot.top()) - 1);
-        QVector<int> order(m_spots.size());
-        int visibleSpotCount = 0;
-        for (int index = 0; index < m_spots.size(); ++index) {
-            const qint64 frequency = m_spots.at(index).frequencyHz;
-            if (frequency >= m_viewRange.lowerHz && frequency <= m_viewRange.upperHz) {
-                order[visibleSpotCount++] = index;
+        const auto spotColor = [&](const BandmapAxisSpot &spot) {
+            return spot.key == m_selectedKey ? color("axisSelectedForeground", QColor(QStringLiteral("#008577")))
+                : spot.worked ? color("axisWorkedForeground", palette().mid().color())
+                : spot.newMultiplier ? color("multiplierForeground", QColor(QStringLiteral("#C62828")))
+                                     : color("axisSpotForeground", palette().link().color());
+        };
+        const auto drawMarker = [&](const BandmapAxisSpot &spot) {
+            if (spot.frequencyHz < m_viewRange.lowerHz || spot.frequencyHz > m_viewRange.upperHz) {
+                return;
             }
-        }
-        order.resize(visibleSpotCount);
-        std::sort(order.begin(), order.end(), [this](int left, int right) {
-            const bool leftSelected = m_spots.at(left).key == m_selectedKey;
-            const bool rightSelected = m_spots.at(right).key == m_selectedKey;
-            if (leftSelected != rightSelected) {
-                return leftSelected;
-            }
-            return m_spots.at(left).frequencyHz > m_spots.at(right).frequencyHz;
-        });
-        const QFontMetrics metrics(font());
-        for (const int index : std::as_const(order)) {
-            const BandmapAxisSpot &spot = m_spots.at(index);
-            const qreal y = yForFrequency(spot.frequencyHz, plot);
             const bool selected = spot.key == m_selectedKey;
-            QColor color = spot.worked ? palette().mid().color()
-                : spot.newMultiplier ? QColor(QStringLiteral("#C62828"))
-                                     : palette().link().color();
-            if (selected) {
-                color = QColor(QStringLiteral("#008577"));
-            }
-            painter.setPen(QPen(color, selected ? 2.5 : 1.5));
+            const qreal y = yForFrequency(spot.frequencyHz, plot);
+            painter.setPen(QPen(spotColor(spot), selected ? 2.5 : 1.5));
             painter.drawLine(QPointF(plot.left(), y),
                              QPointF(plot.left() + (selected ? 22.0 : 13.0), y));
-            painter.setBrush(color);
+            painter.setBrush(spotColor(spot));
             painter.drawEllipse(QPointF(plot.left(), y), selected ? 4.0 : 3.0,
                                 selected ? 4.0 : 3.0);
-
-            const int labelHeight = metrics.height() + 2;
-            int lane = -1;
-            if (selected) {
-                lane = 0;
-                laneBottomEdges[0] = qRound(y);
-            } else {
-                for (int candidate = 0; candidate < laneBottomEdges.size(); ++candidate) {
-                    if (qRound(y) - labelHeight > laneBottomEdges[candidate] + 2) {
-                        lane = candidate;
-                        laneBottomEdges[candidate] = qRound(y);
-                        break;
-                    }
-                }
+        };
+        for (const auto &spot : m_spots) {
+            if (spot.key != m_selectedKey) {
+                drawMarker(spot);
             }
-            if (lane >= 0) {
-                painter.setPen(color);
-                painter.setFont(selected ? QFont(font().family(), font().pointSize(), QFont::Bold)
-                                         : font());
-                painter.drawText(QRectF(plot.left() + 18.0 + lane * 72.0,
-                             y - labelHeight / 2.0, 68.0, labelHeight),
-                         Qt::AlignLeft | Qt::AlignVCenter, spot.callsign);
+        }
+        for (const auto &spot : m_spots) {
+            if (spot.key == m_selectedKey) {
+                drawMarker(spot);
             }
+        }
+        const auto labels = spotLabels(plot);
+        for (const auto &label : labels) {
+            const auto &spot = m_spots.at(label.index);
+            QFont labelFont = font();
+            if (spot.key == m_selectedKey) {
+                labelFont.setBold(true);
+            }
+            painter.setFont(labelFont);
+            painter.setPen(spotColor(spot));
+            painter.drawText(label.rect, Qt::AlignLeft | Qt::AlignVCenter, spot.callsign);
         }
     }
 
@@ -1283,9 +1540,93 @@ protected:
     }
 
 private:
+    QMap<QString, QColor> m_colors;
+
+    struct SpotLabel {
+        int index;
+        QRectF rect;
+    };
+
+    QFontMetrics labelMetrics() const
+    {
+        QFont bold = font();
+        bold.setBold(true);
+        return QFontMetrics(bold);
+    }
+
+    void updateAxisGeometry()
+    {
+        const QFontMetrics metrics(font());
+        const int labelHeight = qMax(metrics.height(), labelMetrics().height()) + 2;
+        const int frequencyWidth = qMax(
+            metrics.horizontalAdvance(QString::number(m_range.lowerHz / 1'000'000.0, 'f', 3)),
+            metrics.horizontalAdvance(QString::number(m_range.upperHz / 1'000'000.0, 'f', 3)));
+        const int top = qMax(24, metrics.height() + (labelHeight + 1) / 2 + 8);
+        const int bottom = qMax(24, (labelHeight + 1) / 2 + 5);
+        setContentsMargins(qMax(58, frequencyWidth + 10), top, 14, bottom);
+        setMinimumSize(qMax(qMax(138, contentsMargins().left() + 26 + labelWidth() + 14),
+                            metrics.horizontalAdvance(QStringLiteral("%1  ·  MHz").arg(m_band)) + 16),
+                       qMax(260, top + bottom + 3 * labelHeight));
+        updateGeometry();
+    }
+
+    int labelWidth() const
+    {
+        int width = 68;
+        const auto metrics = labelMetrics();
+        for (const auto &spot : m_spots) {
+            width = qMax(width, metrics.horizontalAdvance(spot.callsign) + 4);
+        }
+        return width;
+    }
+
     QRectF plotRect() const
     {
-        return QRectF(58.0, 24.0, qMax(0, width() - 72), qMax(0, height() - 48));
+        return contentsRect();
+    }
+
+    QVector<SpotLabel> spotLabels(const QRectF &plot) const
+    {
+        QVector<SpotLabel> labels;
+        if (plot.isEmpty() || m_viewRange.upperHz <= m_viewRange.lowerHz) {
+            return labels;
+        }
+        const int labelHeight = qMax(fontMetrics().height(), labelMetrics().height()) + 2;
+        const int laneWidth = labelWidth() + 4;
+        const int lanes = qBound(1, int(plot.width() - 26 + 4) / laneWidth, 3);
+        QVector<qreal> bottoms(lanes, -labelHeight);
+        QVector<int> order;
+        for (int index = 0; index < m_spots.size(); ++index) {
+            if (m_spots.at(index).frequencyHz >= m_viewRange.lowerHz
+                && m_spots.at(index).frequencyHz <= m_viewRange.upperHz) {
+                order.append(index);
+            }
+        }
+        std::stable_sort(order.begin(), order.end(), [this](int left, int right) {
+            const bool leftSelected = m_spots.at(left).key == m_selectedKey;
+            const bool rightSelected = m_spots.at(right).key == m_selectedKey;
+            return leftSelected != rightSelected ? leftSelected
+                : m_spots.at(left).frequencyHz > m_spots.at(right).frequencyHz;
+        });
+        QRectF selectedRect;
+        for (int index : order) {
+            const auto &spot = m_spots.at(index);
+            const qreal y = yForFrequency(spot.frequencyHz, plot);
+            for (int lane = 0; lane < lanes; ++lane) {
+                const QRectF label(plot.left() + 26 + lane * laneWidth,
+                                   y - labelHeight / 2.0, laneWidth - 4, labelHeight);
+                if (spot.key == m_selectedKey) {
+                    selectedRect = label.adjusted(0, -2, 0, 2);
+                } else if (label.top() < bottoms.at(lane) + 2 || label.intersects(selectedRect)) {
+                    continue;
+                } else {
+                    bottoms[lane] = label.bottom();
+                }
+                labels.append({index, label});
+                break;
+            }
+        }
+        return labels;
     }
 
     qreal yForFrequency(qint64 frequency, const QRectF &plot) const
@@ -1298,7 +1639,15 @@ private:
     int spotAt(const QPointF &position) const
     {
         const QRectF plot = plotRect();
-        if (!plot.adjusted(-7.0, -8.0, 7.0, 8.0).contains(position)) {
+        const auto labels = spotLabels(plot);
+        for (const auto &label : labels) {
+            if (label.rect.contains(position)) {
+                return label.index;
+            }
+        }
+        if (position.x() < plot.left() - 7 || position.x() > plot.left() + 22
+            || position.y() < plot.top() - 8 || position.y() > plot.bottom() + 8
+            || m_viewRange.upperHz <= m_viewRange.lowerHz) {
             return -1;
         }
         int nearest = -1;
@@ -1318,9 +1667,9 @@ private:
         return nearest;
     }
 
-    static qint64 niceTickStep(qint64 span)
+    static qint64 niceTickStep(qint64 span, int intervals)
     {
-        const double raw = static_cast<double>(span) / 6.0;
+        const double raw = static_cast<double>(span) / intervals;
         const double magnitude = std::pow(10.0, std::floor(std::log10(raw)));
         const double normalized = raw / magnitude;
         const double factor = normalized <= 1.0 ? 1.0
@@ -1351,6 +1700,13 @@ public:
         setObjectName(QStringLiteral("ratePaceChart"));
         setMinimumHeight(64);
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        updateChartGeometry();
+    }
+
+    void setAppearanceColors(const QMap<QString, QColor> &colors)
+    {
+        m_colors = colors;
+        update();
     }
 
     void setSamples(const QVector<int> &samples)
@@ -1360,34 +1716,66 @@ public:
     }
 
 protected:
+    void changeEvent(QEvent *event) override
+    {
+        QWidget::changeEvent(event);
+        if (event->type() == QEvent::FontChange || event->type() == QEvent::LanguageChange) {
+            updateChartGeometry();
+        }
+    }
+
+    void resizeEvent(QResizeEvent *event) override
+    {
+        QWidget::resizeEvent(event);
+        if (event->oldSize().width() != event->size().width()) {
+            updateChartGeometry();
+        }
+    }
+
     void paintEvent(QPaintEvent *) override
     {
         QPainter painter(this);
-        painter.fillRect(rect(), palette().window());
-        const QRect area = rect().adjusted(4, 3, -4, -15);
-        if (area.width() <= 0 || area.height() <= 0 || m_samples.isEmpty()) {
-            return;
+        const auto color = [this](const char *role, const QColor &fallback) {
+            return drawingColor(m_colors, role, fallback);
+        };
+        painter.fillRect(rect(), color("chartBackground", palette().window().color()));
+        const QRect area = contentsRect();
+        if (!area.isEmpty() && !m_samples.isEmpty()) {
+            const int maxValue = qMax(1, *std::max_element(m_samples.cbegin(), m_samples.cend()));
+            const qreal slotWidth = static_cast<qreal>(area.width()) / m_samples.size();
+            painter.setPen(QPen(color("chartGrid", palette().mid().color()), 1));
+            painter.drawLine(area.bottomLeft(), area.bottomRight());
+            for (qsizetype index = 0; index < m_samples.size(); ++index) {
+                const qreal ratio = static_cast<qreal>(m_samples.at(index)) / maxValue;
+                const int height = qRound(ratio * (area.height() - 3));
+                const QRectF bar(area.left() + index * slotWidth + 1,
+                                 area.bottom() - height, qMax<qreal>(1, slotWidth - 2), height);
+                painter.fillRect(bar, color("chartBar", QColor(QStringLiteral("#20B2AA"))));
+            }
         }
-        const int maxValue = qMax(1, *std::max_element(m_samples.cbegin(),
-                                                      m_samples.cend()));
-        const qreal slotWidth = static_cast<qreal>(area.width()) / m_samples.size();
-        painter.setPen(QPen(palette().mid().color(), 1));
-        painter.drawLine(area.bottomLeft(), area.bottomRight());
-        for (qsizetype index = 0; index < m_samples.size(); ++index) {
-            const qreal ratio = static_cast<qreal>(m_samples.at(index)) / maxValue;
-            const int height = qRound(ratio * (area.height() - 3));
-            const QRectF bar(area.left() + index * slotWidth + 1,
-                             area.bottom() - height, qMax<qreal>(1, slotWidth - 2),
-                             height);
-            painter.fillRect(bar, QColor(QStringLiteral("#20B2AA")));
-        }
-        painter.setPen(palette().text().color());
-        painter.drawText(rect().adjusted(4, 0, -4, 0),
-                         Qt::AlignBottom | Qt::AlignLeft,
-                         tr("QSO per 5 min — last hour"));
+        painter.setPen(color("chartForeground", palette().text().color()));
+        painter.drawText(QRect(4, area.bottom() + 5, qMax(1, width() - 8), captionHeight()),
+                         Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap, caption());
     }
 
 private:
+    QString caption() const { return tr("QSO per 5 min — last hour"); }
+
+    int captionHeight() const
+    {
+        return fontMetrics().boundingRect(QRect(0, 0, qMax(1, width() - 8), 10000),
+                                          Qt::TextWordWrap, caption()).height();
+    }
+
+    void updateChartGeometry()
+    {
+        const int height = captionHeight();
+        setContentsMargins(4, 3, 4, height + 4);
+        setMinimumHeight(qMax(64, 3 + 32 + 4 + height));
+        updateGeometry();
+    }
+
+    QMap<QString, QColor> m_colors;
     QVector<int> m_samples;
 };
 
@@ -1525,6 +1913,7 @@ QWidget *fieldColumn(const QString &label, QWidget *widget, QWidget *parent)
     layout->setSpacing(1);
     auto *caption = new QLabel(label, column);
     caption->setObjectName(QStringLiteral("fieldCaption"));
+    tagAppearanceFont(caption, "caption");
     layout->addWidget(caption);
     layout->addWidget(widget);
     return column;
@@ -1650,6 +2039,7 @@ QTableWidget#recentQsos QHeaderView::section {
     background: #20B2AA; color: #FFFF00; border: none;
     border-bottom: 1px solid #178F89; padding: 1px 4px; font-weight: bold;
 }
+QTableWidget#recentQsos QHeaderView { background: #20B2AA; border: none; }
 
 QFrame#entryPanel { background: #48D1CC; border: 2px solid #20B2AA; }
 QFrame#entryPanel[active="true"] { border: 2px solid #CE0000; }
@@ -1671,6 +2061,7 @@ QLabel#callInfoA, QLabel#callInfoB { color: #000080; }
 
 QLabel#messageLine { color: #CE0000; background: transparent; }
 QLabel#messageLine[alert="true"] { background: #90EE90; }
+QLabel#cwKeyerStatus[appearanceAlert="true"] { color: #C62828; }
 
 QFrame#fkeyBar QPushButton {
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #F4F4F4, stop:1 #C8C8C8);
@@ -1714,7 +2105,8 @@ QString groupedNumber(qint64 value)
     return digits;
 }
 
-void appendClusterRow(QTableWidget *table, const Spot &spot)
+void appendClusterRow(QTableWidget *table, const Spot &spot,
+                      const ResolvedPanelAppearance &appearance)
 {
     const int row = table->rowCount();
     table->insertRow(row);
@@ -1724,8 +2116,7 @@ void appendClusterRow(QTableWidget *table, const Spot &spot)
         spot.callsign, spot.spotter, spot.source, spot.comment};
     for (int column = 0; column < values.size(); ++column) {
         auto *item = new QTableWidgetItem(values.at(column));
-        item->setForeground(column == 2 ? QColor(QStringLiteral("#FFFF00"))
-                                        : QColor(Qt::white));
+        styleAppearanceItem(item, appearance, column == 2 ? "callsignForeground" : "foreground");
         if (column == 0) {
             item->setData(Qt::UserRole, spot.id);
         }
@@ -1947,6 +2338,9 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
     runModeGroup->actions().at(savedRunMode)->setChecked(true);
     auto *radioMenu = menuBar()->addMenu(tr("&Radio"));
     auto *settingsMenu = menuBar()->addMenu(tr("Op&tions"));
+    auto *appearanceAction = settingsMenu->addAction(tr("Window appearance..."));
+    appearanceAction->setObjectName(QStringLiteral("configureAppearanceAction"));
+    connect(appearanceAction, &QAction::triggered, this, [this] { configureAppearance(); });
     auto *networkAction = settingsMenu->addAction(tr("Network operation..."));
     networkAction->setObjectName(QStringLiteral("configureNetworkConnectionAction"));
     connect(networkAction, &QAction::triggered,
@@ -2664,10 +3058,6 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
     m_recentQsos->verticalHeader()->setDefaultSectionSize(
         QFontMetrics(monoFont(11, true)).height() + 2);
     m_recentQsos->horizontalHeader()->setHighlightSections(false);
-    m_recentQsos->horizontalHeader()->setStyleSheet(QStringLiteral(
-        "QHeaderView { background: #20B2AA; border: none; }"
-        "QHeaderView::section { background: #20B2AA; color: #FFFF00; border: none;"
-        " border-bottom: 1px solid #178F89; padding: 1px 4px; font-weight: bold; }"));
     m_recentQsos->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     m_recentQsos->horizontalHeader()->setStretchLastSection(false);
     m_recentQsos->setToolTip(
@@ -2679,6 +3069,9 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
             this, [this](const QPoint &position) {
         const int row = m_recentQsos->rowAt(position.y());
         if (row < 0 || m_recentQsos->item(row, 0) == nullptr) {
+            QMenu menu(this);
+            addAppearanceAction(&menu, QStringLiteral("recentQsos"));
+            menu.exec(m_recentQsos->viewport()->mapToGlobal(position));
             return;
         }
         m_recentQsos->setCurrentCell(row, 0);
@@ -2696,6 +3089,8 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
         QAction *invalidAction = menu.addAction(
             qso->invalid ? tr("Restore QSO") : tr("Mark QSO invalid"));
         QAction *deleteAction = menu.addAction(tr("Delete QSO..."));
+        menu.addSeparator();
+        addAppearanceAction(&menu, QStringLiteral("recentQsos"));
         QAction *selected = menu.exec(m_recentQsos->viewport()->mapToGlobal(position));
         if (selected == editAction) {
             editSelectedQso(row, 0);
@@ -3146,6 +3541,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
     m_bandmap->horizontalHeader()->setStretchLastSection(false);
     m_bandmap->setFocusPolicy(Qt::StrongFocus);
     m_bandmap->installEventFilter(this);
+    m_bandmap->viewport()->installEventFilter(this);
     m_bandmap->setToolTip(
         tr("Ctrl+Up/Down selects a spot, copies its callsign and tunes the active radio; Enter repeats it. "
            "Grey = already worked."));
@@ -3210,6 +3606,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
     m_radioABandmap->horizontalHeader()->setStretchLastSection(false);
     m_radioABandmap->setFocusPolicy(Qt::StrongFocus);
     m_radioABandmap->installEventFilter(this);
+    m_radioABandmap->viewport()->installEventFilter(this);
     m_radioABandmap->setToolTip(
         tr("Radio A spots. Enter or double-click to copy the callsign and tune Radio A."));
     auto *radioAAxis = new BandmapFrequencyAxis(radioABandmapPane);
@@ -3396,6 +3793,9 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
     m_summaryDock = createPaneDock(tr("Summary"), QStringLiteral("summaryDock"),
                                    summaryPane);
 
+    registerAppearancePanels();
+    loadWindowAppearance();
+
     m_spotExpiryTimer = new QTimer(this);
     m_spotExpiryTimer->setInterval(60'000);
     connect(m_spotExpiryTimer, &QTimer::timeout,
@@ -3441,6 +3841,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
     });
 
     applyDefaultDockLayout();
+    m_defaultDockState = saveState(2);
     createWindowMenu();
     auto *helpMenu = menuBar()->addMenu(tr("&Help"));
     helpMenu->setObjectName(QStringLiteral("helpMenu"));
@@ -3457,9 +3858,9 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
         auto *browser = new QTextBrowser(dialog);
         browser->setObjectName(QStringLiteral("userGuideBrowser"));
         browser->setOpenExternalLinks(true);
-        browser->document()->setBaseUrl(QUrl(QStringLiteral("qrc:/docs/")));
         const QStringList documentFiles = QDir(QStringLiteral(":/docs"))
             .entryList({QStringLiteral("*.md")}, QDir::Files, QDir::Name);
+        QListWidgetItem *userGuide = nullptr;
         for (const QString &fileName : documentFiles) {
             QFile documentFile(QStringLiteral(":/docs/") + fileName);
             if (!documentFile.open(QIODevice::ReadOnly)) {
@@ -3472,6 +3873,9 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
             }
             auto *item = new QListWidgetItem(title, documents);
             item->setData(Qt::UserRole, fileName);
+            if (fileName == QLatin1String("USER_GUIDE.md")) {
+                userGuide = item;
+            }
         }
         layout->addWidget(documents, 0, 0);
         layout->addWidget(browser, 0, 1);
@@ -3483,14 +3887,14 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
             if (item == nullptr) {
                 return;
             }
-            QFile documentFile(QStringLiteral(":/docs/")
-                               + item->data(Qt::UserRole).toString());
-            if (documentFile.open(QIODevice::ReadOnly)) {
-                browser->setMarkdown(QString::fromUtf8(documentFile.readAll()));
-            }
+            browser->setSource(
+                QUrl(QStringLiteral("qrc:/docs/") + item->data(Qt::UserRole).toString()),
+                QTextDocument::MarkdownResource);
         });
-        if (documents->count() > 0) {
-            documents->setCurrentRow(0);
+        if (userGuide != nullptr) {
+            documents->setCurrentItem(userGuide);
+        } else {
+            browser->setPlainText(tr("The user guide could not be loaded."));
         }
         auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, dialog);
         connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::close);
@@ -3593,7 +3997,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
                        polishAction, operatorAction, operatorCallsignAction, radioAction,
                        radioBAction, clusterAction, undoQsoAction,
                        allowDupeLoggingAction, configureEsmAction,
-                       onlineScoreAction,
+                       onlineScoreAction, appearanceAction,
                        exportCabrilloAction, exportAdifAction,
                        bandmapSortSelector, sendClusterCommand] {
         fileMenu->setTitle(tr("&File"));
@@ -3605,6 +4009,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
         radioMenu->setTitle(tr("&Radio"));
         settingsMenu->setTitle(tr("Op&tions"));
         onlineScoreAction->setText(tr("Online scoreboard settings..."));
+        appearanceAction->setText(tr("Window appearance..."));
         if (!QSettings().value(QStringLiteral("onlineScoreboard/enabled"), false).toBool()) {
             setOnlineScoreStatus(tr("Disabled"));
         }
@@ -3700,13 +4105,16 @@ void MainWindow::changeEvent(QEvent *event)
     QMainWindow::changeEvent(event);
     if (event->type() == QEvent::LanguageChange && m_retranslateUi) {
         m_retranslateUi();
+        for (QTableWidget *table : findChildren<QTableWidget *>()) {
+            updateAppearanceHeaderMinimum(table);
+        }
     }
 }
 
-void MainWindow::updateBandmapColumnWidths()
+void MainWindow::updateBandmapColumnWidths(QTableWidget *changed)
 {
     for (QTableWidget *bandmap : {m_bandmap, m_radioABandmap}) {
-        if (bandmap == nullptr) {
+        if (bandmap == nullptr || (changed != nullptr && bandmap != changed)) {
             continue;
         }
         const int availableWidth = bandmap->viewport()->width();
@@ -3721,7 +4129,13 @@ void MainWindow::updateBandmapColumnWidths()
         const int remainder = availableWidth % columnCount;
         for (int column = 0; column < columnCount; ++column) {
             bandmap->horizontalHeader()->setSectionResizeMode(column, QHeaderView::Fixed);
-            bandmap->setColumnWidth(column, baseWidth + (column < remainder ? 1 : 0));
+            const int characters[] = {7, 9, 4, 5};
+            const QFontMetrics headerMetrics(bandmap->horizontalHeader()->font());
+            const int minimum = qMax(
+                headerMetrics.horizontalAdvance(bandmap->horizontalHeaderItem(column)->text()) + 12,
+                bandmap->fontMetrics().horizontalAdvance(QLatin1Char('W'))
+                    * characters[qMin(column, 3)] + 8);
+            bandmap->setColumnWidth(column, qMax(minimum, baseWidth + (column < remainder ? 1 : 0)));
         }
     }
 }
@@ -3934,6 +4348,534 @@ void MainWindow::autoStartHostServer()
         tr("Central server started automatically on port %1.").arg(port), 10000);
 }
 
+const QVector<AppearancePanel> &MainWindow::appearancePanels() const
+{
+    return m_appearancePanels;
+}
+
+const AppearanceOverrides &MainWindow::appearanceOverrides() const
+{
+    return m_appearanceOverrides;
+}
+
+void MainWindow::configureAppearance(const QString &panelId)
+{
+    if (m_appearanceDialog != nullptr) {
+        m_appearanceDialog->selectPanel(panelId);
+        m_appearanceDialog->show();
+        m_appearanceDialog->raise();
+        m_appearanceDialog->activateWindow();
+        return;
+    }
+    auto *dialog = new AppearanceDialog(*this, panelId, this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    m_appearanceDialog = dialog;
+    connect(dialog, &QDialog::finished, this, [this, dialog] {
+        if (m_appearanceDialog == dialog) {
+            m_appearanceDialog = nullptr;
+        }
+    });
+    dialog->show();
+}
+
+void MainWindow::addAppearanceAction(QMenu *menu, const QString &panelId)
+{
+    auto *action = menu->addAction(tr("Window appearance..."));
+    action->setObjectName(QStringLiteral("panelAppearanceAction"));
+    action->setData(panelId);
+    connect(action, &QAction::triggered, this, [this, panelId] { configureAppearance(panelId); });
+}
+
+void MainWindow::bindAppearanceContextMenu(QWidget *widget, const QString &panelId)
+{
+    if (widget->contextMenuPolicy() == Qt::CustomContextMenu) {
+        return;
+    }
+    widget->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(widget, &QWidget::customContextMenuRequested, this,
+            [this, widget, panelId](const QPoint &position) {
+        std::unique_ptr<QMenu> menu;
+        if (auto *edit = qobject_cast<QLineEdit *>(widget)) {
+            menu.reset(edit->createStandardContextMenu());
+        } else if (auto *edit = qobject_cast<QPlainTextEdit *>(widget)) {
+            menu.reset(edit->createStandardContextMenu());
+        } else if (auto *edit = qobject_cast<QTextEdit *>(widget)) {
+            menu.reset(edit->createStandardContextMenu());
+        } else {
+            menu = std::make_unique<QMenu>(widget);
+        }
+        if (!menu->isEmpty()) {
+            menu->addSeparator();
+        }
+        addAppearanceAction(menu.get(), panelId);
+        const auto *scroll = qobject_cast<QAbstractScrollArea *>(widget);
+        menu->exec((scroll != nullptr ? scroll->viewport() : widget)->mapToGlobal(position));
+    });
+}
+
+const ResolvedPanelAppearance &MainWindow::panelAppearance(const char *id) const
+{
+    const auto found = m_resolvedAppearance.constFind(QString::fromLatin1(id));
+    if (found == m_resolvedAppearance.cend()) {
+        qFatal("Unregistered appearance panel: %s", id);
+    }
+    return found.value();
+}
+
+void MainWindow::loadWindowAppearance()
+{
+    QSettings settings;
+    AppearanceOverrides overrides;
+    QStringList diagnostics;
+    QString error;
+    if (loadAppearanceSettings(settings, m_appearancePanels, overrides, diagnostics, error)) {
+        applyAppearanceOverrides(overrides, error);
+    }
+    if (!error.isEmpty()) {
+        diagnostics.prepend(error);
+    }
+    if (!diagnostics.isEmpty()) {
+        const QString message = tr("Appearance settings: %1").arg(diagnostics.join(QLatin1Char('\n')));
+        qWarning().noquote() << message;
+        QTimer::singleShot(0, this, [this, message] {
+            statusBar()->showMessage(message, 15000);
+        });
+    }
+}
+
+bool MainWindow::applyAppearanceOverrides(const AppearanceOverrides &overrides, QString &error)
+{
+    error.clear();
+    if (overrides == m_appearanceOverrides) {
+        return true;
+    }
+    for (auto it = overrides.cbegin(); it != overrides.cend(); ++it) {
+        if (!m_resolvedAppearance.contains(it.key())) {
+            error = tr("Unknown appearance panel: %1").arg(it.key());
+            return false;
+        }
+    }
+    QMap<QString, ResolvedPanelAppearance> resolved;
+    for (const AppearancePanel &panel : m_appearancePanels) {
+        ResolvedPanelAppearance appearance;
+        if (!resolvePanelAppearance(panel, overrides.value(panel.id), appearance, error)) {
+            return false;
+        }
+        resolved.insert(panel.id, std::move(appearance));
+    }
+    const QStringList previousWarnings = appearanceWarnings();
+    const AppearanceOverrides previous = m_appearanceOverrides;
+    const auto previousResolved = m_resolvedAppearance;
+    const bool fontsChanged = std::any_of(m_appearancePanels.cbegin(), m_appearancePanels.cend(),
+        [&](const AppearancePanel &panel) {
+            return resolved.value(panel.id).fonts != previousResolved.value(panel.id).fonts;
+        });
+    const AppearanceScrollState scroll(this, fontsChanged);
+    m_appearanceOverrides = overrides;
+    m_resolvedAppearance = std::move(resolved);
+    for (const AppearancePanel &panel : m_appearancePanels) {
+        if (previous.value(panel.id) != overrides.value(panel.id)) {
+            const auto prior = previousResolved.constFind(panel.id);
+            applyPanelAppearance(panel, &prior.value());
+        }
+    }
+    scroll.restore();
+    const QStringList warnings = appearanceWarnings();
+    if (warnings != previousWarnings) {
+        const auto message = [this](const QStringList &entries) {
+            return tr("Appearance contrast: %1").arg(entries.join(QLatin1Char('\n')));
+        };
+        if (!previousWarnings.isEmpty() && statusBar()->currentMessage() == message(previousWarnings)) {
+            statusBar()->clearMessage();
+        }
+        if (!warnings.isEmpty()) {
+            const QString text = message(warnings);
+            qWarning().noquote() << text;
+            QTimer::singleShot(0, this, [this, warnings, text] {
+                if (appearanceWarnings() == warnings) {
+                    statusBar()->showMessage(text, 15000);
+                }
+            });
+        }
+    }
+    return true;
+}
+
+QStringList MainWindow::appearanceWarnings() const
+{
+    QStringList warnings;
+    for (const auto &panel : m_appearancePanels) {
+        const auto overrides = m_appearanceOverrides.value(panel.id);
+        if (overrides.colors.isEmpty()) {
+            continue;
+        }
+        const QWidget *parent = panel.widget->parentWidget();
+        const QColor backdrop = (parent != nullptr ? parent->palette() : QApplication::palette())
+                                    .color(QPalette::Window);
+        warnings.append(appearanceContrastWarnings(panel, m_resolvedAppearance.value(panel.id),
+                                                   backdrop));
+    }
+    return warnings;
+}
+
+void MainWindow::applyPanelAppearance(const AppearancePanel &panel,
+                                     const ResolvedPanelAppearance *previous)
+{
+    QWidget *root = panel.widget.data();
+    const auto &appearance = m_resolvedAppearance[panel.id];
+    const auto overrides = m_appearanceOverrides.value(panel.id);
+    const bool fontsChanged = previous == nullptr || previous->fonts != appearance.fonts;
+    const bool customFonts = panel.defaultFonts != appearance.fonts;
+    QList<QWidget *> widgets = root->findChildren<QWidget *>();
+    widgets.prepend(root);
+    const bool updatesEnabled = root->updatesEnabled();
+    root->setUpdatesEnabled(false);
+    const QString style = overrides.colors.isEmpty() && overrides.fontPointSizes.isEmpty()
+        ? QString() : panelAppearanceStyleSheet(panel, appearance);
+    if (root->styleSheet() != style) {
+        root->setStyleSheet(style);
+    }
+    for (QWidget *widget : std::as_const(widgets)) {
+        const QString role = widget->property("appearanceFontRole").toString();
+        if (!role.isEmpty()) {
+            Q_ASSERT(appearance.fonts.contains(role));
+            if (widget->font() != appearance.fonts.value(role)) {
+                widget->setFont(appearance.fonts.value(role));
+            }
+        }
+    }
+    for (QWidget *widget : std::as_const(widgets)) {
+        if (auto *table = qobject_cast<QTableWidget *>(widget)) {
+            if (fontsChanged) {
+                const int original = table->property("appearanceRowHeight").toInt();
+                if (original > 0) {
+                    const int height = qMax(1, original + appearanceItemHeight(appearance.fonts)
+                        - appearanceItemHeight(panel.defaultFonts));
+                    table->verticalHeader()->setMinimumSectionSize(qMin(
+                        table->property("appearanceMinimumRowHeight").toInt(), height));
+                    table->verticalHeader()->setDefaultSectionSize(height);
+                }
+                auto *header = table->horizontalHeader();
+                table->setProperty("appearanceCustomFonts", customFonts);
+                updateAppearanceHeaderMinimum(table);
+                const int minimum = header->minimumSectionSize();
+                table->setHorizontalScrollBarPolicy(customFonts ? Qt::ScrollBarAsNeeded
+                    : static_cast<Qt::ScrollBarPolicy>(table->property("appearanceHorizontalScrollPolicy").toInt()));
+                const auto &priorFonts = previous != nullptr ? previous->fonts : panel.defaultFonts;
+                const qreal factor = qreal(appearanceColumnUnit(appearance.fonts))
+                    / appearanceColumnUnit(priorFonts);
+                for (int column = 0; column < table->columnCount(); ++column) {
+                    header->resizeSection(column, qMax(minimum, qRound(header->sectionSize(column) * factor)));
+                }
+            }
+            for (int row = 0; row < table->rowCount(); ++row) {
+                for (int column = 0; column < table->columnCount(); ++column) {
+                    if (auto *item = table->item(row, column)) {
+                        refreshAppearanceItem(item, appearance, previous);
+                    }
+                }
+            }
+        } else if (auto *list = qobject_cast<QListWidget *>(widget)) {
+            for (int row = 0; row < list->count(); ++row) {
+                refreshAppearanceItem(list->item(row), appearance, previous);
+            }
+        }
+        if (fontsChanged && widget->property("appearanceCharacters").isValid()) {
+            const int width = appearanceFieldWidth(qobject_cast<QLineEdit *>(widget),
+                widget->property("appearanceCharacters").toInt());
+            if (widget->property("sentField").toBool()) {
+                widget->setFixedWidth(width);
+            } else {
+                widget->setMinimumWidth(width);
+            }
+        }
+        if (fontsChanged && widget->objectName() == QLatin1String("appearanceScrollArea")) {
+            widget->setProperty("appearanceFlexible", customFonts);
+            widget->updateGeometry();
+        }
+    }
+    if (panel.id == QLatin1String("bandmapA") || panel.id == QLatin1String("bandmapB")) {
+        auto *axis = static_cast<BandmapFrequencyAxis *>(
+            panel.id == QLatin1String("bandmapA") ? m_radioABandmapAxis : m_bandmapAxis);
+        axis->setAppearanceColors(appearance.colors);
+        if (fontsChanged) {
+            updateBandmapColumnWidths(panel.id == QLatin1String("bandmapA") ? m_radioABandmap : m_bandmap);
+        }
+    } else if (panel.id == QLatin1String("greyline")) {
+        static_cast<GreylineWidget *>(m_greylineWidget)->setAppearanceColors(appearance.colors);
+    } else if (panel.id == QLatin1String("rate")) {
+        static_cast<RatePaceChart *>(m_rateChart)->setAppearanceColors(appearance.colors);
+    } else if (panel.id == QLatin1String("entryA") || panel.id == QLatin1String("entryB")) {
+        const int vfo = panel.id == QLatin1String("entryA") ? 0 : 1;
+        if (fontsChanged) {
+            for (QComboBox *selector : {m_bandSelectors[vfo], m_modeSelectors[vfo]}) {
+                int width = 0;
+                for (int index = 0; index < selector->count(); ++index) {
+                    width = qMax(width, selector->fontMetrics().horizontalAdvance(selector->itemText(index)));
+                }
+                QStyleOptionComboBox option;
+                option.initFrom(selector);
+                option.editable = selector->isEditable();
+                selector->setFixedWidth(qMax(84, selector->style()->sizeFromContents(
+                    QStyle::CT_ComboBox, &option, QSize(width + 8, selector->fontMetrics().height()), selector).width()));
+            }
+            m_callsignEdits[vfo]->setMinimumWidth(qMax(190, appearanceFieldWidth(m_callsignEdits[vfo], 8)));
+            m_callInfoLabels[vfo]->setMinimumHeight(qMax(20, m_callInfoLabels[vfo]->fontMetrics().height()));
+            m_dupeLabels[vfo]->setMinimumWidth(qMax(96,
+                m_dupeLabels[vfo]->fontMetrics().horizontalAdvance(QStringLiteral("DUPE")) + 12));
+        }
+        refreshWorkedBandAppearance(vfo);
+    } else if (panel.id == QLatin1String("topStatus") && fontsChanged) {
+        m_topStatus->setWordWrap(customFonts);
+    }
+    if (fontsChanged) {
+        for (auto it = widgets.crbegin(); it != widgets.crend(); ++it) {
+            if ((*it)->layout() != nullptr) {
+                (*it)->layout()->activate();
+            }
+        }
+        root->updateGeometry();
+        for (QWidget *widget = root; widget != nullptr; widget = widget->parentWidget()) {
+            if (widget->layout() != nullptr) {
+                widget->layout()->activate();
+            }
+            if (widget->isWindow()) {
+                break;
+            }
+        }
+    }
+    root->setUpdatesEnabled(updatesEnabled);
+    root->update();
+}
+
+void MainWindow::registerAppearancePanels()
+{
+    m_appearancePanels.reserve(16);
+    const auto add = [this](const char *id, const char *name, QWidget *root,
+                           QWidget *text) -> AppearancePanel & {
+        root->ensurePolished();
+        text->ensurePolished();
+        const auto *view = qobject_cast<QAbstractItemView *>(text);
+        const bool inputText = view != nullptr || qobject_cast<QLineEdit *>(text) != nullptr
+            || qobject_cast<QComboBox *>(text) != nullptr;
+        AppearancePanel panel;
+        panel.id = QString::fromLatin1(id);
+        panel.nameSource = name;
+        panel.widget = root;
+        root->setProperty("appearancePanelId", panel.id);
+        tagAppearanceFont(text, "text");
+        panel.defaultColors = {
+            {QStringLiteral("background"),
+             view != nullptr ? text->palette().color(QPalette::Base)
+                             : root->palette().color(QPalette::Window)},
+            {QStringLiteral("foreground"),
+             text->palette().color(inputText ? QPalette::Text : QPalette::WindowText)}
+        };
+        panel.defaultFonts.insert(QStringLiteral("text"), text->font());
+        if (view != nullptr) {
+            panel.defaultColors.insert(QStringLiteral("selectionBackground"),
+                                       text->palette().color(QPalette::Highlight));
+            panel.defaultColors.insert(QStringLiteral("selectionForeground"),
+                                       text->palette().color(QPalette::HighlightedText));
+        }
+        if (auto *table = qobject_cast<QTableWidget *>(text)) {
+            table->setProperty("appearanceRowHeight", table->verticalHeader()->defaultSectionSize());
+            table->setProperty("appearanceMinimumRowHeight", table->verticalHeader()->minimumSectionSize());
+            table->setProperty("appearanceMinimumColumnWidth", table->horizontalHeader()->minimumSectionSize());
+            table->setProperty("appearanceHorizontalScrollPolicy", int(table->horizontalScrollBarPolicy()));
+            tagAppearanceFont(table->horizontalHeader(), "header");
+            table->horizontalHeader()->ensurePolished();
+            panel.defaultFonts.insert(QStringLiteral("header"),
+                                      table->horizontalHeader()->font());
+        }
+        m_appearancePanels.append(std::move(panel));
+        return m_appearancePanels.last();
+    };
+    const auto colors = [](AppearancePanel &panel,
+                           std::initializer_list<std::pair<const char *, const char *>> values) {
+        for (const auto &[role, value] : values) {
+            panel.defaultColors.insert(QString::fromLatin1(role),
+                                       QColor(QString::fromLatin1(value)));
+        }
+    };
+    const auto tableColors = [&colors](AppearancePanel &panel) {
+        panel.defaultColors.insert(QStringLiteral("headerBackground"),
+                                   panel.defaultColors.value(QStringLiteral("background")));
+        colors(panel, {{"headerForeground", "#000080"}});
+    };
+
+    auto &log = add("recentQsos", QT_TRANSLATE_NOOP("logger::AppearancePanel", "Recent QSOs"),
+                    m_recentQsos, m_recentQsos);
+    tableColors(log);
+    colors(log, {{"headerForeground", "#FFFF00"}, {"invalidForeground", "#A0A0A0"},
+                 {"multiplierForeground", "#CE0000"}});
+    QFont invalidFont;
+    invalidFont.setStrikeOut(true);
+    log.defaultFonts.insert(QStringLiteral("invalid"), invalidFont);
+
+    for (int vfo = 0; vfo < 2; ++vfo) {
+        auto &entry = add(vfo == 0 ? "entryA" : "entryB",
+                         vfo == 0 ? QT_TRANSLATE_NOOP("logger::AppearancePanel", "QSO entry A")
+                                  : QT_TRANSLATE_NOOP("logger::AppearancePanel", "QSO entry B"),
+                         m_entryGroups[vfo], m_bandSelectors[vfo]);
+        colors(entry, {{"background", "#48D1CC"}, {"foreground", "#000000"},
+                       {"headerBackground", "#20B2AA"}, {"headerForeground", "#FFFFFF"},
+                       {"activeHeaderBackground", "#CE0000"}, {"activeBorder", "#CE0000"},
+                       {"border", "#20B2AA"}, {"inputBorder", "#178F89"},
+                       {"inputBackground", "#FFFFFF"}, {"inputForeground", "#000000"},
+                       {"focusBackground", "#FFFFE0"}, {"focusBorder", "#CE0000"},
+                       {"sentBackground", "#E0FFFF"}, {"sentForeground", "#404040"},
+                       {"captionForeground", "#000080"}, {"infoForeground", "#000080"},
+                       {"workedBandForeground", "#CE0000"},
+                       {"dupeBackground", "#CE0000"}, {"dupeForeground", "#FFFFFF"},
+                       {"multiplierBackground", "#90EE90"}, {"multiplierForeground", "#CE0000"},
+                       {"okForeground", "#006400"}});
+        entry.defaultColors.insert(QStringLiteral("okBackground"), QColor(Qt::transparent));
+        entry.defaultFonts.insert(QStringLiteral("header"), m_entryHeaders[vfo]->font());
+        entry.defaultFonts.insert(QStringLiteral("callsign"), m_callsignEdits[vfo]->font());
+        entry.defaultFonts.insert(QStringLiteral("sentExchange"), monoFont(11, true));
+        entry.defaultFonts.insert(QStringLiteral("receivedExchange"), monoFont(14, true));
+        auto *caption = m_entryGroups[vfo]->findChild<QLabel *>(QStringLiteral("fieldCaption"));
+        caption->ensurePolished();
+        entry.defaultFonts.insert(QStringLiteral("caption"), caption->font());
+        entry.defaultFonts.insert(QStringLiteral("info"), m_callInfoLabels[vfo]->font());
+        entry.defaultFonts.insert(QStringLiteral("badge"), m_dupeLabels[vfo]->font());
+        tagAppearanceFont(m_modeSelectors[vfo], "text");
+        tagAppearanceFont(m_entryHeaders[vfo], "header");
+        tagAppearanceFont(m_callsignEdits[vfo], "callsign");
+        tagAppearanceFont(m_callInfoLabels[vfo], "info");
+        tagAppearanceFont(m_workedBandLabels[vfo], "info");
+        tagAppearanceFont(m_dupeLabels[vfo], "badge");
+    }
+
+    const auto bandmap = [&add, &colors, &tableColors](const char *id, const char *name,
+                                                     QDockWidget *dock, QTableWidget *table,
+                                                     QWidget *axis) {
+        auto &panel = add(id, name, dock->widget(), table);
+        tableColors(panel);
+        colors(panel, {{"foreground", "#000000"}, {"detailForeground", "#000080"},
+                       {"multiplierForeground", "#C62828"}, {"workedForeground", "#707070"},
+                       {"axisSelectedForeground", "#008577"}});
+        axis->ensurePolished();
+        panel.defaultColors.insert(QStringLiteral("axisBackground"),
+                                   axis->palette().color(QPalette::Base));
+        panel.defaultColors.insert(QStringLiteral("axisForeground"),
+                                   axis->palette().color(QPalette::Text));
+        panel.defaultColors.insert(QStringLiteral("axisGrid"),
+                                   axis->palette().color(QPalette::Mid));
+        panel.defaultColors.insert(QStringLiteral("axisWorkedForeground"),
+                                   axis->palette().color(QPalette::Mid));
+        panel.defaultColors.insert(QStringLiteral("axisSpotForeground"),
+                                   axis->palette().color(QPalette::Link));
+        panel.defaultFonts.insert(QStringLiteral("axis"), axis->font());
+        tagAppearanceFont(axis, "axis");
+        QFont workedFont = monoFont(10, false);
+        workedFont.setItalic(true);
+        panel.defaultFonts.insert(QStringLiteral("worked"), workedFont);
+    };
+    bandmap("bandmapA", QT_TRANSLATE_NOOP("logger::AppearancePanel", "Bandmap - Radio A"),
+            m_radioABandmapDock, m_radioABandmap, m_radioABandmapAxis);
+    bandmap("bandmapB", QT_TRANSLATE_NOOP("logger::AppearancePanel", "Bandmap - main"),
+            m_bandmapDock, m_bandmap, m_bandmapAxis);
+
+    auto &check = add("checkCall", QT_TRANSLATE_NOOP("logger::AppearancePanel", "Check callsign"),
+                      m_checkCallDock->widget(), m_checkCallGrid);
+    tableColors(check);
+    colors(check, {{"workedBackground", "#DDF2DD"}, {"workedForeground", "#006400"},
+                   {"dupeBackground", "#CE0000"}, {"dupeForeground", "#FFFFFF"},
+                   {"multiplierForeground", "#000080"},
+                   {"currentBackground", "#4682B4"}, {"currentForeground", "#FFFFFF"},
+                   {"titleBackground", "#C3C2C0"}, {"titleForeground", "#000000"}});
+    check.defaultFonts.insert(QStringLiteral("title"), m_checkCallTitle->font());
+    tagAppearanceFont(m_checkCallTitle, "title");
+
+    auto &partial = add("checkPartial", QT_TRANSLATE_NOOP("logger::AppearancePanel", "Check partial"),
+                        m_checkPartialDock->widget(), m_checkPartial);
+    colors(partial, {{"dupeForeground", "#FF4040"}, {"workedForeground", "#7CFC00"}});
+    partial.defaultFonts.insert(QStringLiteral("item"), monoFont(11, false));
+    partial.defaultFonts.insert(QStringLiteral("exactMatch"), monoFont(11, true));
+
+    auto &needed = add("neededSummary", QT_TRANSLATE_NOOP("logger::AppearancePanel", "Needed QSO / Mult"),
+                       m_neededSummaryDock->widget(), m_neededSummary);
+    tableColors(needed);
+    colors(needed, {{"multiplierBackground", "#DDF2DD"}, {"multiplierForeground", "#006400"},
+                    {"newQsoForeground", "#006400"}});
+
+    auto &summary = add("summary", QT_TRANSLATE_NOOP("logger::AppearancePanel", "Summary"),
+                        m_summaryDock->widget(), m_summaryTable);
+    tableColors(summary);
+    colors(summary, {{"currentBackground", "#4682B4"}, {"currentForeground", "#FFFFFF"},
+                     {"totalBackground", "#C0C0C0"}, {"totalForeground", "#000000"},
+                     {"resultBackground", "#C0C0C0"}, {"resultForeground", "#0000CD"}});
+    summary.defaultFonts.insert(QStringLiteral("result"), m_finalScoreLabel->font());
+    tagAppearanceFont(m_finalScoreLabel, "result");
+
+    auto &rate = add("rate", QT_TRANSLATE_NOOP("logger::AppearancePanel", "Rate"),
+                     m_rateDock->widget(), m_rateLabel);
+    m_rateChart->ensurePolished();
+    rate.defaultColors.insert(QStringLiteral("chartBackground"),
+                              m_rateChart->palette().color(QPalette::Window));
+    rate.defaultColors.insert(QStringLiteral("chartForeground"),
+                              m_rateChart->palette().color(QPalette::Text));
+    rate.defaultColors.insert(QStringLiteral("chartGrid"),
+                              m_rateChart->palette().color(QPalette::Mid));
+    colors(rate, {{"chartBar", "#20B2AA"}});
+    rate.defaultFonts.insert(QStringLiteral("chart"), m_rateChart->font());
+    tagAppearanceFont(m_rateChart, "chart");
+
+    auto &cluster = add("cluster", QT_TRANSLATE_NOOP("logger::AppearancePanel", "DX Cluster announcements"),
+                        m_clusterDock->widget(), m_clusterLog);
+    colors(cluster, {{"headerBackground", "#202020"}, {"headerForeground", "#FFFF00"},
+                     {"callsignForeground", "#FFFF00"}});
+    add("contestInfo", QT_TRANSLATE_NOOP("logger::AppearancePanel", "Contest information"),
+        m_contestInfoDock->widget(), m_activeContestLabel);
+
+    auto &greyline = add("greyline", QT_TRANSLATE_NOOP("logger::AppearancePanel", "Greyline"),
+                         m_greylineDock->widget(), m_greylineWidget);
+    colors(greyline, {{"background", "#40E0D0"}, {"foreground", "#000000"},
+                      {"ocean", "#BFEFFF"}, {"land", "#8FCB7A"}, {"coastline", "#3A6B35"},
+                      {"border", "#000000"}, {"sun", "#FFD700"}, {"sunBorder", "#B8860B"},
+                      {"home", "#CE0000"}, {"target", "#0000CD"}, {"path", "#CE0000"}});
+    greyline.defaultColors.insert(QStringLiteral("night"), QColor(0, 0, 40, 130));
+    greyline.defaultColors.insert(QStringLiteral("grid"), QColor(0, 0, 0, 70));
+
+    auto &network = add("networkStations", QT_TRANSLATE_NOOP("logger::AppearancePanel", "Network stations"),
+                        m_networkStationsDock->widget(), m_networkStationsTable);
+    tableColors(network);
+    auto &cw = add("cwInput", QT_TRANSLATE_NOOP("logger::AppearancePanel", "Live CW input"),
+                   m_cwInputWindow, m_cwMessageEdit);
+    cw.defaultColors.insert(QStringLiteral("inputBackground"),
+                            m_cwMessageEdit->palette().color(QPalette::Base));
+    cw.defaultColors.insert(QStringLiteral("inputForeground"),
+                            m_cwMessageEdit->palette().color(QPalette::Text));
+    colors(cw, {{"errorForeground", "#C62828"}});
+    m_cwStatusLabel->ensurePolished();
+    cw.defaultFonts.insert(QStringLiteral("status"), m_cwStatusLabel->font());
+    cw.defaultFonts.insert(QStringLiteral("labels"), m_cwInputWindow->font());
+    for (QLabel *label : m_cwInputWindow->findChildren<QLabel *>()) {
+        tagAppearanceFont(label, "labels");
+    }
+    tagAppearanceFont(m_cwStatusLabel, "status");
+    add("topStatus", QT_TRANSLATE_NOOP("logger::AppearancePanel", "Top status"),
+        m_topStatus, m_topStatus);
+    for (const AppearancePanel &panel : std::as_const(m_appearancePanels)) {
+        if (panel.widget->layout() != nullptr
+            && qobject_cast<QAbstractScrollArea *>(panel.widget) == nullptr) {
+            new AppearanceScrollArea(panel.widget);
+        }
+        m_resolvedAppearance.insert(panel.id, {panel.defaultColors, panel.defaultFonts});
+        bindAppearanceContextMenu(panel.widget, panel.id);
+        for (QWidget *widget : panel.widget->findChildren<QWidget *>()) {
+            if (qobject_cast<QLineEdit *>(widget) != nullptr
+                || qobject_cast<QTextEdit *>(widget) != nullptr
+                || qobject_cast<QPlainTextEdit *>(widget) != nullptr
+                || qobject_cast<QAbstractItemView *>(widget) != nullptr) {
+                bindAppearanceContextMenu(widget, panel.id);
+            }
+        }
+    }
+}
+
 QDockWidget *MainWindow::createPaneDock(const QString &title, const QString &objectName,
                                         QWidget *content)
 {
@@ -4038,20 +4980,23 @@ void MainWindow::resetWindowLayout()
 {
     showNormal();
     resize(1600, 960);
-    for (QDockWidget *dock : {m_checkCallDock, m_neededSummaryDock,
-                              m_checkPartialDock,
-                              m_radioABandmapDock, m_greylineDock,
-                              m_networkStationsDock,
-                              m_contestInfoDock, m_bandmapDock, m_rateDock,
-                              m_summaryDock, m_clusterDock}) {
-        removeDockWidget(dock);
+    if (!restoreState(m_defaultDockState, 2)) {
+        statusBar()->showMessage(
+            tr("Unable to restore the default window layout."), 6000);
+        return;
     }
-    applyDefaultDockLayout();
     saveWindowLayout();
 }
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+    if (m_appearanceDialog != nullptr && m_appearanceDialog->isVisible()) {
+        m_appearanceDialog->reject();
+        if (m_appearanceDialog != nullptr && m_appearanceDialog->isVisible()) {
+            event->ignore();
+            return;
+        }
+    }
     saveWindowLayout();
     if (m_syncClient) {
         m_syncClient->stopSynchronization();
@@ -8387,11 +9332,10 @@ void MainWindow::updateCwStatus(const CwKeyerStatus &status)
     m_cwStatusLabel->setToolTip(
         tr("Completion is confirmed when the keyer reports end of transmission "
            "(cwdaemon reply); otherwise it is estimated from the message length and speed."));
-    m_cwStatusLabel->setStyleSheet(
+    m_cwStatusLabel->setProperty("appearanceAlert",
         !status.error.isEmpty() || status.state == ConnectionState::Error
-                || status.completionTimedOut
-            ? QStringLiteral("color: #c62828;")
-            : QString());
+            || status.completionTimedOut);
+    repolish(m_cwStatusLabel);
     if (!status.error.isEmpty() || status.state == ConnectionState::Error
         || status.completionTimedOut) {
         showOperatorMessage(status.error.isEmpty() ? status.message : status.error, true);
@@ -9714,6 +10658,13 @@ void MainWindow::updateCallLookup(int vfo)
 
 bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 {
+    if (event->type() == QEvent::Resize) {
+        for (QTableWidget *bandmap : {m_bandmap, m_radioABandmap}) {
+            if (bandmap != nullptr && watched == bandmap->viewport()) {
+                updateBandmapColumnWidths(bandmap);
+            }
+        }
+    }
     if (event->type() != QEvent::KeyPress) {
         return QMainWindow::eventFilter(watched, event);
     }
@@ -9951,25 +10902,26 @@ void MainWindow::rebuildQsoForm(int vfo)
         return;
     }
     const int nextSerial = ContestEngine().nextSerialNumber(*definition, priorQsos);
-    const QFont sentFont = monoFont(11, true);
-    const QFont receivedFont = monoFont(14, true);
-    const auto fieldWidth = [](const QFont &font, int characters) {
-        const QFontMetrics metrics(font);
-        return metrics.horizontalAdvance(QLatin1Char('W')) * qMax(characters, 3) + 14;
-    };
+    const char *appearanceId = vfo == 0 ? "entryA" : "entryB";
+    const auto &appearance = panelAppearance(appearanceId);
+    const QFont sentFont = appearance.fonts.value(QStringLiteral("sentExchange"));
+    const QFont receivedFont = appearance.fonts.value(QStringLiteral("receivedExchange"));
     QWidget *panel = m_entryGroups[vfo];
     LogSettings settings(m_repository);
     for (const ExchangeFieldDefinition &field : definition->sentExchange) {
         auto *edit = new QLineEdit;
         edit->setObjectName(QStringLiteral("sentExchange_%1").arg(field.name));
         edit->setProperty("sentField", true);
+        tagAppearanceFont(edit, "sentExchange");
+        bindAppearanceContextMenu(edit, QString::fromLatin1(appearanceId));
+        edit->setProperty("appearanceCharacters", qMax(field.width > 0 ? field.width : 4, 3));
         edit->setFont(sentFont);
         edit->setFocusPolicy(Qt::ClickFocus);
         edit->setToolTip(tr("Sent %1 (station setting, click to change)").arg(field.label));
         if (field.width > 0) {
             edit->setMaxLength(field.width);
         }
-        edit->setFixedWidth(fieldWidth(sentFont, field.width > 0 ? field.width : 4));
+        edit->setFixedWidth(appearanceFieldWidth(edit, qMax(field.width > 0 ? field.width : 4, 3)));
         const QString settingKey = QStringLiteral("contest/sentExchange/%1/%2/vfo%3")
             .arg(contestId)
             .arg(field.name)
@@ -10033,6 +10985,9 @@ void MainWindow::rebuildQsoForm(int vfo)
         }
         auto *edit = new QLineEdit;
         edit->setObjectName(QStringLiteral("exchange_%1").arg(field.name));
+        tagAppearanceFont(edit, "receivedExchange");
+        bindAppearanceContextMenu(edit, QString::fromLatin1(appearanceId));
+        edit->setProperty("appearanceCharacters", qMax(field.width > 0 ? field.width : 5, 3));
         edit->installEventFilter(this);
         edit->setFont(receivedFont);
         edit->setToolTip(field.required ? tr("%1 (required)").arg(field.label)
@@ -10040,7 +10995,7 @@ void MainWindow::rebuildQsoForm(int vfo)
         if (field.width > 0) {
             edit->setMaxLength(field.width);
         }
-        edit->setMinimumWidth(fieldWidth(receivedFont, field.width > 0 ? field.width : 5));
+        edit->setMinimumWidth(appearanceFieldWidth(edit, qMax(field.width > 0 ? field.width : 5, 3)));
         installUppercase(edit);
         QString receivedLabel = field.label.size() > 14 ? field.name.toUpper() : field.label;
         m_exchangeLayouts[vfo]->addWidget(
@@ -10055,6 +11010,14 @@ void MainWindow::rebuildQsoForm(int vfo)
     }
     updateSentExchangeVisibility(vfo);
     updateSerialFields();
+    const auto overrides = m_appearanceOverrides.value(QString::fromLatin1(appearanceId));
+    if (!overrides.colors.isEmpty() || !overrides.fontPointSizes.isEmpty()) {
+        const auto panel = std::find_if(m_appearancePanels.cbegin(), m_appearancePanels.cend(),
+                                       [appearanceId](const AppearancePanel &entry) {
+                                           return entry.id == QLatin1String(appearanceId);
+                                       });
+        applyPanelAppearance(*panel);
+    }
 }
 
 void MainWindow::updateSentReportForMode(int vfo)
@@ -10204,7 +11167,7 @@ void MainWindow::refreshRecentQsos()
 
 void MainWindow::populateRecentQsoRow(int row, qsizetype index)
 {
-    const QColor multColor(QStringLiteral("#CE0000"));
+    const auto &appearance = panelAppearance("recentQsos");
     const Qso &qso = m_logQsos.at(index);
     const int increment = m_score.newMultipliersByQsoId.value(qso.id);
     const QStringList values{
@@ -10227,14 +11190,11 @@ void MainWindow::populateRecentQsoRow(int row, qsizetype index)
         } else if (column == 4 || column == 9) {
             item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         }
-        if (column == 8 && increment > 0) {
-            item->setForeground(multColor);
-        }
+        styleAppearanceItem(item, appearance,
+                            qso.invalid ? "invalidForeground"
+                              : column == 8 && increment > 0 ? "multiplierForeground" : "foreground",
+                            nullptr, qso.invalid ? "invalid" : nullptr);
         if (qso.invalid) {
-            QFont font = item->font();
-            font.setStrikeOut(true);
-            item->setFont(font);
-            item->setForeground(QColor(QStringLiteral("#A0A0A0")));
             item->setToolTip(tr("Invalid QSO; excluded from scoring and exports."));
         }
         m_recentQsos->setItem(row, column, item);
@@ -10390,6 +11350,35 @@ void MainWindow::refreshRecentQsoTable()
     m_recentQsos->scrollToBottom();
 }
 
+QStringList MainWindow::scoreMultiplierLabels() const
+{
+    const ContestDefinition *definition = activeDefinition();
+    QStringList labels;
+    if (definition == nullptr) {
+        return labels;
+    }
+    for (const MultiplierDefinition &multiplier : definition->multipliers) {
+        if (multiplier.type == QStringLiteral("dxcc")) {
+            labels.append(QStringLiteral("DXCC"));
+        } else if (multiplier.type == QStringLiteral("country")) {
+            labels.append(tr("Country"));
+        } else if (multiplier.type == QStringLiteral("prefix")) {
+            labels.append(tr("Prefix"));
+        } else {
+            const auto field = std::find_if(
+                definition->receivedExchange.cbegin(), definition->receivedExchange.cend(),
+                [&multiplier](const ExchangeFieldDefinition &candidate) {
+                    return candidate.name == multiplier.field;
+                });
+            const QString label = field != definition->receivedExchange.cend()
+                ? field->label : multiplier.field;
+            labels.append(multiplier.type == QStringLiteral("exchange_prefix")
+                              ? tr("%1 prefix").arg(label) : label);
+        }
+    }
+    return labels;
+}
+
 void MainWindow::refreshScoreSummary()
 {
     const ContestDefinition *definition = activeDefinition();
@@ -10403,14 +11392,17 @@ void MainWindow::refreshScoreSummary()
         int qsos = 0;
         int points = 0;
         int multipliers = 0;
+        QMap<QString, QMap<QString, int>> multiplierCountsByField;
     };
     QHash<QString, BandTotals> totals;
     BandTotals grand;
     if (definition != nullptr) {
         for (auto it = m_score.perBand.cbegin(); it != m_score.perBand.cend(); ++it) {
-            totals.insert(it.key(), {it->qsos, it->points, it->multipliers});
+            totals.insert(it.key(), {it->qsos, it->points, it->multipliers,
+                                    it->multiplierCountsByField});
         }
-        grand = {m_score.totalQsos, m_score.totalPoints, m_score.totalMultipliers};
+        grand = {m_score.totalQsos, m_score.totalPoints, m_score.totalMultipliers,
+                 m_score.multiplierCountsByField};
     } else {
         for (const Qso &qso : std::as_const(m_logQsos)) {
             if (qso.invalid) {
@@ -10432,29 +11424,39 @@ void MainWindow::refreshScoreSummary()
     const QString activeBand =
         m_bandSelectors[currentEntryContext()]->currentText().trimmed().toLower();
     m_summaryTable->clear();
-    m_summaryTable->setColumnCount(5);
-    m_summaryTable->setHorizontalHeaderLabels(
-        {tr("Band"), tr("QSO"), tr("Pts"), tr("Mult"), tr("Avg")});
+    const bool separateMultipliers = hasMultipliers && definition->multipliers.size() > 1;
+    QStringList headers{tr("Band"), tr("QSO"), tr("Pts")};
+    headers.append(separateMultipliers ? scoreMultiplierLabels() : QStringList{tr("Mult")});
+    headers.append(tr("Avg"));
+    m_summaryTable->setColumnCount(headers.size());
+    m_summaryTable->setHorizontalHeaderLabels(headers);
+    updateAppearanceHeaderMinimum(m_summaryTable);
+    for (int column = 0; column < headers.size(); ++column) {
+        m_summaryTable->showColumn(column);
+    }
     m_summaryTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     m_summaryTable->setRowCount(static_cast<int>(bands.size()) + 1);
-    const auto fillRow = [this](int row, const QString &band, const BandTotals &value,
-                                const QColor &background, const QColor &foreground) {
-        const QStringList cells{
-            band, QString::number(value.qsos), QString::number(value.points),
-            QString::number(value.multipliers),
-            value.qsos > 0
+    const auto fillRow = [this, definition, separateMultipliers](
+                                int row, const QString &band, const BandTotals &value,
+                                const char *background, const char *foreground) {
+        QStringList cells{band, QString::number(value.qsos), QString::number(value.points)};
+        if (separateMultipliers) {
+            for (const MultiplierDefinition &multiplier : definition->multipliers) {
+                cells.append(QString::number(value.multiplierCountsByField
+                                                  .value(multiplier.type)
+                                                  .value(multiplier.field)));
+            }
+        } else {
+            cells.append(QString::number(value.multipliers));
+        }
+        cells.append(value.qsos > 0
                 ? QString::number(static_cast<double>(value.points) / value.qsos, 'f', 2)
-                : QStringLiteral("-")};
+                : QStringLiteral("-"));
         for (int column = 0; column < cells.size(); ++column) {
             auto *item = new QTableWidgetItem(cells.at(column));
             item->setTextAlignment(column == 0 ? Qt::AlignLeft | Qt::AlignVCenter
                                                : Qt::AlignRight | Qt::AlignVCenter);
-            if (background.isValid()) {
-                item->setBackground(background);
-            }
-            if (foreground.isValid()) {
-                item->setForeground(foreground);
-            }
+            styleAppearanceItem(item, panelAppearance("summary"), foreground, background);
             m_summaryTable->setItem(row, column, item);
         }
     };
@@ -10462,11 +11464,11 @@ void MainWindow::refreshScoreSummary()
         const QString band = bands.at(row).toLower();
         const bool current = band == activeBand;
         fillRow(row, band, totals.value(band),
-                current ? QColor(QStringLiteral("#4682B4")) : QColor(),
-                current ? QColor(Qt::white) : QColor());
+                current ? "currentBackground" : nullptr,
+                current ? "currentForeground" : "foreground");
     }
     fillRow(static_cast<int>(bands.size()), tr("TOTAL"), grand,
-            QColor(QStringLiteral("#C0C0C0")), QColor(Qt::black));
+            "totalBackground", "totalForeground");
     if (!hasMultipliers) {
         m_summaryTable->hideColumn(3);
     } else {
@@ -10541,13 +11543,25 @@ void MainWindow::refreshRate()
     QString bandSummary = tr("By band:");
     QString modeSummary = tr("By mode:");
     if (definition != nullptr) {
-        const auto appendGroups = [](QString &line, const auto &groups) {
+        const QStringList multiplierLabels = scoreMultiplierLabels();
+        const auto appendGroups = [definition, &multiplierLabels](
+                                      QString &line, const auto &groups) {
             for (auto it = groups.cbegin(); it != groups.cend(); ++it) {
+                QStringList multipliers;
+                for (qsizetype index = 0; index < definition->multipliers.size(); ++index) {
+                    const auto &multiplier = definition->multipliers.at(index);
+                    multipliers.append(QStringLiteral("%1 %2")
+                        .arg(multiplierLabels.at(index))
+                        .arg(it->multiplierCountsByField.value(multiplier.type)
+                                 .value(multiplier.field)));
+                }
                 line += QStringLiteral(" %1 %2/%3/%4;")
                     .arg(it.key())
                     .arg(it->qsos)
                     .arg(it->points)
-                    .arg(it->multipliers);
+                    .arg(definition->multipliers.size() > 1
+                             ? multipliers.join(QStringLiteral(", "))
+                             : QString::number(it->multipliers));
             }
         };
         appendGroups(bandSummary, m_score.perBand);
@@ -10602,7 +11616,17 @@ void MainWindow::updateTopStatus()
                      [](const Qso &qso) { return !qso.invalid; })))
         .arg(m_scorePoints);
     if (definition != nullptr && !definition->multipliers.isEmpty()) {
-        text += QStringLiteral("  MULT %1").arg(m_scoreMultipliers);
+        if (definition->multipliers.size() > 1) {
+            const QStringList labels = scoreMultiplierLabels();
+            for (qsizetype index = 0; index < definition->multipliers.size(); ++index) {
+                const auto &multiplier = definition->multipliers.at(index);
+                text += QStringLiteral("  %1 %2").arg(labels.at(index))
+                    .arg(m_score.multiplierCountsByField.value(multiplier.type)
+                             .value(multiplier.field));
+            }
+        } else {
+            text += QStringLiteral("  MULT %1").arg(m_scoreMultipliers);
+        }
     }
     text += QStringLiteral("  SCORE %1").arg(groupedNumber(m_scoreTotal));
     if (!m_score.unresolvedMultiplierKeys.isEmpty()) {
@@ -11184,21 +12208,16 @@ void MainWindow::refreshCheckWindows()
                       return left < right;
                   });
         matches = static_cast<int>(candidates.size());
-        const QFont normal = monoFont(11, false);
-        const QFont bold = monoFont(11, true);
+        const auto &appearance = panelAppearance("checkPartial");
         for (const QString &call : std::as_const(candidates)) {
             if (m_checkPartial->count() >= 300) {
                 break;
             }
             auto *item = new QListWidgetItem(call, m_checkPartial);
-            item->setFont(call == callsign ? bold : normal);
-            if (dupeCalls.contains(call)) {
-                item->setForeground(QColor(QStringLiteral("#FF4040")));
-            } else if (loggedCalls.contains(call)) {
-                item->setForeground(QColor(QStringLiteral("#7CFC00")));
-            } else {
-                item->setForeground(QColor(Qt::white));
-            }
+            styleAppearanceItem(item, appearance,
+                                dupeCalls.contains(call) ? "dupeForeground"
+                                  : loggedCalls.contains(call) ? "workedForeground" : "foreground",
+                                nullptr, call == callsign ? "exactMatch" : "item");
         }
     }
     m_checkPartial->setUpdatesEnabled(true);
@@ -11235,14 +12254,14 @@ void MainWindow::refreshCheckWindows()
     QStringList headers{tr("Band")};
     headers.append(modes);
     m_checkCallGrid->setHorizontalHeaderLabels(headers);
+    updateAppearanceHeaderMinimum(m_checkCallGrid);
     m_checkCallGrid->setRowCount(static_cast<int>(bands.size()));
     for (int row = 0; row < bands.size(); ++row) {
         const bool currentBand = bands.at(row) == band;
         auto *bandItem = new QTableWidgetItem(bands.at(row));
-        if (currentBand) {
-            bandItem->setBackground(QColor(QStringLiteral("#4682B4")));
-            bandItem->setForeground(Qt::white);
-        }
+        styleAppearanceItem(bandItem, panelAppearance("checkCall"),
+                            currentBand ? "currentForeground" : "foreground",
+                            currentBand ? "currentBackground" : nullptr);
         m_checkCallGrid->setItem(row, 0, bandItem);
         for (int column = 0; column < modes.size(); ++column) {
             const QString cellBand = bands.at(row);
@@ -11276,24 +12295,27 @@ void MainWindow::refreshCheckWindows()
             auto *item = new QTableWidgetItem(cellText);
             item->setTextAlignment(Qt::AlignCenter);
             const bool currentCell = currentBand && modes.at(column) == mode;
+            const char *foreground = "foreground";
+            const char *background = nullptr;
             if (newMultiplier) {
                 item->setToolTip(tr("New multiplier available for this band and mode."));
-                item->setForeground(QColor(QStringLiteral("#006400")));
-                item->setBackground(QColor(QStringLiteral("#DDF2DD")));
+                foreground = "workedForeground";
+                background = "workedBackground";
             } else if (hasMultiplier) {
                 item->setToolTip(tr("Multiplier already worked."));
             } else {
                 item->setToolTip(tr("No multiplier can be resolved for this callsign."));
             }
             if (!time.isEmpty() && currentCell) {
-                item->setBackground(QColor(QStringLiteral("#CE0000")));
-                item->setForeground(Qt::white);
+                background = "dupeBackground";
+                foreground = "dupeForeground";
             } else if (!time.isEmpty()) {
-                item->setForeground(QColor(QStringLiteral("#000080")));
+                foreground = "multiplierForeground";
             } else if (currentBand && !newMultiplier) {
-                item->setBackground(QColor(QStringLiteral("#4682B4")));
-                item->setForeground(Qt::white);
+                background = "currentBackground";
+                foreground = "currentForeground";
             }
+            styleAppearanceItem(item, panelAppearance("checkCall"), foreground, background);
             m_checkCallGrid->setItem(row, column + 1, item);
         }
     }
@@ -11439,12 +12461,12 @@ void MainWindow::refreshNeededSummary()
                 item->setTextAlignment(column < 2
                                            ? Qt::AlignLeft | Qt::AlignVCenter
                                            : Qt::AlignCenter);
-                if (column == 2 && newQsoCount > 0) {
-                    item->setForeground(QColor(QStringLiteral("#006400")));
-                } else if (column == 3 && newMultiplierCount > 0) {
-                    item->setForeground(QColor(QStringLiteral("#006400")));
-                    item->setBackground(QColor(QStringLiteral("#DDF2DD")));
-                }
+                styleAppearanceItem(item, panelAppearance("neededSummary"),
+                                    column == 2 && newQsoCount > 0 ? "newQsoForeground"
+                                      : column == 3 && newMultiplierCount > 0
+                                          ? "multiplierForeground" : "foreground",
+                                    column == 3 && newMultiplierCount > 0
+                                        ? "multiplierBackground" : nullptr);
                 item->setToolTip(
                     tr("%1 distinct live spot(s); select the row to filter the bandmap.")
                         .arg(column == 2 ? newQsoCount : newMultiplierCount));
@@ -12421,19 +13443,31 @@ void MainWindow::updateDupeIndicatorForVfo(int vfo)
     dupeLabel->setProperty("state", state);
     repolish(dupeLabel);
 
+    m_workedBandLabels[vfo]->setProperty("appearanceWorkedBands", workedBands);
+    refreshWorkedBandAppearance(vfo);
+    if (vfo == currentEntryContext()) {
+        refreshCheckWindows();
+    }
+}
+
+void MainWindow::refreshWorkedBandAppearance(int vfo)
+{
+    const QStringList workedBands =
+        m_workedBandLabels[vfo]->property("appearanceWorkedBands").toStringList();
+    const QString band = m_bandSelectors[vfo]->currentText();
+    const QColor color = panelAppearance(vfo == 0 ? "entryA" : "entryB")
+                             .colors.value(QStringLiteral("workedBandForeground"));
     QStringList bandMarks;
     for (const QString &worked : std::as_const(workedBands)) {
         bandMarks.append(worked.compare(band, Qt::CaseInsensitive) == 0
-                             ? QStringLiteral("<span style='color:#CE0000'>%1</span>")
-                                   .arg(worked.toHtmlEscaped())
+                             ? QStringLiteral("<span style='color:rgba(%1,%2,%3,%4)'>%5</span>")
+                                   .arg(color.red()).arg(color.green()).arg(color.blue())
+                                   .arg(color.alpha()).arg(worked.toHtmlEscaped())
                              : worked.toHtmlEscaped());
     }
     m_workedBandLabels[vfo]->setText(
         bandMarks.isEmpty() ? QString()
                             : tr("Worked: %1").arg(bandMarks.join(QLatin1Char(' '))));
-    if (vfo == currentEntryContext()) {
-        refreshCheckWindows();
-    }
 }
 
 void MainWindow::updateRadioSnapshotForRadio(int radio, const RadioSnapshot &snapshot)
@@ -12705,7 +13739,7 @@ void MainWindow::receiveSpot(const Spot &receivedSpot)
     if (m_dxClusterConnected) {
         const bool atBottom = m_clusterLog->verticalScrollBar()->value()
             >= m_clusterLog->verticalScrollBar()->maximum() - 2;
-        appendClusterRow(m_clusterLog, spot);
+        appendClusterRow(m_clusterLog, spot, panelAppearance("cluster"));
         if (atBottom) {
             m_clusterLog->scrollToBottom();
         }
@@ -12942,9 +13976,8 @@ void MainWindow::refreshBandmap()
 
         bandmap->setUpdatesEnabled(false);
         bandmap->setRowCount(static_cast<int>(visible.size()));
-        const QFont normal = monoFont(10, true);
-        QFont workedFont = monoFont(10, false);
-        workedFont.setItalic(true);
+        const auto &appearance = panelAppearance(
+            bandmap == m_radioABandmap ? "bandmapA" : "bandmapB");
         int selectRow = -1;
         for (int row = 0; row < visible.size(); ++row) {
             const BandmapSpotRow &displayRow = visible.at(row);
@@ -12961,16 +13994,11 @@ void MainWindow::refreshBandmap()
                     : QString()};
             for (int column = 0; column < values.size(); ++column) {
                 auto *item = new QTableWidgetItem(values.at(column));
-                item->setFont(worked ? workedFont : normal);
-                if (column == 1 && newMultiplier) {
-                    item->setForeground(QColor(QStringLiteral("#C62828")));
-                } else if (worked) {
-                    item->setForeground(QColor(QStringLiteral("#707070")));
-                } else if (column == 1) {
-                    item->setForeground(QColor(Qt::black));
-                } else {
-                    item->setForeground(QColor(QStringLiteral("#000080")));
-                }
+                styleAppearanceItem(item, appearance,
+                                    column == 1 && newMultiplier ? "multiplierForeground"
+                                      : worked ? "workedForeground"
+                                      : column == 1 ? "foreground" : "detailForeground",
+                                    nullptr, worked ? "worked" : "text");
                 if (column == 0) {
                     item->setData(Qt::UserRole, spot.id);
                     item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
@@ -13020,7 +14048,7 @@ void MainWindow::refreshBandmap()
         axis->setSpots(axisBand, axisRange.value_or(BandFrequencyRange{}),
                        std::move(axisSpots),
                        m_bandmapSelectedSpotKeys[selectionIndex]);
-        bandmap->resizeColumnsToContents();
+        updateBandmapColumnWidths(bandmap);
         bandmap->setUpdatesEnabled(true);
         if (selectRow >= 0) {
             bandmap->setCurrentCell(selectRow, 0);

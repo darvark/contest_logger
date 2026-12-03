@@ -5,6 +5,9 @@ napisany w C++20 i Qt 6. Obsługuje lokalne logi SQLite, definicje zawodów YAML
 walidację wymiany, sprawdzanie duplikatów, punktację i mnożniki, wprowadzanie
 QSO z klawiatury, łączność CAT z radiem oraz opcjonalną synchronizację
 aktualnie otwartego logu serwera przez zwykły TCP w sieci LAN.
+Podczas zwykłego dopisywania chronologicznych QSO wynik i tabela logu są
+aktualizowane przyrostowo; edycje i operacje wymagające ponownego przeliczenia
+odświeżają stan logu.
 
 **[Instrukcja użytkownika](docs/USER_GUIDE.md)** zawiera zrzuty ekranu, opis
 konfiguracji, skróty klawiszowe i znane ograniczenia. **[Architektura
@@ -111,9 +114,12 @@ dupe_key: [callsign, band, mode]
 Typy pól wymiany to `rst`, `serial`, `integer`, `text`, `grid`, `callsign`
 i `enum`. Pola mogą określać m.in. `required`, `generated`, `default`,
 `pattern`, `width`, `min` i `max`. Mnożniki mogą być oparte na polu wymiany,
-prefiksie WPX lub danych CTY: `exchange`, `prefix`, `dxcc`, `cq_zone`,
-`itu_zone` i `continent`. Mnożniki zależne od CTY wymagają wczytanego pliku
-`wl_cty.dat`. Numeracja seryjna rozpoczyna się od większej z wartości:
+prefiksie WPX lub danych CTY: `exchange`, `exchange_prefix`, `prefix`,
+`dxcc` i `country`. Mnożniki DXCC/kraju wymagają wczytanego pliku
+`wl_cty.dat`; strefy i kontynent z CTY mogą być używane w warunkach reguł.
+Punktacja może używać reguł warunkowych i wag mnożników per pasmo
+(`multiplier_band_weights`). Numeracja seryjna rozpoczyna się od większej
+z wartości:
 `serial_start` lub najwyższego numeru zachowanego w logu.
 
 Dołączone definicje są profilami startowymi, a nie certyfikowanymi
@@ -133,8 +139,16 @@ kontynentu i stref CQ/ITU.
 
 - Logowanie i edycja QSO, walidacja wymiany, duplikaty, numery seryjne,
   punktacja i mnożniki.
+- Przyrostowe dopisywanie najnowszego QSO do stanu punktacji i widocznej tabeli;
+  pełne odświeżenie pozostaje dostępne dla zmian wymagających ponownego
+  przeliczenia.
 - CAT przez Hamlib lub backend Mock, tryby SO2V/SO2R w zakresie opisanym
   w instrukcji, keyer CW Hamlib/cwdaemon/Mock oraz klient DX Cluster.
+- Niezależny wygląd 16 paneli: kolory, fonty 8–32 pkt, podgląd, zapis
+  i reset w **Opcje → Wygląd okien...**, osobno dla A/B. Preferencje
+  pozostają lokalne. [Instrukcja](docs/USER_GUIDE.md#indywidualny-wygląd-paneli--stan-wdrożenia)
+  opisuje obsługę, a [plan odbioru](docs/APPEARANCE_IMPLEMENTATION_PLAN.md)
+  wskazuje pozostałą ręczną weryfikację Windows/Linux.
 - Eksport Cabrillo 3.0 i ADIF, kopie zapasowe SQLite oraz import logów.
 - **Opcje → Praca w sieci...**: wybór roli serwer/klient i unikalnej nazwy
   stacji. Serwer zapisuje łączności klientów bezpośrednio w otwartym logu,
@@ -163,6 +177,10 @@ Szczegóły opisują
 - [Budowanie i wydawanie](docs/BUILD_AND_RELEASE.md) — kompilacja, pakiety,
   Hamlib, eksport, odzyskiwanie danych i testy sprzętowe.
 - [Definicje zawodów](docs/CONTEST_DEFINITIONS.md) — składnia YAML.
+- [Audyt regulaminów contestów](docs/CONTEST_RULE_AUDIT.md) — zakres profili,
+  potwierdzone reguły i pozostałe ograniczenia.
+- [Stan synchronizacji](NETWORKING.md) — aktualny tryb sieciowy, ograniczenia
+  bezpieczeństwa i status implementacji.
 - [Operacje serwera synchronizacji](docs/NETWORKING_OPERATIONS.md) — trusted
   TCP, ograniczenia sieci/firewall, backup i odzyskiwanie serwera.
 - [Funkcje programu](FUNKCJONALNOSCI.md) — zestawienie zaimplementowanych

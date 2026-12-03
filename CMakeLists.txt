@@ -97,9 +97,17 @@ if(LOGGER_ENABLE_HAMLIB AND HAMLIB_INCLUDE_DIR AND HAMLIB_LIBRARY)
 endif()
 
 add_library(logger_ui STATIC
+    include/logger/ui/appearance_dialog.h
+    include/logger/ui/appearance_panel.h
+    include/logger/ui/appearance_settings.h
+    include/logger/ui/appearance_style.h
     include/logger/ui/main_window.h
     include/logger/ui/qtc_dialog.h
     src/ui/main_window.cpp
+    src/ui/appearance_dialog.cpp
+    src/ui/appearance_panel.cpp
+    src/ui/appearance_settings.cpp
+    src/ui/appearance_style.cpp
     src/ui/qtc_dialog.cpp
     resources/contests.qrc
 )
@@ -117,8 +125,11 @@ qt_add_translations(contest_logger
     TS_FILES translations/contest_logger_pl.ts
     RESOURCE_PREFIX "/i18n"
     SOURCES src/main.cpp src/ui/main_window.cpp src/ui/qtc_dialog.cpp
+            src/ui/appearance_dialog.cpp src/ui/appearance_panel.cpp src/ui/appearance_settings.cpp
             src/network/online_scoreboard.cpp src/network/online_score_publisher.cpp
             src/ui/new_log_dialog.cpp src/ui/operator_dialog.cpp
+            include/logger/ui/appearance_dialog.h include/logger/ui/appearance_panel.h
+            include/logger/ui/appearance_settings.h
             include/logger/ui/main_window.h include/logger/ui/qtc_dialog.h
             include/logger/ui/new_log_dialog.h include/logger/ui/operator_dialog.h
 )

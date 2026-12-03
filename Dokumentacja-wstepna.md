@@ -1,5 +1,14 @@
 # Dokumentacja wstępna: logger zawodów krótkofalarskich
 
+> To wstępna analiza i propozycja architektury sprzed implementacji. Opisane
+> niżej etapy i przykładowy format YAML są historycznymi rekomendacjami, a nie
+> bieżącym planem ani specyfikacją. Aktualne funkcje opisują
+> [FUNKCJONALNOSCI.md](FUNKCJONALNOSCI.md), a pozostałe prace —
+> [TODO.md](TODO.md); obowiązujący format YAML opisuje
+> [docs/CONTEST_DEFINITIONS.md](docs/CONTEST_DEFINITIONS.md).
+> Rozwój niezależnego wyglądu paneli i stan jego odbioru opisuje
+> [plan implementacji wyglądu](docs/APPEARANCE_IMPLEMENTATION_PLAN.md).
+
 ## Analiza i rekomendacje
 
 **Wniosek w skrócie:** wspólnym mianownikiem tych loggerów jest szybkie logowanie z klawiatury, obsługa reguł zawodów, komunikacja z radiem i dostęp do spotów z DX clusterów. Nie wszystkie programy realizują te możliwości w taki sam sposób. Szczególnie **SO2R/SO2V i kluczowanie CW przez Hamlib nie są funkcjami wspólnymi dla całej czwórki**. Dla nowej aplikacji warto potraktować je jako oddzielne, jawnie konfigurowane tryby oraz warstwy sprzętowe.

@@ -1,5 +1,6 @@
 <RCC>
     <qresource prefix="/docs">
+        <file alias="APPEARANCE_IMPLEMENTATION_PLAN.md">../docs/APPEARANCE_IMPLEMENTATION_PLAN.md</file>
         <file alias="ARCHITECTURE.md">../docs/ARCHITECTURE.md</file>
         <file alias="BUILD_AND_RELEASE.md">../docs/BUILD_AND_RELEASE.md</file>
         <file alias="CONTEST_DEFINITIONS.md">../docs/CONTEST_DEFINITIONS.md</file>
@@ -14,6 +15,10 @@
         <file alias="images/new-log.png">../docs/images/new-log.png</file>
         <file alias="images/operator-station.png">../docs/images/operator-station.png</file>
         <file alias="images/radio-cat.png">../docs/images/radio-cat.png</file>
+    </qresource>
+    <qresource prefix="/">
+        <file alias="FUNKCJONALNOSCI.md">../FUNKCJONALNOSCI.md</file>
+        <file alias="TODO.md">../TODO.md</file>
     </qresource>
     <qresource prefix="/contests">
         <file alias="general-logging.yaml">../contests/examples/general-logging.yaml</file>

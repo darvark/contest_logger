@@ -36,6 +36,34 @@ Wersja aplikacji widoczna w oknie **Help > About Contest Logger** pochodzi z
 pola `VERSION` w deklaracji `project()` w `CMakeLists.txt`. Okno pokazuje
 również datę i godzinę kompilacji oraz autora.
 
+### Integracja wyglądu paneli i pomocy
+
+Moduły wyglądu są częścią `logger_ui`, bez dodatkowych zależności.
+Zwykły build kompiluje polski katalog i osadza go w aplikacji oraz testach.
+Źródła i nagłówki modułu są uwzględnione w ekstrakcji tłumaczeń.
+Istniejące cele Qt można uruchamiać poleceniami:
+
+```sh
+cmake --build --preset debug --target update_translations
+cmake --build --preset debug --target release_translations
+```
+
+`update_translations` aktualizuje katalog TS dla całej zadeklarowanej listy
+źródeł, także wcześniejszych, nieprzetłumaczonych tekstów aplikacji.
+Po jego uruchomieniu przejrzyj zmiany; nie oznaczaj takich wpisów jako
+ukończonych bez tłumaczenia. Dla modułu wyglądu sprawdzono 127 komunikatów,
+w tym zgodność znaczników `%1`, `%2` itd.
+
+Instrukcja, plan wyglądu i powiązane listy funkcji/TODO są osadzone
+w zasobach aplikacji, więc Pomoc działa bez drzewa źródeł. Instalacja CMake
+dołącza również pliki do `share/doc/contest-logger/`, w tym
+`docs/APPEARANCE_IMPLEMENTATION_PLAN.md`. Nie zawiera ustawień użytkownika
+`ui/appearance/` ani jego logów.
+
+Przed wydaniem pozostaje ręczna macierz Windows/Linux z
+[planu odbioru wyglądu](APPEARANCE_IMPLEMENTATION_PLAN.md#pozostały-odbiór-ręczny).
+Udany build, instalacja testowa i testy offscreen jej nie zastępują.
+
 Testy integracyjne radia używają Hamlib Dummy (model 1), w tym lokalnego
 procesu `rigctld` do sprawdzania transportu TCP (model NET rigctl 2). Wymagają
 Hamlib podczas budowania. Test `rigctld` jest pomijany, jeśli narzędzie nie
@@ -166,12 +194,16 @@ Definicje zawodów używają schematu YAML w wersji 1. Importuj je przez
 i nazwę zawodów, dozwolone pasma i emisje, pola wymiany nadawanej
 i odbieranej, generowanie numerów seryjnych, punkty za QSO, mnożniki
 i klucz wykrywania duplikatów. Typy pól to `rst`, `serial`, `integer`, `text`,
-`grid`, `callsign` i `enum`; typy mnożników to `exchange`, `prefix`, `dxcc`
-i `country`. Mnożnik wymiany korzysta z pola odebranego, a mnożnik prefiksowy
-wyznacza prefiks WPX ze znaku korespondenta. Mnożniki DXCC i `country` są
+`grid`, `callsign` i `enum`; typy mnożników to `exchange`, `exchange_prefix`,
+`prefix`, `dxcc` i `country`. Mnożniki wymiany korzystają z pola odebranego,
+a mnożnik prefiksowy wyznacza prefiks WPX ze znaku korespondenta.
+`exchange_prefix` pobiera pierwszą literę alfabetu z odebranej wartości
+(wartość `NM` nie przyznaje mnożnika). Mnożniki DXCC i `country` są
 odczytywane ze znaku korespondenta (`country` jest aliasem encji DXCC z CTY).
 Mnożniki można liczyć osobno dla pasma i/lub emisji przez `per_band`
-i `per_mode`.
+i `per_mode`, warunkować przez `when` oraz wykluczać wartości DXCC/kraju
+przez `exclude`. `multiplier_band_weights` pozwala nadać mnożnikom różną
+wagę zależnie od pasma.
 
 Loader odrzuca błędny YAML, nieznane klucze, powtórzone pola, nieprawidłowe
 wyrażenia regularne, nieobsługiwane typy i wartości poza skonfigurowanymi
@@ -179,8 +211,9 @@ limitami. Warunkowe pola wymiany odbieranej i uporządkowane
 `qso_point_rules` mogą korzystać z pasma, emisji, wartości odebranej wymiany
 lub metadanych CTY. Pola wymiany nadawanej mogą również zależeć od położenia
 stacji w CTY. Dostępne informacje lokalizacyjne obejmują `dxcc`/`country`,
-`continent`, `cq_zone`, `itu_zone`, odpowiadające im pola `station.*` oraz
-porównania `same_dxcc`, `same_country` i `same_continent`. Aplikacja
+`continent`, `cq_zone`, `itu_zone`, odpowiadające im pola `station.*`,
+porównania `same_dxcc`, `same_country`, `same_continent` i `same_itu_zone`
+oraz obecność pola przez `has_received.<name>`. Aplikacja
 rozpoznaje położenie stacji i korespondenta po wczytaniu prawidłowego pliku
 `wl_cty.dat`; plik jest wymagany dla warunków geograficznych i mnożników
 DXCC/kraju. Bez niego warunki zależne od lokalizacji mogą nie pasować,

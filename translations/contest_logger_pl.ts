@@ -2,7 +2,148 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="pl_PL" sourcelanguage="en_US">
 <context>
+    <name>logger::AppearanceDialog</name>
+    <message><source>Window appearance</source><translation>Wygląd okien</translation></message>
+    <message><source>Changes preview immediately. Apply saves them; Cancel restores the last saved appearance.</source><translation>Zmiany są od razu widoczne w panelach. Zastosuj zapisuje je; Anuluj przywraca ostatnio zatwierdzony wygląd.</translation></message>
+    <message><source>OK</source><translation>OK</translation></message>
+    <message><source>Apply</source><translation>Zastosuj</translation></message>
+    <message><source>Cancel</source><translation>Anuluj</translation></message>
+    <message><source>Defaults for panel</source><translation>Domyślne dla okna</translation></message>
+    <message><source>Defaults for all</source><translation>Domyślne dla wszystkich</translation></message>
+    <message><source>Correct invalid colors before changing panels.</source><translation>Popraw nieprawidłowe kolory przed zmianą panelu.</translation></message>
+    <message><source>Unknown appearance panel: %1</source><translation>Nieznany panel wyglądu: %1</translation></message>
+    <message><source>Text size</source><translation>Rozmiar tekstu</translation></message>
+    <message><source>Callsign size</source><translation>Rozmiar znaku</translation></message>
+    <message><source>Sent exchange size</source><translation>Rozmiar wymiany nadawanej</translation></message>
+    <message><source>Received exchange size</source><translation>Rozmiar wymiany odbieranej</translation></message>
+    <message><source>Field caption size</source><translation>Rozmiar podpisów pól</translation></message>
+    <message><source>Header size</source><translation>Rozmiar nagłówka</translation></message>
+    <message><source>Callsign information size</source><translation>Rozmiar informacji o znaku</translation></message>
+    <message><source>Status badge size</source><translation>Rozmiar znacznika stanu</translation></message>
+    <message><source>Frequency axis size</source><translation>Rozmiar opisów osi częstotliwości</translation></message>
+    <message><source>Worked spot size</source><translation>Rozmiar zaliczonego spotu</translation></message>
+    <message><source>Invalid QSO size</source><translation>Rozmiar nieważnego QSO</translation></message>
+    <message><source>Partial callsign size</source><translation>Rozmiar fragmentu znaku</translation></message>
+    <message><source>Exact match size</source><translation>Rozmiar dokładnego trafienia</translation></message>
+    <message><source>Title size</source><translation>Rozmiar tytułu</translation></message>
+    <message><source>Final score size</source><translation>Rozmiar wyniku końcowego</translation></message>
+    <message><source>Chart label size</source><translation>Rozmiar podpisów wykresu</translation></message>
+    <message><source>CW status size</source><translation>Rozmiar stanu CW</translation></message>
+    <message><source>Label size</source><translation>Rozmiar etykiet</translation></message>
+    <message><source>Advanced</source><translation>Zaawansowane</translation></message>
+    <message><source>Default: %1</source><translation>Domyślnie: %1</translation></message>
+    <message><source>Choose...</source><translation>Wybierz...</translation></message>
+    <message><source>Default</source><translation>Domyślne</translation></message>
+    <message><source>Invalid color: %1</source><translation>Nieprawidłowy kolor: %1</translation></message>
+    <message><source>Choose %1</source><translation>Wybierz: %1</translation></message>
+    <message><source> pt</source><translation> pkt</translation></message>
+    <message><source>Correct invalid colors before saving.</source><translation>Popraw nieprawidłowe kolory przed zapisem.</translation></message>
+    <message><source>Unable to save appearance: %1</source><translation>Nie można zapisać wyglądu: %1</translation></message>
+    <message><source>Unable to restore appearance: %1</source><translation>Nie można przywrócić wyglądu: %1</translation></message>
+</context>
+<context>
+    <name>logger::AppearanceColorRole</name>
+    <message><source>Background</source><translation>Tło</translation></message>
+    <message><source>Text</source><translation>Tekst</translation></message>
+    <message><source>Selection background</source><translation>Tło zaznaczenia</translation></message>
+    <message><source>Selected text</source><translation>Zaznaczony tekst</translation></message>
+    <message><source>Header background</source><translation>Tło nagłówka</translation></message>
+    <message><source>Header text</source><translation>Tekst nagłówka</translation></message>
+    <message><source>Invalid QSO</source><translation>Nieważne QSO</translation></message>
+    <message><source>Multiplier text</source><translation>Tekst mnożnika</translation></message>
+    <message><source>Multiplier background</source><translation>Tło mnożnika</translation></message>
+    <message><source>Duplicate text</source><translation>Tekst duplikatu</translation></message>
+    <message><source>Duplicate background</source><translation>Tło duplikatu</translation></message>
+    <message><source>Worked callsign text</source><translation>Tekst zaliczonego znaku</translation></message>
+    <message><source>Worked callsign background</source><translation>Tło zaliczonego znaku</translation></message>
+    <message><source>Current band text</source><translation>Tekst aktywnego pasma</translation></message>
+    <message><source>Current band background</source><translation>Tło aktywnego pasma</translation></message>
+    <message><source>Active header background</source><translation>Tło aktywnego nagłówka</translation></message>
+    <message><source>Active panel border</source><translation>Ramka aktywnego panelu</translation></message>
+    <message><source>Border</source><translation>Ramka</translation></message>
+    <message><source>Input border</source><translation>Ramka pola</translation></message>
+    <message><source>Input background</source><translation>Tło pola</translation></message>
+    <message><source>Input text</source><translation>Tekst pola</translation></message>
+    <message><source>Focused input background</source><translation>Tło aktywnego pola</translation></message>
+    <message><source>Focused input border</source><translation>Ramka aktywnego pola</translation></message>
+    <message><source>Sent exchange background</source><translation>Tło wymiany nadawanej</translation></message>
+    <message><source>Sent exchange text</source><translation>Tekst wymiany nadawanej</translation></message>
+    <message><source>Field captions</source><translation>Podpisy pól</translation></message>
+    <message><source>Callsign information</source><translation>Informacje o znaku</translation></message>
+    <message><source>Worked current band</source><translation>Zaliczone aktywne pasmo</translation></message>
+    <message><source>New callsign text</source><translation>Tekst nowego znaku</translation></message>
+    <message><source>New callsign background</source><translation>Tło nowego znaku</translation></message>
+    <message><source>Spot details</source><translation>Szczegóły spotu</translation></message>
+    <message><source>New QSO text</source><translation>Tekst nowego QSO</translation></message>
+    <message><source>Selected axis spot</source><translation>Wybrany spot na osi</translation></message>
+    <message><source>Frequency axis background</source><translation>Tło osi częstotliwości</translation></message>
+    <message><source>Frequency axis text</source><translation>Tekst osi częstotliwości</translation></message>
+    <message><source>Frequency axis grid</source><translation>Siatka osi częstotliwości</translation></message>
+    <message><source>Worked axis spot</source><translation>Zaliczony spot na osi</translation></message>
+    <message><source>Unworked axis spot</source><translation>Niezaliczony spot na osi</translation></message>
+    <message><source>Title background</source><translation>Tło tytułu</translation></message>
+    <message><source>Title text</source><translation>Tekst tytułu</translation></message>
+    <message><source>TOTAL background</source><translation>Tło wiersza TOTAL</translation></message>
+    <message><source>TOTAL text</source><translation>Tekst wiersza TOTAL</translation></message>
+    <message><source>Final score background</source><translation>Tło wyniku końcowego</translation></message>
+    <message><source>Final score text</source><translation>Tekst wyniku końcowego</translation></message>
+    <message><source>Chart background</source><translation>Tło wykresu</translation></message>
+    <message><source>Chart text</source><translation>Tekst wykresu</translation></message>
+    <message><source>Chart grid</source><translation>Siatka wykresu</translation></message>
+    <message><source>Chart bars</source><translation>Słupki wykresu</translation></message>
+    <message><source>Cluster callsign text</source><translation>Tekst znaku w clustrze</translation></message>
+    <message><source>Ocean</source><translation>Ocean</translation></message>
+    <message><source>Land</source><translation>Ląd</translation></message>
+    <message><source>Coastlines</source><translation>Linie brzegowe</translation></message>
+    <message><source>Sun</source><translation>Słońce</translation></message>
+    <message><source>Sun outline</source><translation>Obrys Słońca</translation></message>
+    <message><source>Home marker</source><translation>Znacznik QTH</translation></message>
+    <message><source>DX marker</source><translation>Znacznik DX</translation></message>
+    <message><source>DX path</source><translation>Trasa do DX</translation></message>
+    <message><source>Night overlay</source><translation>Warstwa nocy</translation></message>
+    <message><source>Map grid</source><translation>Siatka mapy</translation></message>
+    <message><source>Error text</source><translation>Tekst błędu</translation></message>
+    <message><source>New multiplier text</source><translation>Tekst nowego mnożnika</translation></message>
+    <message><source>New multiplier background</source><translation>Tło nowego mnożnika</translation></message>
+</context>
+<context>
+    <name>logger::AppearanceSettings</name>
+    <message><source>%1: low contrast for %2 on %3 (%4:1; recommended at least 4.5:1).</source><translation>%1: niski kontrast tekstu „%2” na tle „%3” (%4:1; zalecane co najmniej 4,5:1).</translation></message>
+    <message><source>Invalid appearance setting: %1.</source><translation>Nieprawidłowe ustawienie wyglądu: %1.</translation></message>
+    <message><source>Unknown appearance setting: %1.</source><translation>Nieznane ustawienie wyglądu: %1.</translation></message>
+    <message><source>Appearance settings require the root settings group.</source><translation>Ustawienia wyglądu wymagają głównej grupy ustawień.</translation></message>
+    <message><source>Unable to access appearance settings in %1.</source><translation>Nie można uzyskać dostępu do ustawień wyglądu w %1.</translation></message>
+    <message><source>Unable to read appearance settings from %1.</source><translation>Nie można odczytać ustawień wyglądu z %1.</translation></message>
+    <message><source>Unable to save appearance settings to %1.</source><translation>Nie można zapisać ustawień wyglądu w %1.</translation></message>
+</context>
+<context>
+    <name>logger::AppearancePanel</name>
+    <message><source>Recent QSOs</source><translation>Ostatnie QSO</translation></message>
+    <message><source>QSO entry A</source><translation>Formularz QSO A</translation></message>
+    <message><source>QSO entry B</source><translation>Formularz QSO B</translation></message>
+    <message><source>Bandmap - Radio A</source><translation>Bandmapa - Radio A</translation></message>
+    <message><source>Bandmap - main</source><translation>Bandmapa - główna</translation></message>
+    <message><source>Top status</source><translation>Górny pasek wyniku</translation></message>
+    <message><source>Check callsign</source><translation>Sprawdź znak</translation></message>
+    <message><source>Check partial</source><translation>Sprawdź fragment znaku</translation></message>
+    <message><source>Needed QSO / Mult</source><translation>Potrzebne QSO / mnożniki</translation></message>
+    <message><source>Summary</source><translation>Podsumowanie</translation></message>
+    <message><source>Rate</source><translation>Tempo</translation></message>
+    <message><source>DX Cluster announcements</source><translation>Ogłoszenia DX Cluster</translation></message>
+    <message><source>Contest information</source><translation>Informacje o zawodach</translation></message>
+    <message><source>Greyline</source><translation>Mapa dnia i nocy</translation></message>
+    <message><source>Network stations</source><translation>Stacje sieciowe</translation></message>
+    <message><source>Live CW input</source><translation>Nadawanie CW na żywo</translation></message>
+</context>
+<context>
     <name>logger::MainWindow</name>
+    <message><source>Unable to restore the default window layout.</source><translation>Nie można przywrócić domyślnego układu okien.</translation></message>
+    <message><source>Window appearance...</source><translation>Wygląd okien...</translation></message>
+    <message><source>Appearance contrast: %1</source><translation>Kontrast wyglądu: %1</translation></message>
+    <message><source>Appearance settings: %1</source><translation>Ustawienia wyglądu: %1</translation></message>
+    <message><source>Unknown appearance panel: %1</source><translation>Nieznany panel wyglądu: %1</translation></message>
+    <message><source>Prefix</source><translation>Prefiks</translation></message>
+    <message><source>%1 prefix</source><translation>Prefiks %1</translation></message>
     <message><source>Online scoreboard settings...</source><translation>Ustawienia tablicy wyników online...</translation></message>
     <message><source>Online scoreboard</source><translation>Tablica wyników online</translation></message>
     <message><source>Enable publishing from this station</source><translation>Włącz publikowanie z tego stanowiska</translation></message>

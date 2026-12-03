@@ -7,6 +7,8 @@
 #include "logger/data/application_data.h"
 #include "logger/contest/contest_definition_loader.h"
 #include "logger/ui/main_window.h"
+#include "logger/ui/appearance_settings.h"
+#include "logger/ui/appearance_dialog.h"
 #include "logger/ui/new_log_dialog.h"
 #include "logger/network/sync_client.h"
 #include "logger/network/sync_server.h"
@@ -18,6 +20,8 @@
 #include <QAction>
 #include <QCheckBox>
 #include <QColor>
+#include <QColorDialog>
+#include <QClipboard>
 #include <QCryptographicHash>
 #include <QComboBox>
 #include <QCompleter>
@@ -32,10 +36,13 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFontMetrics>
 #include <QDir>
 #include <QJsonArray>
 #include <QGroupBox>
 #include <QHostInfo>
+#include <QHeaderView>
+#include <QImage>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -50,6 +57,9 @@
 #include <QStatusBar>
 #include <QSettings>
 #include <QScopeGuard>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QSignalSpy>
 #include <QSet>
 #include <QSqlDatabase>
 #include <QSqlError>
@@ -65,10 +75,23 @@
 #include <QWheelEvent>
 
 #include <functional>
+#include <algorithm>
 #include <memory>
 #include <cstring>
 
 using namespace logger;
+
+static int countColorPixels(const QImage &image, const QColor &color, const QRect &area)
+{
+    const QRect bounds = image.rect().intersected(area);
+    int count = 0;
+    for (int y = bounds.top(); y <= bounds.bottom(); ++y) {
+        for (int x = bounds.left(); x <= bounds.right(); ++x) {
+            count += image.pixelColor(x, y) == color;
+        }
+    }
+    return count;
+}
 
 class ScoreboardTestReply final : public QNetworkReply {
 public:
@@ -175,12 +198,43 @@ private slots:
     void bandmapFiltersSpotsByMode();
     void bandmapNewMultiplierFilterAndMatrixUpdate();
     void neededSummaryCountsNewQsosAndMultipliers();
+    void scoreSummarySeparatesMultiplierDefinitions_data();
+    void scoreSummarySeparatesMultiplierDefinitions();
     void bandmapBlacklistAndAggregatesSpotSources();
     void languagePreferenceIsPersisted();
     void polishCatalogTranslatesWindowAfterRestart();
     void aboutDialogShowsVersionBuildAndAuthor();
     void userGuideActionRendersMarkdown();
     void colorPaletteOptionIsRemoved();
+    void appearanceRegistryTracksIndependentPanelsAndLanguage();
+    void appearanceRegistryMatchesRenderedDefaults();
+    void appearanceSettingsRoundTripAndReset();
+    void appearanceSettingsRejectsInvalidStoredValues_data();
+    void appearanceSettingsRejectsInvalidStoredValues();
+    void appearanceSettingsRejectsInvalidOverrides();
+    void appearanceSettingsReportsStorageErrors();
+    void appearancePreferencesLoadAndSurviveRebuilds();
+    void appearanceCanBeAppliedAndResetWithoutReloadingData();
+    void appearanceColorsReachCustomPainters();
+    void appearanceStartupReportsInvalidSettings();
+    void appearanceRolesAreApplicableAndTranslated();
+    void appearanceContrastRatio_data();
+    void appearanceContrastRatio();
+    void appearanceContrastWarningsDoNotRejectSettings();
+    void appearanceSemanticStatesAndSelection();
+    void appearanceEditorPreviewAndCancel_data();
+    void appearanceEditorPreviewAndCancel();
+    void appearanceEditorApplyResetAndAccept();
+    void appearanceEditorValidationAndWriteFailure();
+    void appearanceEditorContextMenusPreserveActions();
+    void appearanceEditorPickerAndLanguage();
+    void appearanceGeometryAtFontLimits_data();
+    void appearanceGeometryAtFontLimits();
+    void appearancePainterGeometryAndHitTesting_data();
+    void appearancePainterGeometryAndHitTesting();
+    void appearanceOperatingModesKeepIndependentPanels_data();
+    void appearanceOperatingModesKeepIndependentPanels();
+    void appearanceSurvivesLogFileChanges();
     void bandmapSpotLifetimeIsConfigurable();
     void onlineScoreboardCanBeEnabledAndDisabled();
     void loggingStaysFastWithTwoThousandQsos();
@@ -221,6 +275,7 @@ private:
     QLineEdit *sentEdit(const QString &name) const;
     QTableWidget *table() const;
     QString message() const;
+    AppearanceDialog *appearanceEditor(const QString &panelId);
     void enterQso(const QString &call, const QString &report, const QString &serial);
     void runWhenModalAppears(const std::function<void(QDialog *)> &action);
 
@@ -435,6 +490,17 @@ QTableWidget *MainWindowUiTest::table() const
 QString MainWindowUiTest::message() const
 {
     return m_window->findChild<QLabel *>(QStringLiteral("messageLine"))->text();
+}
+
+AppearanceDialog *MainWindowUiTest::appearanceEditor(const QString &panelId)
+{
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    m_window->findChild<QAction *>(QStringLiteral("configureAppearanceAction"))->trigger();
+    auto *dialog = m_window->findChild<AppearanceDialog *>(QStringLiteral("appearanceDialog"));
+    if (dialog != nullptr) {
+        dialog->selectPanel(panelId);
+    }
+    return dialog;
 }
 
 void MainWindowUiTest::contestDefinitionConstrainsBandAndModeSelectors()
@@ -1710,7 +1776,13 @@ void MainWindowUiTest::so2vCwTransmissionFollowsRxFocus()
     QTest::mouseClick(focusVfoB, Qt::LeftButton);
     QTRY_VERIFY(headers.at(1)->text().contains(QStringLiteral("◀ TX")));
     QCOMPARE(activeRadio->currentData().toInt(), 0);
-    QVERIFY(headers.at(1)->parentWidget()->property("active").toBool());
+    const auto &panels = m_window->appearancePanels();
+    const auto entryB = std::find_if(panels.cbegin(), panels.cend(), [](const AppearancePanel &panel) {
+        return panel.id == QLatin1String("entryB");
+    });
+    QVERIFY(entryB != panels.cend());
+    QVERIFY(entryB->widget->isAncestorOf(headers.at(1)));
+    QVERIFY(entryB->widget->property("active").toBool());
     QTRY_VERIFY(radioStatus->text().contains(QStringLiteral("B 7.123")));
     QVERIFY(radioStatus->text().contains(QStringLiteral("active: A")));
     QTest::mouseClick(callsignB, Qt::LeftButton);
@@ -2347,16 +2419,17 @@ void MainWindowUiTest::bandmapCanSwitchBetweenListAndAxis()
     QCOMPARE(axis->property("lowerFrequencyHz").toLongLong(), 7'000'000);
     QCOMPARE(axis->property("upperFrequencyHz").toLongLong(), 7'300'000);
     QTRY_VERIFY(axis->height() > 200);
-    const qreal markerY = 24.0 + (1.0 - (7'040'000.0 - 7'000'000.0)
-        / (7'300'000.0 - 7'000'000.0)) * (axis->height() - 48.0);
-    const QPoint markerPoint(58, qRound(markerY));
+    const QRectF plot = axis->contentsRect();
+    const qreal markerY = plot.bottom() - (7'040'000.0 - 7'000'000.0)
+        / (7'300'000.0 - 7'000'000.0) * plot.height();
+    const QPoint markerPoint(qRound(plot.left()), qRound(markerY));
     QTest::mouseClick(axis, Qt::LeftButton, Qt::NoModifier, markerPoint);
     QCOMPARE(axis->property("selectedKey").toString(),
              QStringLiteral("K1FORTY|40m|CW"));
     QTest::mouseDClick(axis, Qt::LeftButton, Qt::NoModifier, markerPoint);
     QCOMPARE(callEdit()->text(), QStringLiteral("K1FORTY"));
 
-    const QPoint zoomPoint(58, axis->height() / 2);
+    const QPoint zoomPoint(qRound(plot.left()), qRound(plot.center().y()));
     const auto sendWheel = [axis, &zoomPoint](int delta) {
         QWheelEvent event(QPointF(zoomPoint), QPointF(axis->mapToGlobal(zoomPoint)),
                           QPoint(), QPoint(0, delta), Qt::NoButton, Qt::NoModifier,
@@ -2367,7 +2440,9 @@ void MainWindowUiTest::bandmapCanSwitchBetweenListAndAxis()
     qint64 viewLower = axis->property("viewLowerFrequencyHz").toLongLong();
     qint64 viewUpper = axis->property("viewUpperFrequencyHz").toLongLong();
     QCOMPARE(viewUpper - viewLower, qint64(240'000));
-    QVERIFY(qAbs(viewLower + viewUpper - qint64(14'300'000)) <= qint64(100));
+    const qreal fraction = (zoomPoint.y() - plot.top()) / plot.height();
+    QCOMPARE(viewLower, qint64(7'300'000) - qRound64(fraction * 300'000)
+                           - qRound64((1.0 - fraction) * 240'000));
 
     modeFilter->setCurrentIndex(modeFilter->findData(QStringLiteral("SSB")));
     QCOMPARE(axis->property("spotCount").toInt(), 0);
@@ -2487,6 +2562,179 @@ void MainWindowUiTest::bandmapNewMultiplierFilterAndMatrixUpdate()
              QStringLiteral("Multiplier already worked."));
     QCOMPARE(bandmap->rowCount(), 1);
     QCOMPARE(bandmap->item(0, 1)->text(), QStringLiteral("K1AAA"));
+}
+
+void MainWindowUiTest::scoreSummarySeparatesMultiplierDefinitions_data()
+{
+    QTest::addColumn<QString>("contestName");
+    QTest::addColumn<QStringList>("labels");
+    QTest::addColumn<QStringList>("exchanges");
+    QTest::addColumn<QStringList>("expected40m");
+    QTest::addColumn<QStringList>("expected20m");
+    QTest::addColumn<QStringList>("expectedTotal");
+    QTest::addColumn<bool>("customAppearance");
+    for (bool custom : {false, true}) {
+        const QByteArray suffix = custom ? QByteArray("-custom-32pt") : QByteArray();
+        QTest::newRow((QByteArray("cqww-zone-and-dxcc") + suffix).constData())
+            << QStringLiteral("CQ WW DX Contest")
+            << QStringList{QStringLiteral("CQ Zone"), QStringLiteral("DXCC")}
+            << QStringList{QStringLiteral("599 5"), QStringLiteral("599 5"),
+                           QStringLiteral("599 5"), QStringLiteral("599 4")}
+            << QStringList{QStringLiteral("1"), QStringLiteral("2")}
+            << QStringList{QStringLiteral("2"), QStringLiteral("1")}
+            << QStringList{QStringLiteral("3"), QStringLiteral("3")} << custom;
+        QTest::newRow((QByteArray("iaru-two-exchange-multipliers") + suffix).constData())
+            << QStringLiteral("IARU HF Championship")
+            << QStringList{QStringLiteral("ITU Zone"), QStringLiteral("HQ / official designator")}
+            << QStringList{QStringLiteral("report=599 itu_zone=8"),
+                           QStringLiteral("report=599 hq=RAC"),
+                           QStringLiteral("report=599 itu_zone=8"),
+                           QStringLiteral("report=599 itu_zone=9")}
+            << QStringList{QStringLiteral("1"), QStringLiteral("1")}
+            << QStringList{QStringLiteral("2"), QStringLiteral("0")}
+            << QStringList{QStringLiteral("3"), QStringLiteral("1")} << custom;
+    }
+}
+
+void MainWindowUiTest::scoreSummarySeparatesMultiplierDefinitions()
+{
+    QFETCH(QString, contestName);
+    QFETCH(QStringList, labels);
+    QFETCH(QStringList, exchanges);
+    QFETCH(QStringList, expected40m);
+    QFETCH(QStringList, expected20m);
+    QFETCH(QStringList, expectedTotal);
+    QFETCH(bool, customAppearance);
+    auto *selector = m_window->findChild<QComboBox *>(QStringLiteral("contestSelector"));
+    const int contestIndex = selector->findText(contestName, Qt::MatchContains);
+    QVERIFY(contestIndex >= 0);
+    const qint64 contestId = selector->itemData(contestIndex).toLongLong();
+    QString error;
+    const QStringList calls{QStringLiteral("W1AAA"), QStringLiteral("VE1AAA"),
+                            QStringLiteral("W2AAA"), QStringLiteral("W3AAA")};
+    for (int index = 0; index < calls.size(); ++index) {
+        Qso qso;
+        qso.contestId = contestId;
+        qso.callsign = calls.at(index);
+        qso.stationCallsign = QStringLiteral("SP9TEST");
+        qso.band = index < 2 ? QStringLiteral("40m") : QStringLiteral("20m");
+        qso.mode = QStringLiteral("CW");
+        qso.frequencyHz = index < 2 ? 7025000 : 14025000;
+        qso.timestampUtc = QDateTime::currentDateTimeUtc().addSecs(index - 10);
+        qso.sentExchange = QStringLiteral("599 15");
+        qso.receivedExchange = exchanges.at(index);
+        qso.points = 3;
+        QVERIFY2(m_repository->saveQso(qso, &error), qPrintable(error));
+    }
+    const QString path = m_dataDir.filePath(QStringLiteral("summary-cty.dat"));
+    QFile cty(path);
+    QVERIFY(cty.open(QIODevice::WriteOnly));
+    cty.write("Poland: 15: 28: EU: 52: -18: -1: SP:\n SP;\n"
+              "United States: 5: 8: NA: 40: 75: 5: K:\n K,W;\n"
+              "Canada: 5: 9: NA: 45: 75: 5: VE:\n VE;\n");
+    cty.close();
+    QSettings().setValue(QStringLiteral("supportData/ctyDat"), path);
+    AppearanceOverrides overrides;
+    if (customAppearance) {
+        const bool dark = contestName.startsWith(QLatin1String("CQ"));
+        overrides[QStringLiteral("summary")].colors = {
+            {QStringLiteral("background"), dark ? QColor("#17293B") : QColor("#F0E8D0")},
+            {QStringLiteral("foreground"), dark ? Qt::white : Qt::black}};
+        overrides[QStringLiteral("summary")].fontPointSizes = {
+            {QStringLiteral("text"), 32}, {QStringLiteral("header"), 32}};
+        QSettings settings;
+        QVERIFY2(saveAppearanceSettings(settings, m_window->appearancePanels(), overrides, error),
+                 qPrintable(error));
+    }
+    m_window.reset();
+    m_window = std::make_unique<MainWindow>(*m_repository);
+    m_window->show();
+    selector = m_window->findChild<QComboBox *>(QStringLiteral("contestSelector"));
+    selector->setCurrentIndex(selector->findData(contestId));
+    auto *summary = m_window->findChild<QTableWidget *>(QStringLiteral("summaryTable"));
+    auto *topStatus = m_window->findChild<QLabel *>(QStringLiteral("topStatus"));
+    auto *rate = m_window->findChild<QLabel *>(QStringLiteral("rateText"));
+    QVERIFY(summary != nullptr);
+    QVERIFY(topStatus != nullptr);
+    QVERIFY(rate != nullptr);
+    QCOMPARE(summary->columnCount(), 6);
+    QCOMPARE(summary->horizontalHeaderItem(3)->text(), labels.at(0));
+    QCOMPARE(summary->horizontalHeaderItem(4)->text(), labels.at(1));
+    if (customAppearance) {
+        QCoreApplication::processEvents();
+        QCOMPARE(summary->font().pointSize(), 32);
+        QCOMPARE(summary->palette().color(QPalette::Base),
+                 overrides.value(QStringLiteral("summary")).colors.value(QStringLiteral("background")));
+        for (int column = 0; column < summary->columnCount(); ++column) {
+            const int required = summary->horizontalHeader()->fontMetrics()
+                .horizontalAdvance(summary->horizontalHeaderItem(column)->text()) + 8;
+            QVERIFY2(summary->columnWidth(column) >= required,
+                qPrintable(QStringLiteral("column %1: width %2, required %3, minimum %4")
+                    .arg(column).arg(summary->columnWidth(column)).arg(required)
+                    .arg(summary->horizontalHeader()->minimumSectionSize())));
+        }
+    }
+    const auto checkRow = [summary](const QString &band, const QStringList &counts) {
+        for (int row = 0; row < summary->rowCount(); ++row) {
+            if (summary->item(row, 0)->text() == band) {
+                QCOMPARE(summary->item(row, 3)->text(), counts.at(0));
+                QCOMPARE(summary->item(row, 4)->text(), counts.at(1));
+                return;
+            }
+        }
+        QFAIL("Summary row not found");
+    };
+    checkRow(QStringLiteral("40m"), expected40m);
+    checkRow(QStringLiteral("20m"), expected20m);
+    checkRow(QStringLiteral("TOTAL"), expectedTotal);
+    for (int index = 0; index < labels.size(); ++index) {
+        QVERIFY(topStatus->text().contains(
+            labels.at(index) + QLatin1Char(' ') + expectedTotal.at(index)));
+        QVERIFY(rate->text().contains(
+            labels.at(index) + QLatin1Char(' ') + expected40m.at(index)));
+    }
+    const auto stored = m_repository->qsosForContest(contestId, 0, &error);
+    QCOMPARE(stored.size(), 4);
+    for (const Qso &qso : stored) {
+        QCOMPARE(qso.points, 3);
+    }
+
+    selector->setCurrentIndex(
+        selector->findText(QStringLiteral("General QSO Logging"), Qt::MatchContains));
+    QCOMPARE(summary->columnCount(), 5);
+    QVERIFY(summary->isColumnHidden(3));
+    selector->setCurrentIndex(
+        selector->findText(QStringLiteral("Serial Sprint"), Qt::MatchContains));
+    QCOMPARE(summary->columnCount(), 5);
+    QCOMPARE(summary->horizontalHeaderItem(3)->text(), QStringLiteral("Mult"));
+    QVERIFY(!summary->isColumnHidden(3));
+    selector->setCurrentIndex(selector->findData(contestId));
+    QCOMPARE(summary->columnCount(), 6);
+    QVERIFY(!summary->isColumnHidden(3));
+    QVERIFY(!summary->isColumnHidden(4));
+    checkRow(QStringLiteral("TOTAL"), expectedTotal);
+    if (contestName.startsWith(QStringLiteral("CQ WW"))) {
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        auto *finalScore = m_window->findChild<QLabel *>(QStringLiteral("finalScore"));
+        QVERIFY(finalScore != nullptr);
+        QCOMPARE(finalScore->text(), QStringLiteral("FINAL SCORE: 72"));
+        panelA()->findChildren<QComboBox *>().first()->setCurrentText(QStringLiteral("20m"));
+        QVERIFY(sentEdit(QStringLiteral("zone")) != nullptr);
+        QVERIFY(exchangeEdit(QStringLiteral("zone")) != nullptr);
+        callEdit()->setText(QStringLiteral("VE2AAA"));
+        sentEdit(QStringLiteral("zone"))->setText(QStringLiteral("15"));
+        exchangeEdit(QStringLiteral("zone"))->setText(QStringLiteral("3"));
+        auto *logButton = m_window->findChild<QPushButton *>(QStringLiteral("logQsoA"));
+        QVERIFY(logButton != nullptr);
+        logButton->click();
+        QVERIFY2(m_repository->qsosForContest(contestId, 0, &error).size() == 5,
+                 qPrintable(message()));
+        checkRow(QStringLiteral("20m"), {QStringLiteral("3"), QStringLiteral("2")});
+        checkRow(QStringLiteral("TOTAL"), {QStringLiteral("4"), QStringLiteral("4")});
+        QCOMPARE(finalScore->text(), QStringLiteral("FINAL SCORE: 120"));
+        QVERIFY(topStatus->text().contains(QStringLiteral("CQ Zone 4")));
+        QVERIFY(topStatus->text().contains(QStringLiteral("DXCC 4")));
+    }
 }
 
 void MainWindowUiTest::neededSummaryCountsNewQsosAndMultipliers()
@@ -2746,13 +2994,33 @@ void MainWindowUiTest::userGuideActionRendersMarkdown()
     auto *documents = dialog->findChild<QListWidget *>(
         QStringLiteral("userGuideDocumentsList"));
     QVERIFY(documents != nullptr);
-    QCOMPARE(documents->count(), 6);
+    QCOMPARE(documents->count(), 7);
+    QVERIFY(documents->currentItem() != nullptr);
+    QCOMPARE(documents->currentItem()->data(Qt::UserRole).toString(),
+             QStringLiteral("USER_GUIDE.md"));
+    QVERIFY(browser->toPlainText().contains(QStringLiteral("Contest Logger")));
+    const int userGuideRow = documents->currentRow();
+    QListWidgetItem *appearancePlan = nullptr;
     for (int row = 0; row < documents->count(); ++row) {
         documents->setCurrentRow(row);
         QVERIFY2(browser->toHtml().contains(QStringLiteral("<h1")),
                  qPrintable(documents->currentItem()->text()));
+        if (documents->currentItem()->data(Qt::UserRole).toString()
+            == QLatin1String("APPEARANCE_IMPLEMENTATION_PLAN.md")) {
+            appearancePlan = documents->currentItem();
+        }
     }
-    documents->setCurrentRow(5);
+    QVERIFY(appearancePlan != nullptr);
+    documents->setCurrentItem(appearancePlan);
+    const QUrl planUrl = browser->source();
+    QCOMPARE(planUrl, QUrl(QStringLiteral("qrc:/docs/APPEARANCE_IMPLEMENTATION_PLAN.md")));
+    QVERIFY(browser->toPlainText().startsWith(QStringLiteral("Plan implementacji wyglądu okien")));
+    browser->setSource(planUrl.resolved(QUrl(QStringLiteral("../TODO.md"))));
+    QVERIFY(browser->toPlainText().startsWith(QStringLiteral("TODO")));
+    browser->setSource(planUrl.resolved(QUrl(QStringLiteral("../FUNKCJONALNOSCI.md"))));
+    QVERIFY(browser->toPlainText().startsWith(QStringLiteral("Funkcjonalności programu")));
+    documents->setCurrentRow(userGuideRow);
+    QCOMPARE(browser->source(), QUrl(QStringLiteral("qrc:/docs/USER_GUIDE.md")));
     QVERIFY(browser->toPlainText().contains(QStringLiteral("Contest Logger")));
     dialog->close();
 }
@@ -2766,6 +3034,1139 @@ void MainWindowUiTest::colorPaletteOptionIsRemoved()
                 QStringLiteral("colorPaletteMonokaiAction")) == nullptr);
     QVERIFY(!QSettings().contains(QStringLiteral("ui/colorPalette")));
     QVERIFY(m_window->styleSheet().contains(QStringLiteral("#20B2AA")));
+}
+
+void MainWindowUiTest::appearanceRegistryTracksIndependentPanelsAndLanguage()
+{
+    const QMap<QString, QString> expectedObjects{
+        {QStringLiteral("recentQsos"), QStringLiteral("recentQsos")},
+        {QStringLiteral("entryA"), QStringLiteral("entryPanel")},
+        {QStringLiteral("entryB"), QStringLiteral("entryPanel")},
+        {QStringLiteral("bandmapA"), QStringLiteral("radioABandmapPane")},
+        {QStringLiteral("bandmapB"), QStringLiteral("bandmapPane")},
+        {QStringLiteral("checkCall"), QStringLiteral("checkCallPane")},
+        {QStringLiteral("checkPartial"), QStringLiteral("checkPartialPane")},
+        {QStringLiteral("neededSummary"), QStringLiteral("neededSummaryPane")},
+        {QStringLiteral("summary"), QStringLiteral("summaryPane")},
+        {QStringLiteral("rate"), QStringLiteral("ratePane")},
+        {QStringLiteral("cluster"), QStringLiteral("clusterPane")},
+        {QStringLiteral("contestInfo"), QStringLiteral("contestInfoPane")},
+        {QStringLiteral("greyline"), QStringLiteral("greylinePane")},
+        {QStringLiteral("networkStations"), QStringLiteral("networkStationsPane")},
+        {QStringLiteral("cwInput"), QStringLiteral("cwInputWindow")},
+        {QStringLiteral("topStatus"), QStringLiteral("topStatus")}
+    };
+    QMap<QString, QWidget *> roots;
+    for (const AppearancePanel &panel : m_window->appearancePanels()) {
+        QVERIFY2(expectedObjects.contains(panel.id), qPrintable(panel.id));
+        QVERIFY2(!roots.contains(panel.id), qPrintable(panel.id));
+        QVERIFY(!panel.widget.isNull());
+        QCOMPARE(panel.widget->objectName(), expectedObjects.value(panel.id));
+        QVERIFY(!panel.displayName().isEmpty());
+        roots.insert(panel.id, panel.widget.data());
+    }
+    QCOMPARE(roots.size(), expectedObjects.size());
+    QCOMPARE(roots.value(QStringLiteral("entryA")), panelA());
+    auto *callB = m_window->findChild<QLineEdit *>(QStringLiteral("callsignInputB"));
+    QVERIFY(callB != nullptr);
+    QVERIFY(roots.value(QStringLiteral("entryB"))->isAncestorOf(callB));
+    QVERIFY(roots.value(QStringLiteral("entryA")) != roots.value(QStringLiteral("entryB")));
+    QVERIFY(roots.value(QStringLiteral("entryB"))->isHidden());
+    QVERIFY(roots.value(QStringLiteral("bandmapA"))->isAncestorOf(
+        m_window->findChild<QTableWidget *>(QStringLiteral("dxBandmapRadioA"))));
+    QVERIFY(roots.value(QStringLiteral("bandmapB"))->isAncestorOf(
+        m_window->findChild<QTableWidget *>(QStringLiteral("dxBandmap"))));
+
+    auto *so2v = m_window->findChild<QCheckBox *>(QStringLiteral("so2vToggle"));
+    QVERIFY(so2v != nullptr);
+    RadioSnapshot snapshot;
+    snapshot.state = ConnectionState::Connected;
+    snapshot.dualVfoSupported = true;
+    snapshot.frequencyHz = 7'030'000;
+    snapshot.mode = QStringLiteral("CW");
+    snapshot.vfos = {
+        {QStringLiteral("A"), 0, 7'030'000, QStringLiteral("CW"), ConnectionState::Connected},
+        {QStringLiteral("B"), 1, 7'040'000, QStringLiteral("CW"), ConnectionState::Connected}
+    };
+    QVERIFY(QMetaObject::invokeMethod(
+        m_window.get(), "updateRadioSnapshotForRadio", Qt::DirectConnection,
+        Q_ARG(int, 0), Q_ARG(logger::RadioSnapshot, snapshot)));
+    so2v->setChecked(true);
+    QVERIFY(!roots.value(QStringLiteral("entryB"))->isHidden());
+    so2v->setChecked(false);
+    auto *polish = m_window->findChild<QAction *>(QStringLiteral("languagePolishAction"));
+    auto *english = m_window->findChild<QAction *>(QStringLiteral("languageEnglishAction"));
+    QVERIFY(polish != nullptr);
+    QVERIFY(english != nullptr);
+    polish->trigger();
+    QString translated;
+    for (const AppearancePanel &panel : m_window->appearancePanels()) {
+        QCOMPARE(panel.widget.data(), roots.value(panel.id));
+        if (panel.id == QLatin1String("entryA")) {
+            translated = panel.displayName();
+        }
+    }
+    english->trigger();
+    QCOMPARE(translated, QString::fromUtf8("Formularz QSO A"));
+    for (const AppearancePanel &panel : m_window->appearancePanels()) {
+        if (panel.id == QLatin1String("entryA")) {
+            QCOMPARE(panel.displayName(), QStringLiteral("QSO entry A"));
+        }
+    }
+    const QPointer<QWidget> oldEntry = roots.value(QStringLiteral("entryA"));
+    m_window.reset();
+    QVERIFY(oldEntry.isNull());
+    m_window = std::make_unique<MainWindow>(*m_repository);
+    QSet<QString> restoredIds;
+    for (const AppearancePanel &panel : m_window->appearancePanels()) {
+        QVERIFY(!panel.widget.isNull());
+        restoredIds.insert(panel.id);
+    }
+    QCOMPARE(restoredIds, QSet<QString>(expectedObjects.keyBegin(), expectedObjects.keyEnd()));
+    QVERIFY(!QSettings().contains(QStringLiteral("ui/appearance/entryA/background")));
+}
+
+void MainWindowUiTest::appearanceRegistryMatchesRenderedDefaults()
+{
+    QMap<QString, AppearancePanel> panels;
+    for (const AppearancePanel &panel : m_window->appearancePanels()) {
+        panels.insert(panel.id, panel);
+    }
+    const QStringList settingsBefore = QSettings().allKeys();
+    const QString styleBefore = m_window->styleSheet();
+    const QMap<QString, QString> tables{
+        {QStringLiteral("recentQsos"), QStringLiteral("recentQsos")},
+        {QStringLiteral("bandmapA"), QStringLiteral("dxBandmapRadioA")},
+        {QStringLiteral("bandmapB"), QStringLiteral("dxBandmap")},
+        {QStringLiteral("checkCall"), QStringLiteral("checkCallGrid")},
+        {QStringLiteral("neededSummary"), QStringLiteral("neededSummary")},
+        {QStringLiteral("summary"), QStringLiteral("summaryTable")},
+        {QStringLiteral("cluster"), QStringLiteral("clusterLog")},
+        {QStringLiteral("networkStations"), QStringLiteral("networkStationsTable")}
+    };
+    for (auto it = tables.cbegin(); it != tables.cend(); ++it) {
+        const auto *widget = m_window->findChild<QTableWidget *>(it.value());
+        QVERIFY(widget != nullptr);
+        const AppearancePanel &panel = panels[it.key()];
+        QCOMPARE(panel.defaultColors.value(QStringLiteral("background")),
+                 widget->palette().color(QPalette::Base));
+        QCOMPARE(panel.defaultColors.value(QStringLiteral("foreground")),
+                 widget->palette().color(QPalette::Text));
+        QCOMPARE(panel.defaultFonts.value(QStringLiteral("text")), widget->font());
+        QCOMPARE(panel.defaultFonts.value(QStringLiteral("header")),
+                 widget->horizontalHeader()->font());
+    }
+    for (const auto &role : {QStringLiteral("entryA"), QStringLiteral("entryB")}) {
+        const AppearancePanel &panel = panels[role];
+        const auto *call = panel.widget->findChild<QLineEdit *>(
+            role == QLatin1String("entryA") ? QStringLiteral("callsignInputA")
+                                          : QStringLiteral("callsignInputB"));
+        QVERIFY(call != nullptr);
+        QCOMPARE(panel.defaultFonts.value(QStringLiteral("callsign")), call->font());
+        const auto *caption = panel.widget->findChild<QLabel *>(QStringLiteral("fieldCaption"));
+        QVERIFY(caption != nullptr);
+        QCOMPARE(panel.defaultFonts.value(QStringLiteral("caption")), caption->font());
+    }
+    const AppearancePanel &entry = panels[QStringLiteral("entryA")];
+    QCOMPARE(entry.defaultFonts.value(QStringLiteral("receivedExchange")),
+             exchangeEdit(QStringLiteral("serial"))->font());
+    const auto *topStatus = m_window->findChild<QLabel *>(QStringLiteral("topStatus"));
+    QVERIFY(topStatus != nullptr);
+    QCOMPARE(panels[QStringLiteral("topStatus")].defaultColors.value(QStringLiteral("background")),
+             topStatus->palette().color(QPalette::Window));
+    const auto *summary = m_window->findChild<QTableWidget *>(QStringLiteral("summaryTable"));
+    QVERIFY(summary != nullptr);
+    const auto *total = summary->item(summary->rowCount() - 1, 0);
+    QVERIFY(total != nullptr);
+    QCOMPARE(panels[QStringLiteral("summary")].defaultColors.value(QStringLiteral("totalBackground")),
+             total->background().color());
+    QCOMPARE(panels[QStringLiteral("summary")].defaultColors.value(QStringLiteral("totalForeground")),
+             total->foreground().color());
+    QCOMPARE(QSettings().allKeys(), settingsBefore);
+    QCOMPARE(m_window->styleSheet(), styleBefore);
+
+    enterQso(QStringLiteral("W1AW"), QStringLiteral("599"), QStringLiteral("1"));
+    QCOMPARE(table()->rowCount(), 1);
+    callEdit()->setText(QStringLiteral("W1AW"));
+    const auto *partial = m_window->findChild<QListWidget *>(QStringLiteral("checkPartial"));
+    QVERIFY(partial != nullptr);
+    const auto matches = partial->findItems(QStringLiteral("W1AW"), Qt::MatchExactly);
+    QCOMPARE(matches.size(), 1);
+    QCOMPARE(matches.first()->foreground().color(),
+             panels[QStringLiteral("checkPartial")].defaultColors.value(QStringLiteral("dupeForeground")));
+    QCOMPARE(matches.first()->font(),
+             panels[QStringLiteral("checkPartial")].defaultFonts.value(QStringLiteral("exactMatch")));
+    runWhenModalAppears([](QDialog *dialog) {
+        auto *question = qobject_cast<QMessageBox *>(dialog);
+        QVERIFY(question != nullptr);
+        question->button(QMessageBox::Yes)->click();
+    });
+    QVERIFY(QMetaObject::invokeMethod(m_window.get(), "setSelectedQsoInvalid",
+                                     Q_ARG(int, 0), Q_ARG(bool, true)));
+    QCOMPARE(table()->item(0, 0)->foreground().color(),
+             panels[QStringLiteral("recentQsos")].defaultColors.value(QStringLiteral("invalidForeground")));
+    QCOMPARE(table()->item(0, 0)->font(),
+             panels[QStringLiteral("recentQsos")].defaultFonts.value(QStringLiteral("invalid")));
+}
+
+void MainWindowUiTest::appearanceSettingsRoundTripAndReset()
+{
+    const auto &panels = m_window->appearancePanels();
+    QMap<QString, AppearancePanel> registry;
+    for (const AppearancePanel &panel : panels) {
+        registry.insert(panel.id, panel);
+    }
+    QSettings settings(m_settingsDir.filePath(QStringLiteral("appearance-roundtrip.ini")),
+                       QSettings::IniFormat);
+    settings.setValue(QStringLiteral("ui/mainWindowStateV2"), QByteArray("layout"));
+    settings.setValue(QStringLiteral("station/callsign"), QStringLiteral("SP9TEST"));
+    AppearanceOverrides overrides;
+    overrides[QStringLiteral("summary")].colors.insert(QStringLiteral("background"), Qt::black);
+    overrides[QStringLiteral("summary")].fontPointSizes.insert(QStringLiteral("text"), 15);
+    overrides[QStringLiteral("entryA")].fontPointSizes.insert(QStringLiteral("callsign"), 32);
+    overrides[QStringLiteral("entryB")].fontPointSizes.insert(QStringLiteral("receivedExchange"), 8);
+    const QColor night(12, 34, 56, 78);
+    overrides[QStringLiteral("greyline")].colors.insert(QStringLiteral("night"), night);
+    QString error;
+    QVERIFY2(saveAppearanceSettings(settings, panels, overrides, error), qPrintable(error));
+    QCOMPARE(settings.value(QStringLiteral("ui/appearance/entryA/callsignPointSize")).toInt(), 32);
+    QCOMPARE(settings.value(QStringLiteral("ui/appearance/summary/fontPointSize")).toInt(), 15);
+    QVERIFY(!settings.contains(QStringLiteral("ui/appearance/entryB/callsignPointSize")));
+    QVERIFY(!settings.contains(QStringLiteral("ui/appearance/summary/foreground")));
+    QCOMPARE(settings.value(QStringLiteral("ui/appearance/greyline/night")).toString(),
+             night.name(QColor::HexArgb));
+
+    QSettings reopened(settings.fileName(), QSettings::IniFormat);
+    AppearanceOverrides loaded;
+    QStringList diagnostics;
+    QVERIFY2(loadAppearanceSettings(reopened, panels, loaded, diagnostics, error), qPrintable(error));
+    QVERIFY(diagnostics.isEmpty());
+    QVERIFY(loaded == overrides);
+    reopened.setValue(QStringLiteral("ui/appearance/summary/fontPointSize"), QStringLiteral("15"));
+    reopened.setValue(QStringLiteral("ui/appearance/greyline/night"), night);
+    QVERIFY2(loadAppearanceSettings(reopened, panels, loaded, diagnostics, error), qPrintable(error));
+    QVERIFY(diagnostics.isEmpty());
+    QVERIFY(loaded == overrides);
+    ResolvedPanelAppearance resolved;
+    QVERIFY2(resolvePanelAppearance(registry[QStringLiteral("entryB")],
+                                    loaded.value(QStringLiteral("entryB")), resolved, error),
+             qPrintable(error));
+    QFont expected = registry[QStringLiteral("entryB")].defaultFonts.value(QStringLiteral("receivedExchange"));
+    expected.setPointSize(8);
+    QCOMPARE(resolved.fonts.value(QStringLiteral("receivedExchange")), expected);
+    QCOMPARE(resolved.fonts.value(QStringLiteral("callsign")),
+             registry[QStringLiteral("entryB")].defaultFonts.value(QStringLiteral("callsign")));
+    QCOMPARE(resolved.colors, registry[QStringLiteral("entryB")].defaultColors);
+    QCOMPARE(m_window->findChild<QLineEdit *>(QStringLiteral("callsignInputA"))->font(),
+             registry[QStringLiteral("entryA")].defaultFonts.value(QStringLiteral("callsign")));
+
+    overrides[QStringLiteral("summary")].colors.remove(QStringLiteral("background"));
+    overrides.remove(QStringLiteral("entryA"));
+    QVERIFY2(saveAppearanceSettings(settings, panels, overrides, error), qPrintable(error));
+    QVERIFY(!settings.contains(QStringLiteral("ui/appearance/summary/background")));
+    QVERIFY(!settings.contains(QStringLiteral("ui/appearance/entryA/callsignPointSize")));
+    QCOMPARE(settings.value(QStringLiteral("ui/appearance/entryB/receivedExchangePointSize")).toInt(), 8);
+    QVERIFY2(resolvePanelAppearance(registry[QStringLiteral("summary")],
+                                    overrides.value(QStringLiteral("summary")), resolved, error),
+             qPrintable(error));
+    QCOMPARE(resolved.colors, registry[QStringLiteral("summary")].defaultColors);
+    QCOMPARE(resolved.fonts.value(QStringLiteral("text")).pointSize(), 15);
+    overrides.clear();
+    QVERIFY2(saveAppearanceSettings(settings, panels, overrides, error), qPrintable(error));
+    QVERIFY2(loadAppearanceSettings(reopened, panels, loaded, diagnostics, error), qPrintable(error));
+    QVERIFY(loaded.isEmpty());
+    QVERIFY(diagnostics.isEmpty());
+    QCOMPARE(settings.allKeys(),
+             QStringList({QStringLiteral("station/callsign"), QStringLiteral("ui/mainWindowStateV2")}));
+    QCOMPARE(settings.value(QStringLiteral("ui/mainWindowStateV2")).toByteArray(), QByteArray("layout"));
+    QCOMPARE(settings.value(QStringLiteral("station/callsign")).toString(), QStringLiteral("SP9TEST"));
+    QVERIFY2(resolvePanelAppearance(registry[QStringLiteral("entryA")], {}, resolved, error),
+             qPrintable(error));
+    QCOMPARE(resolved.fonts, registry[QStringLiteral("entryA")].defaultFonts);
+}
+
+void MainWindowUiTest::appearanceSettingsRejectsInvalidStoredValues_data()
+{
+    QTest::addColumn<QString>("key");
+    QTest::addColumn<QVariant>("value");
+    QTest::newRow("invalid-color") << QStringLiteral("summary/background") << QVariant("not-a-color");
+    QTest::newRow("numeric-color") << QStringLiteral("summary/background") << QVariant(123);
+    QTest::newRow("small-font") << QStringLiteral("summary/fontPointSize") << QVariant(7);
+    QTest::newRow("large-font") << QStringLiteral("summary/fontPointSize") << QVariant(33);
+    QTest::newRow("overflow-font") << QStringLiteral("summary/fontPointSize")
+                                 << QVariant::fromValue<qlonglong>(4'294'967'312LL);
+    QTest::newRow("boolean-font") << QStringLiteral("summary/fontPointSize") << QVariant(true);
+    QTest::newRow("double-font") << QStringLiteral("summary/fontPointSize") << QVariant(12.0);
+    QTest::newRow("fractional-font") << QStringLiteral("summary/fontPointSize") << QVariant("12.5");
+    QTest::newRow("unknown-panel") << QStringLiteral("missing/background") << QVariant("#123456");
+    QTest::newRow("unknown-color") << QStringLiteral("summary/missing") << QVariant("#123456");
+    QTest::newRow("unknown-font") << QStringLiteral("summary/missingPointSize") << QVariant(12);
+    QTest::newRow("nested-key") << QStringLiteral("summary/nested/background") << QVariant("#123456");
+}
+
+void MainWindowUiTest::appearanceSettingsRejectsInvalidStoredValues()
+{
+    QFETCH(QString, key);
+    QFETCH(QVariant, value);
+    QSettings settings(m_settingsDir.filePath(QStringLiteral("appearance-invalid.ini")),
+                       QSettings::IniFormat);
+    settings.clear();
+    settings.setValue(QStringLiteral("ui/appearance/summary/foreground"), QStringLiteral("#123456"));
+    const QString fullKey = QStringLiteral("ui/appearance/") + key;
+    settings.setValue(fullKey, value);
+    AppearanceOverrides loaded;
+    QStringList diagnostics;
+    QString error;
+    QVERIFY2(loadAppearanceSettings(settings, m_window->appearancePanels(), loaded, diagnostics, error),
+             qPrintable(error));
+    QVERIFY(error.isEmpty());
+    QCOMPARE(diagnostics.size(), 1);
+    QVERIFY(diagnostics.first().contains(fullKey));
+    AppearanceOverrides expected;
+    expected[QStringLiteral("summary")].colors.insert(QStringLiteral("foreground"), QColor("#123456"));
+    QVERIFY(loaded == expected);
+    QCOMPARE(settings.value(fullKey), value);
+    for (const AppearancePanel &panel : m_window->appearancePanels()) {
+        if (panel.id == QLatin1String("summary")) {
+            ResolvedPanelAppearance resolved;
+            QVERIFY2(resolvePanelAppearance(panel, loaded.value(panel.id), resolved, error),
+                     qPrintable(error));
+            QCOMPARE(resolved.colors.value(QStringLiteral("background")),
+                     panel.defaultColors.value(QStringLiteral("background")));
+            QCOMPARE(resolved.fonts, panel.defaultFonts);
+        }
+    }
+}
+
+void MainWindowUiTest::appearanceSettingsRejectsInvalidOverrides()
+{
+    QSettings settings(m_settingsDir.filePath(QStringLiteral("appearance-validation.ini")),
+                       QSettings::IniFormat);
+    AppearanceOverrides saved;
+    saved[QStringLiteral("summary")].colors.insert(QStringLiteral("foreground"), Qt::white);
+    QString error;
+    QVERIFY2(saveAppearanceSettings(settings, m_window->appearancePanels(), saved, error),
+             qPrintable(error));
+    const QStringList keys = settings.allKeys();
+    QVector<AppearanceOverrides> invalidCases;
+    auto invalid = saved;
+    invalid[QStringLiteral("summary")].colors.insert(QStringLiteral("background"), QColor());
+    invalidCases.append(invalid);
+    invalid = saved;
+    invalid[QStringLiteral("summary")].fontPointSizes.insert(QStringLiteral("text"), 33);
+    invalidCases.append(invalid);
+    invalid = saved;
+    invalid[QStringLiteral("summary")].fontPointSizes.insert(QStringLiteral("missing"), 12);
+    invalidCases.append(invalid);
+    invalid = saved;
+    invalid[QStringLiteral("missing")].colors.insert(QStringLiteral("background"), Qt::black);
+    invalidCases.append(invalid);
+    for (const auto &candidate : invalidCases) {
+        QVERIFY(!saveAppearanceSettings(settings, m_window->appearancePanels(), candidate, error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(settings.allKeys(), keys);
+        AppearanceOverrides loaded;
+        QStringList diagnostics;
+        QVERIFY2(loadAppearanceSettings(settings, m_window->appearancePanels(), loaded, diagnostics, error),
+                 qPrintable(error));
+        QVERIFY(loaded == saved);
+        QVERIFY(diagnostics.isEmpty());
+    }
+    for (const AppearancePanel &panel : m_window->appearancePanels()) {
+        if (panel.id == QLatin1String("summary")) {
+            ResolvedPanelAppearance resolved{panel.defaultColors, panel.defaultFonts};
+            QVERIFY(!resolvePanelAppearance(panel, invalidCases.first().value(panel.id), resolved, error));
+            QVERIFY(!error.isEmpty());
+            QCOMPARE(resolved.colors, panel.defaultColors);
+            QCOMPARE(resolved.fonts, panel.defaultFonts);
+        }
+    }
+}
+
+void MainWindowUiTest::appearanceSettingsReportsStorageErrors()
+{
+    QFile blocker(m_settingsDir.filePath(QStringLiteral("appearance-blocker")));
+    QVERIFY(blocker.open(QIODevice::WriteOnly));
+    blocker.write("not a directory");
+    blocker.close();
+    QSettings unwritable(QDir(blocker.fileName()).filePath(QStringLiteral("settings.ini")),
+                         QSettings::IniFormat);
+    AppearanceOverrides overrides;
+    overrides[QStringLiteral("summary")].fontPointSizes.insert(QStringLiteral("text"), 16);
+    QString error;
+    QVERIFY(!saveAppearanceSettings(unwritable, m_window->appearancePanels(), overrides, error));
+    QVERIFY(!error.isEmpty());
+    QVERIFY(unwritable.status() != QSettings::NoError);
+
+    QFile malformed(m_settingsDir.filePath(QStringLiteral("appearance-malformed.ini")));
+    QVERIFY(malformed.open(QIODevice::WriteOnly));
+    malformed.write("[unterminated\nbackground=black\n");
+    malformed.close();
+    QSettings broken(malformed.fileName(), QSettings::IniFormat);
+    QStringList diagnostics;
+    const auto unchanged = overrides;
+    QVERIFY(!loadAppearanceSettings(broken, m_window->appearancePanels(), overrides, diagnostics, error));
+    QVERIFY(!error.isEmpty());
+    QVERIFY(overrides == unchanged);
+    QSettings nested(m_settingsDir.filePath(QStringLiteral("appearance-nested.ini")),
+                     QSettings::IniFormat);
+    nested.beginGroup(QStringLiteral("network"));
+    QVERIFY(!saveAppearanceSettings(nested, m_window->appearancePanels(), overrides, error));
+    QVERIFY(!error.isEmpty());
+    QCOMPARE(nested.group(), QStringLiteral("network"));
+    QVERIFY(nested.allKeys().isEmpty());
+}
+
+void MainWindowUiTest::appearancePreferencesLoadAndSurviveRebuilds()
+{
+    QFile master(m_dataDir.filePath(QStringLiteral("appearance-master.scp")));
+    QVERIFY(master.open(QIODevice::WriteOnly));
+    master.write("DL1NEW\n");
+    master.close();
+    QSettings settings;
+    settings.setValue(QStringLiteral("supportData/masterCpyFiles"), QStringList{master.fileName()});
+    AppearanceOverrides overrides;
+    const QColor background(QStringLiteral("#19334D"));
+    const QColor foreground(QStringLiteral("#F2E6D9"));
+    for (const AppearancePanel &panel : m_window->appearancePanels()) {
+        overrides[panel.id].colors.insert(QStringLiteral("background"), background);
+        overrides[panel.id].colors.insert(QStringLiteral("foreground"), foreground);
+        overrides[panel.id].fontPointSizes.insert(QStringLiteral("text"), 16);
+    }
+    overrides[QStringLiteral("entryA")].fontPointSizes.insert(QStringLiteral("callsign"), 24);
+    overrides[QStringLiteral("entryA")].fontPointSizes.insert(QStringLiteral("sentExchange"), 20);
+    overrides[QStringLiteral("entryA")].fontPointSizes.insert(QStringLiteral("receivedExchange"), 22);
+    overrides[QStringLiteral("entryA")].fontPointSizes.insert(QStringLiteral("caption"), 12);
+    overrides[QStringLiteral("entryB")].colors[QStringLiteral("background")] = QColor("#452050");
+    overrides[QStringLiteral("entryB")].fontPointSizes.insert(QStringLiteral("callsign"), 20);
+    QString error;
+    QVERIFY2(saveAppearanceSettings(settings, m_window->appearancePanels(), overrides, error),
+             qPrintable(error));
+    m_window.reset();
+    m_window = std::make_unique<MainWindow>(*m_repository);
+    m_window->show();
+    auto *selector = m_window->findChild<QComboBox *>(QStringLiteral("contestSelector"));
+    QVERIFY(selector != nullptr);
+    const int cqww = selector->findText(QStringLiteral("CQ WW"), Qt::MatchContains);
+    QVERIFY(cqww >= 0);
+    selector->setCurrentIndex(cqww);
+    const int sprint = selector->findText(QStringLiteral("Serial Sprint"), Qt::MatchContains);
+    QVERIFY(sprint >= 0);
+    selector->setCurrentIndex(sprint);
+    QCoreApplication::processEvents();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    for (const AppearancePanel &panel : m_window->appearancePanels()) {
+        QCOMPARE(panel.widget->palette().color(QPalette::Window),
+                 overrides.value(panel.id).colors.value(QStringLiteral("background")));
+    }
+    QCOMPARE(callEdit()->font().pointSize(), 24);
+    QCOMPARE(m_window->findChild<QLineEdit *>(QStringLiteral("callsignInputB"))->font().pointSize(), 20);
+    QCOMPARE(exchangeEdit(QStringLiteral("serial"))->font().pointSize(), 22);
+    QCOMPARE(sentEdit(QStringLiteral("serial"))->font().pointSize(), 20);
+    QCOMPARE(panelA()->findChild<QLabel *>(QStringLiteral("fieldCaption"))->font().pointSize(), 12);
+    QCOMPARE(table()->font().pointSize(), 16);
+    QVERIFY(table()->verticalHeader()->defaultSectionSize() >= QFontMetrics(table()->font()).height());
+    QCOMPARE(table()->horizontalHeader()->palette().color(QPalette::Window), background);
+    QCOMPARE(m_window->findChild<QLabel *>(QStringLiteral("rateText"))->font().pointSize(), 16);
+
+    callEdit()->setText(QStringLiteral("DL1"));
+    auto *partial = m_window->findChild<QListWidget *>(QStringLiteral("checkPartial"));
+    QVERIFY(partial != nullptr);
+    const auto newCalls = partial->findItems(QStringLiteral("DL1NEW"), Qt::MatchExactly);
+    QCOMPARE(newCalls.size(), 1);
+    QCOMPARE(newCalls.first()->foreground().color(), foreground);
+    QCOMPARE(newCalls.first()->font().pointSize(), 16);
+    QVERIFY(!newCalls.first()->font().bold());
+
+    auto *band = m_window->findChild<QComboBox *>(QStringLiteral("bandSelectorA"));
+    band->setCurrentText(QStringLiteral("40m"));
+    enterQso(QStringLiteral("DL1LOG"), QStringLiteral("599"), QStringLiteral("1"));
+    QCOMPARE(table()->rowCount(), 1);
+    QCOMPARE(table()->item(0, 0)->foreground().color(), foreground);
+    QCOMPARE(table()->font().pointSize(), 16);
+    callEdit()->setText(QStringLiteral("DL1LOG"));
+    const auto dupes = partial->findItems(QStringLiteral("DL1LOG"), Qt::MatchExactly);
+    QCOMPARE(dupes.size(), 1);
+    QCOMPARE(dupes.first()->foreground().color(), QColor(QStringLiteral("#FF4040")));
+    QCOMPARE(dupes.first()->font().pointSize(), 16);
+    QVERIFY(dupes.first()->font().bold());
+
+    DxClusterStatus connected;
+    connected.state = ConnectionState::Connected;
+    QVERIFY(QMetaObject::invokeMethod(m_window.get(), "updateDxClusterStatus",
+                                     Q_ARG(logger::DxClusterStatus, connected)));
+    Spot spot;
+    spot.callsign = QStringLiteral("DL1SPOT");
+    spot.band = QStringLiteral("40m");
+    spot.mode = QStringLiteral("CW");
+    spot.frequencyHz = 7'030'000;
+    spot.timestampUtc = QDateTime::currentDateTimeUtc();
+    spot.spotter = QStringLiteral("K1ABC");
+    spot.comment = QStringLiteral("CQ TEST");
+    spot.source = QStringLiteral("test");
+    QVERIFY(QMetaObject::invokeMethod(m_window.get(), "receiveSpot", Q_ARG(logger::Spot, spot)));
+    auto *cluster = m_window->findChild<QTableWidget *>(QStringLiteral("clusterLog"));
+    QVERIFY2(cluster->rowCount() == 1, qPrintable(m_window->statusBar()->currentMessage()));
+    auto *bandmap = m_window->findChild<QTableWidget *>(QStringLiteral("dxBandmap"));
+    auto *bandFilter = m_window->findChild<QComboBox *>(QStringLiteral("bandmapBandFilter"));
+    bandFilter->setCurrentIndex(bandFilter->findData(QStringLiteral("40m")));
+    m_window->findChild<QCheckBox *>(QStringLiteral("bandmapNewMultiplierFilter"))->setChecked(false);
+    QTRY_COMPARE(bandmap->rowCount(), 1);
+    QCOMPARE(bandmap->item(0, 1)->foreground().color(), foreground);
+    QCOMPARE(bandmap->item(0, 0)->foreground().color(), foreground);
+    QCOMPARE(bandmap->item(0, 1)->font().pointSize(), 16);
+    QCOMPARE(cluster->rowCount(), 1);
+    QCOMPARE(cluster->item(0, 0)->foreground().color(), foreground);
+    QCOMPARE(cluster->item(0, 2)->foreground().color(), QColor(Qt::yellow));
+    band->setCurrentText(QStringLiteral("20m"));
+    band->setCurrentText(QStringLiteral("40m"));
+    QCOMPARE(bandmap->item(0, 1)->foreground().color(), foreground);
+    auto *summary = m_window->findChild<QTableWidget *>(QStringLiteral("summaryTable"));
+    QCOMPARE(summary->font().pointSize(), 16);
+    QCOMPARE(summary->item(summary->rowCount() - 1, 0)->foreground().color(), QColor(Qt::black));
+    const auto *needed = m_window->findChild<QTableWidget *>(QStringLiteral("neededSummary"));
+    QVERIFY(needed->rowCount() > 0);
+    QCOMPARE(needed->item(0, 0)->foreground().color(), foreground);
+    auto *dock = m_window->findChild<QDockWidget *>(QStringLiteral("summaryDock"));
+    dock->setFloating(true);
+    QCoreApplication::processEvents();
+    QCOMPARE(summary->palette().color(QPalette::Base), background);
+    dock->setFloating(false);
+}
+
+void MainWindowUiTest::appearanceCanBeAppliedAndResetWithoutReloadingData()
+{
+    enterQso(QStringLiteral("W1AW"), QStringLiteral("599"), QStringLiteral("1"));
+    table()->setCurrentCell(0, 5);
+    auto *item = table()->item(0, 5);
+    callEdit()->setText(QStringLiteral("SP9DRAFT"));
+    callEdit()->setFocus();
+    callEdit()->setCursorPosition(3);
+    const QStringList settingsBefore = QSettings().allKeys();
+    const QString scoreBefore = m_window->findChild<QLabel *>(QStringLiteral("finalScore"))->text();
+    const QFont fontBefore = callEdit()->font();
+    AppearanceOverrides overrides;
+    overrides[QStringLiteral("recentQsos")].colors.insert(QStringLiteral("foreground"), QColor("#AABBCC"));
+    overrides[QStringLiteral("recentQsos")].fontPointSizes.insert(QStringLiteral("text"), 20);
+    overrides[QStringLiteral("entryA")].fontPointSizes.insert(QStringLiteral("callsign"), 28);
+    overrides[QStringLiteral("summary")].colors.insert(QStringLiteral("totalBackground"), QColor("#123456"));
+    overrides[QStringLiteral("summary")].colors.insert(QStringLiteral("resultForeground"), QColor("#ABCDEF"));
+    overrides[QStringLiteral("checkCall")].colors.insert(QStringLiteral("currentBackground"), QColor("#426284"));
+    overrides[QStringLiteral("cwInput")].colors.insert(QStringLiteral("errorForeground"), QColor("#FF8844"));
+    QString error;
+    QVERIFY2(m_window->applyAppearanceOverrides(overrides, error), qPrintable(error));
+    QCOMPARE(table()->item(0, 5), item);
+    QCOMPARE(table()->currentItem(), item);
+    QCOMPARE(item->foreground().color(), QColor("#AABBCC"));
+    QCOMPARE(table()->font().pointSize(), 20);
+    QCOMPARE(callEdit()->font().pointSize(), 28);
+    QCOMPARE(callEdit()->text(), QStringLiteral("SP9DRAFT"));
+    QCOMPARE(callEdit()->cursorPosition(), 3);
+    QCOMPARE(m_window->findChild<QLabel *>(QStringLiteral("finalScore"))->text(), scoreBefore);
+    const auto *summary = m_window->findChild<QTableWidget *>(QStringLiteral("summaryTable"));
+    QCOMPARE(summary->item(summary->rowCount() - 1, 0)->background().color(), QColor("#123456"));
+    CwKeyerStatus cw;
+    cw.state = ConnectionState::Error;
+    cw.error = QStringLiteral("test keyer error");
+    QVERIFY(QMetaObject::invokeMethod(m_window.get(), "updateCwStatus", Q_ARG(logger::CwKeyerStatus, cw)));
+    const auto *cwStatus = m_window->findChild<QLabel *>(QStringLiteral("cwKeyerStatus"));
+    QCOMPARE(cwStatus->palette().color(QPalette::WindowText), QColor("#FF8844"));
+    const QString style = panelA()->styleSheet();
+    auto invalid = overrides;
+    invalid[QStringLiteral("entryA")].fontPointSizes[QStringLiteral("callsign")] = 0;
+    QVERIFY(!m_window->applyAppearanceOverrides(invalid, error));
+    QVERIFY(!error.isEmpty());
+    QCOMPARE(panelA()->styleSheet(), style);
+    QCOMPARE(callEdit()->font().pointSize(), 28);
+    QVERIFY2(m_window->applyAppearanceOverrides({}, error), qPrintable(error));
+    QCOMPARE(callEdit()->font(), fontBefore);
+    QCOMPARE(item, table()->item(0, 5));
+    QCOMPARE(item->foreground().color(), QColor(Qt::black));
+    QCOMPARE(callEdit()->text(), QStringLiteral("SP9DRAFT"));
+    QCOMPARE(summary->item(summary->rowCount() - 1, 0)->background().color(), QColor("#C0C0C0"));
+    QCOMPARE(cwStatus->palette().color(QPalette::WindowText), QColor("#C62828"));
+    QCOMPARE(QSettings().allKeys(), settingsBefore);
+    for (const AppearancePanel &panel : m_window->appearancePanels()) {
+        QVERIFY(panel.widget->styleSheet().isEmpty());
+    }
+}
+
+void MainWindowUiTest::appearanceColorsReachCustomPainters()
+{
+    enterQso(QStringLiteral("W1AW"), QStringLiteral("599"), QStringLiteral("1"));
+    AppearanceOverrides overrides;
+    const QColor background(QStringLiteral("#192837"));
+    overrides[QStringLiteral("rate")].colors.insert(QStringLiteral("background"), background);
+    overrides[QStringLiteral("greyline")].colors.insert(QStringLiteral("background"), background);
+    overrides[QStringLiteral("bandmapB")].colors.insert(QStringLiteral("background"), background);
+    overrides[QStringLiteral("bandmapB")].fontPointSizes.insert(QStringLiteral("text"), 18);
+    for (const QString &panel : {QStringLiteral("rate"), QStringLiteral("greyline"),
+                                  QStringLiteral("bandmapB")}) {
+        overrides[panel].colors.insert(QStringLiteral("foreground"), Qt::white);
+    }
+    overrides[QStringLiteral("greyline")].colors.insert(QStringLiteral("ocean"), QColor("#115599"));
+    overrides[QStringLiteral("greyline")].colors.insert(QStringLiteral("land"), QColor("#88AA22"));
+    overrides[QStringLiteral("rate")].colors.insert(QStringLiteral("chartBar"), QColor("#CC66AA"));
+    QString error;
+    QVERIFY2(m_window->applyAppearanceOverrides(overrides, error), qPrintable(error));
+    auto *axisToggle = m_window->findChild<QCheckBox *>(QStringLiteral("bandmapViewSelector"));
+    axisToggle->setChecked(true);
+    for (const auto &name : {QStringLiteral("ratePaceChart"), QStringLiteral("greylineMap"),
+                              QStringLiteral("dxBandmapFrequencyAxis")}) {
+        QWidget *widget = m_window->findChild<QWidget *>(name);
+        QVERIFY(widget != nullptr);
+        widget->resize(300, 200);
+        QImage image(widget->size(), QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        widget->render(&image);
+        QCOMPARE(image.pixelColor(1, 1), background);
+        if (name == QLatin1String("greylineMap")) {
+            QVERIFY(countColorPixels(image, QColor("#115599"), image.rect()) > 0);
+            QVERIFY(countColorPixels(image, QColor("#88AA22"), image.rect()) > 0);
+        } else if (name == QLatin1String("ratePaceChart")) {
+            QVERIFY(countColorPixels(image, QColor("#CC66AA"), image.rect()) > 0);
+        }
+    }
+    QCOMPARE(m_window->findChild<QWidget *>(QStringLiteral("dxBandmapFrequencyAxis"))->font().pointSize(), 18);
+    QVERIFY2(m_window->applyAppearanceOverrides({}, error), qPrintable(error));
+}
+
+void MainWindowUiTest::appearanceStartupReportsInvalidSettings()
+{
+    QSettings settings;
+    settings.setValue(QStringLiteral("ui/appearance/summary/background"), QStringLiteral("#123456"));
+    settings.setValue(QStringLiteral("ui/appearance/summary/fontPointSize"), 0);
+    settings.sync();
+    QTest::ignoreMessage(QtWarningMsg,
+        "Appearance settings: Invalid appearance setting: ui/appearance/summary/fontPointSize.");
+    m_window.reset();
+    m_window = std::make_unique<MainWindow>(*m_repository);
+    m_window->show();
+    QCoreApplication::processEvents();
+    auto *summary = m_window->findChild<QTableWidget *>(QStringLiteral("summaryTable"));
+    QCOMPARE(summary->palette().color(QPalette::Base), QColor("#123456"));
+    QCOMPARE(summary->font().pointSize(), 10);
+    QVERIFY(m_window->statusBar()->currentMessage().contains(QStringLiteral("fontPointSize")));
+    QCOMPARE(settings.value(QStringLiteral("ui/appearance/summary/fontPointSize")).toInt(), 0);
+}
+
+void MainWindowUiTest::appearanceRolesAreApplicableAndTranslated()
+{
+    AppearanceColorRole background;
+    for (const auto &panel : m_window->appearancePanels()) {
+        QSet<QString> ids;
+        for (const auto &role : panel.colorRoles()) {
+            QVERIFY(panel.defaultColors.contains(role.id));
+            QVERIFY(!ids.contains(role.id));
+            ids.insert(role.id);
+            QCOMPARE(role.advanced, role.id != QLatin1String("background")
+                                       && role.id != QLatin1String("foreground"));
+            if (role.id == QLatin1String("background")) {
+                background = role;
+            }
+            if (panel.id == QLatin1String("checkCall") && role.id == QLatin1String("workedForeground")) {
+                QCOMPARE(role.displayName(), QStringLiteral("New multiplier text"));
+            }
+        }
+        QCOMPARE(ids.size(), panel.defaultColors.size());
+    }
+    QCOMPARE(background.displayName(), QStringLiteral("Background"));
+    m_window->findChild<QAction *>(QStringLiteral("languagePolishAction"))->trigger();
+    QCOMPARE(background.displayName(), QStringLiteral("Tło"));
+    QCOMPARE(background.id, QStringLiteral("background"));
+    m_window->findChild<QAction *>(QStringLiteral("languageEnglishAction"))->trigger();
+}
+
+void MainWindowUiTest::appearanceContrastRatio_data()
+{
+    QTest::addColumn<QColor>("foreground");
+    QTest::addColumn<QColor>("background");
+    QTest::addColumn<QColor>("backdrop");
+    QTest::addColumn<double>("expected");
+    QTest::newRow("black-white") << QColor(Qt::black) << QColor(Qt::white) << QColor(Qt::black) << 21.0;
+    QTest::newRow("identical") << QColor(Qt::black) << QColor(Qt::black) << QColor(Qt::white) << 1.0;
+    QTest::newRow("above-threshold") << QColor("#767676") << QColor(Qt::white) << QColor(Qt::white) << 4.542225;
+    QTest::newRow("below-threshold") << QColor("#777777") << QColor(Qt::white) << QColor(Qt::white) << 4.478089;
+    QTest::newRow("transparent-text") << QColor(0, 0, 0, 0) << QColor(Qt::white) << QColor(Qt::black) << 1.0;
+    QTest::newRow("translucent-text") << QColor(0, 0, 0, 128) << QColor(Qt::white) << QColor(Qt::white) << 4.004107;
+    QTest::newRow("transparent-background") << QColor(Qt::white) << QColor(255, 255, 255, 0) << QColor(Qt::black) << 21.0;
+    QTest::newRow("translucent-background") << QColor(Qt::black) << QColor(255, 255, 255, 128) << QColor(Qt::black) << 5.317210;
+}
+
+void MainWindowUiTest::appearanceContrastRatio()
+{
+    QFETCH(QColor, foreground);
+    QFETCH(QColor, background);
+    QFETCH(QColor, backdrop);
+    QFETCH(double, expected);
+    QVERIFY(qAbs(logger::appearanceContrastRatio(foreground, background, backdrop) - expected) < 0.001);
+}
+
+void MainWindowUiTest::appearanceContrastWarningsDoNotRejectSettings()
+{
+    AppearanceOverrides overrides;
+    overrides[QStringLiteral("summary")].colors = {
+        {QStringLiteral("background"), Qt::white},
+        {QStringLiteral("foreground"), QColor("#777777")}
+    };
+    QString error;
+    QVERIFY2(m_window->applyAppearanceOverrides(overrides, error), qPrintable(error));
+    QVERIFY(error.isEmpty());
+    QCOMPARE(m_window->appearanceWarnings().size(), 1);
+    QVERIFY(m_window->appearanceWarnings().first().contains(QStringLiteral("4.48:1")));
+    QCoreApplication::processEvents();
+    QVERIFY(m_window->statusBar()->currentMessage().contains(QStringLiteral("4.48:1")));
+    QSettings settings;
+    QVERIFY2(saveAppearanceSettings(settings, m_window->appearancePanels(), overrides, error), qPrintable(error));
+    m_window.reset();
+    m_window = std::make_unique<MainWindow>(*m_repository);
+    QCoreApplication::processEvents();
+    QCOMPARE(m_window->appearanceWarnings().size(), 1);
+    QVERIFY(m_window->statusBar()->currentMessage().contains(QStringLiteral("4.48:1")));
+
+    overrides[QStringLiteral("summary")].colors[QStringLiteral("foreground")] = QColor("#767676");
+    QVERIFY2(m_window->applyAppearanceOverrides(overrides, error), qPrintable(error));
+    QVERIFY(m_window->appearanceWarnings().isEmpty());
+    QVERIFY(!m_window->statusBar()->currentMessage().contains(QStringLiteral("Appearance contrast")));
+    overrides[QStringLiteral("summary")].colors[QStringLiteral("foreground")] = QColor("#777777");
+    QVERIFY(m_window->applyAppearanceOverrides(overrides, error));
+    QVERIFY(m_window->applyAppearanceOverrides({}, error));
+    QCoreApplication::processEvents();
+    QVERIFY(m_window->appearanceWarnings().isEmpty());
+    QVERIFY(!m_window->statusBar()->currentMessage().contains(QStringLiteral("Appearance contrast")));
+    overrides.clear();
+    overrides[QStringLiteral("entryA")].colors = {
+        {QStringLiteral("inputForeground"), Qt::white},
+        {QStringLiteral("inputBackground"), Qt::white},
+        {QStringLiteral("focusBackground"), Qt::white},
+        {QStringLiteral("sentForeground"), Qt::white}
+    };
+    QVERIFY(m_window->applyAppearanceOverrides(overrides, error));
+    QCOMPARE(m_window->appearanceWarnings().size(), 3);
+    overrides[QStringLiteral("entryA")].colors = {
+        {QStringLiteral("background"), Qt::black},
+        {QStringLiteral("foreground"), Qt::white},
+        {QStringLiteral("inputForeground"), Qt::white},
+        {QStringLiteral("inputBackground"), Qt::transparent},
+        {QStringLiteral("focusBackground"), Qt::black}
+    };
+    QVERIFY(m_window->applyAppearanceOverrides(overrides, error));
+    QVERIFY(m_window->appearanceWarnings().isEmpty());
+    QVERIFY(m_window->applyAppearanceOverrides({}, error));
+}
+
+void MainWindowUiTest::appearanceSemanticStatesAndSelection()
+{
+    enterQso(QStringLiteral("W1AW"), QStringLiteral("599"), QStringLiteral("1"));
+    callEdit()->setText(QStringLiteral("W1AW"));
+    AppearanceOverrides overrides;
+    overrides[QStringLiteral("entryA")].colors = {
+        {QStringLiteral("dupeForeground"), QColor("#FFEECC")},
+        {QStringLiteral("dupeBackground"), QColor("#442244")},
+        {QStringLiteral("multiplierForeground"), QColor("#AADDFF")},
+        {QStringLiteral("multiplierBackground"), QColor("#002244")},
+        {QStringLiteral("workedBandForeground"), QColor("#00FF66")}
+    };
+    overrides[QStringLiteral("checkPartial")].colors = {
+        {QStringLiteral("dupeForeground"), QColor("#E080FF")},
+        {QStringLiteral("workedForeground"), QColor("#006622")}
+    };
+    overrides[QStringLiteral("recentQsos")].colors = {
+        {QStringLiteral("invalidForeground"), QColor("#7926AB")},
+        {QStringLiteral("selectionForeground"), QColor("#FFEECC")},
+        {QStringLiteral("selectionBackground"), QColor("#223344")}
+    };
+    overrides[QStringLiteral("recentQsos")].fontPointSizes.insert(QStringLiteral("text"), 20);
+    overrides[QStringLiteral("bandmapB")].colors = {
+        {QStringLiteral("workedForeground"), QColor("#007755")},
+        {QStringLiteral("multiplierForeground"), QColor("#AA2266")}
+    };
+    overrides[QStringLiteral("cluster")].colors = {
+        {QStringLiteral("callsignForeground"), QColor("#99FF22")},
+        {QStringLiteral("selectionForeground"), QColor("#FFEEDD")},
+        {QStringLiteral("selectionBackground"), QColor("#333344")}
+    };
+    overrides[QStringLiteral("summary")].colors = {
+        {QStringLiteral("currentBackground"), QColor("#335577")},
+        {QStringLiteral("currentForeground"), QColor("#FFDD99")},
+        {QStringLiteral("totalBackground"), QColor("#334455")},
+        {QStringLiteral("totalForeground"), QColor("#CCEEFF")},
+        {QStringLiteral("resultForeground"), QColor("#113399")}
+    };
+    QString error;
+    QVERIFY2(m_window->applyAppearanceOverrides(overrides, error), qPrintable(error));
+    auto *badge = panelA()->findChild<QLabel *>(QStringLiteral("dupeBadge"));
+    QVERIFY(badge != nullptr);
+    QCOMPARE(badge->text(), QStringLiteral("DUPE"));
+    QCOMPARE(badge->palette().color(QPalette::WindowText), QColor("#FFEECC"));
+    QCOMPARE(badge->palette().color(QPalette::Window), QColor("#442244"));
+    QCoreApplication::processEvents();
+    auto *workedBands = panelA()->findChild<QLabel *>(QStringLiteral("workedBands"));
+    QImage workedImage(workedBands->size(), QImage::Format_ARGB32_Premultiplied);
+    workedImage.fill(Qt::transparent);
+    workedBands->render(&workedImage);
+    QVERIFY2(countColorPixels(workedImage, QColor("#00FF66"), workedImage.rect()) > 0,
+             qPrintable(workedBands->text()));
+    auto *partial = m_window->findChild<QListWidget *>(QStringLiteral("checkPartial"));
+    const auto duplicate = partial->findItems(QStringLiteral("W1AW"), Qt::MatchExactly);
+    QCOMPARE(duplicate.size(), 1);
+    QCOMPARE(duplicate.first()->foreground().color(), QColor("#E080FF"));
+    runWhenModalAppears([](QDialog *dialog) {
+        auto *question = qobject_cast<QMessageBox *>(dialog);
+        QVERIFY(question != nullptr);
+        question->button(QMessageBox::Yes)->click();
+    });
+    QVERIFY(QMetaObject::invokeMethod(m_window.get(), "setSelectedQsoInvalid",
+                                     Q_ARG(int, 0), Q_ARG(bool, true)));
+    auto *invalid = table()->item(0, 5);
+    QCOMPARE(invalid->foreground().color(), QColor("#7926AB"));
+    QVERIFY(invalid->font().strikeOut());
+    table()->setCurrentCell(0, 5);
+    table()->scrollToItem(invalid);
+    for (QWidget *focus : {static_cast<QWidget *>(table()), static_cast<QWidget *>(callEdit())}) {
+        focus->setFocus();
+        QCoreApplication::processEvents();
+        const QRect cell = table()->visualItemRect(invalid);
+        QVERIFY(cell.isValid());
+        QImage image(table()->viewport()->size(), QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        table()->viewport()->render(&image);
+        QCOMPARE(image.pixelColor(cell.topLeft() + QPoint(2, 2)), QColor("#223344"));
+        QVERIFY(countColorPixels(image, QColor("#FFEECC"), cell) > 0);
+        QCOMPARE(invalid->foreground().color(), QColor("#7926AB"));
+        QVERIFY(invalid->font().strikeOut());
+    }
+
+    callEdit()->setText(QStringLiteral("DL1NEW"));
+    QCOMPARE(badge->text(), QStringLiteral("NEW MULT"));
+    QCOMPARE(badge->palette().color(QPalette::WindowText), QColor("#AADDFF"));
+    QCOMPARE(badge->palette().color(QPalette::Window), QColor("#002244"));
+    enterQso(QStringLiteral("DL1NEW"), QStringLiteral("599"), QStringLiteral("2"));
+    m_window->findChild<QComboBox *>(QStringLiteral("bandSelectorA"))->setCurrentText(QStringLiteral("20m"));
+    callEdit()->setText(QStringLiteral("DL1NEW"));
+    const auto otherBand = partial->findItems(QStringLiteral("DL1NEW"), Qt::MatchExactly);
+    QCOMPARE(otherBand.size(), 1);
+    QCOMPARE(otherBand.first()->foreground().color(), QColor("#006622"));
+    auto *summary = m_window->findChild<QTableWidget *>(QStringLiteral("summaryTable"));
+    const auto current = summary->findItems(QStringLiteral("20m"), Qt::MatchExactly);
+    QCOMPARE(current.size(), 1);
+    QCOMPARE(current.first()->background().color(), QColor("#335577"));
+    QCOMPARE(current.first()->foreground().color(), QColor("#FFDD99"));
+    QCOMPARE(summary->item(summary->rowCount() - 1, 0)->background().color(), QColor("#334455"));
+    QCOMPARE(summary->item(summary->rowCount() - 1, 0)->foreground().color(), QColor("#CCEEFF"));
+    QCOMPARE(m_window->findChild<QLabel *>(QStringLiteral("finalScore"))->palette().color(QPalette::WindowText), QColor("#113399"));
+
+    DxClusterStatus connected;
+    connected.state = ConnectionState::Connected;
+    QVERIFY(QMetaObject::invokeMethod(m_window.get(), "updateDxClusterStatus",
+                                     Q_ARG(logger::DxClusterStatus, connected)));
+    auto *filter = m_window->findChild<QComboBox *>(QStringLiteral("bandmapBandFilter"));
+    filter->setCurrentIndex(filter->findData(QString()));
+    m_window->findChild<QCheckBox *>(QStringLiteral("hideWorkedSpots"))->setChecked(false);
+    for (const QString &call : {QStringLiteral("DL1NEW"), QStringLiteral("K2NEW")}) {
+        Spot spot;
+        spot.callsign = call;
+        spot.band = QStringLiteral("40m");
+        spot.mode = QStringLiteral("CW");
+        spot.frequencyHz = 7'030'000;
+        spot.timestampUtc = QDateTime::currentDateTimeUtc();
+        spot.spotter = QStringLiteral("K1ABC");
+        spot.comment = QStringLiteral("CQ TEST");
+        spot.source = QStringLiteral("test");
+        QVERIFY(QMetaObject::invokeMethod(m_window.get(), "receiveSpot", Q_ARG(logger::Spot, spot)));
+    }
+    auto *bandmap = m_window->findChild<QTableWidget *>(QStringLiteral("dxBandmap"));
+    QTRY_COMPARE(bandmap->rowCount(), 2);
+    const auto worked = bandmap->findItems(QStringLiteral("DL1NEW"), Qt::MatchExactly);
+    const auto multiplier = bandmap->findItems(QStringLiteral("K2NEW"), Qt::MatchExactly);
+    QCOMPARE(worked.size(), 1);
+    QCOMPARE(multiplier.size(), 1);
+    QCOMPARE(worked.first()->foreground().color(), QColor("#007755"));
+    QVERIFY(worked.first()->font().italic());
+    QCOMPARE(multiplier.first()->foreground().color(), QColor("#AA2266"));
+    auto *cluster = m_window->findChild<QTableWidget *>(QStringLiteral("clusterLog"));
+    QCOMPARE(cluster->item(0, 2)->foreground().color(), QColor("#99FF22"));
+    cluster->setCurrentCell(0, 2);
+    cluster->scrollToItem(cluster->item(0, 2));
+    QCoreApplication::processEvents();
+    const QRect clusterCell = cluster->visualItemRect(cluster->item(0, 2));
+    QImage clusterImage(cluster->viewport()->size(), QImage::Format_ARGB32_Premultiplied);
+    clusterImage.fill(Qt::transparent);
+    cluster->viewport()->render(&clusterImage);
+    QCOMPARE(clusterImage.pixelColor(clusterCell.topLeft() + QPoint(2, 2)), QColor("#333344"));
+    QVERIFY(countColorPixels(clusterImage, QColor("#FFEEDD"), clusterCell) > 0);
+    QVERIFY2(m_window->applyAppearanceOverrides({}, error), qPrintable(error));
+    const auto resetInvalid = table()->findItems(QStringLiteral("W1AW"), Qt::MatchExactly);
+    QCOMPARE(resetInvalid.size(), 1);
+    QVERIFY(resetInvalid.first()->font().strikeOut());
+}
+
+void MainWindowUiTest::appearanceEditorPreviewAndCancel_data()
+{
+    QTest::addColumn<QString>("closeMethod");
+    QTest::newRow("cancel") << QStringLiteral("cancel");
+    QTest::newRow("escape") << QStringLiteral("escape");
+    QTest::newRow("close") << QStringLiteral("close");
+    QTest::newRow("main-window") << QStringLiteral("main-window");
+}
+
+void MainWindowUiTest::appearanceEditorPreviewAndCancel()
+{
+    QFETCH(QString, closeMethod);
+    const QFont original = callEdit()->font();
+    const auto settingsBefore = QSettings().allKeys();
+    auto *dialog = appearanceEditor(QStringLiteral("entryA"));
+    QVERIFY(dialog != nullptr);
+    QVERIFY(!dialog->isModal());
+    dialog->findChild<QSpinBox *>(QStringLiteral("appearanceFont_callsign"))->setValue(26);
+    dialog->findChild<QLineEdit *>(QStringLiteral("appearanceColor_background"))->setText(QStringLiteral("#19334D"));
+    QCOMPARE(callEdit()->font().pointSize(), 26);
+    QCOMPARE(m_window->findChild<QLineEdit *>(QStringLiteral("callsignInputB"))->font(), original);
+    dialog->selectPanel(QStringLiteral("summary"));
+    dialog->findChild<QSpinBox *>(QStringLiteral("appearanceFont_text"))->setValue(18);
+    QVERIFY(!QSettings().contains(QStringLiteral("ui/appearance/entryA/callsignPointSize")));
+    QVERIFY(!QSettings().contains(QStringLiteral("ui/appearance/summary/fontPointSize")));
+    dialog->selectPanel(QStringLiteral("entryA"));
+    QCOMPARE(dialog->findChild<QSpinBox *>(QStringLiteral("appearanceFont_callsign"))->value(), 26);
+    enterQso(QStringLiteral("DL1NEW"), QStringLiteral("599"), QStringLiteral("12"));
+    QCOMPARE(table()->rowCount(), 1);
+    QCOMPARE(callEdit()->font().pointSize(), 26);
+    QCOMPARE(m_window->findChild<QTableWidget *>(QStringLiteral("summaryTable"))->font().pointSize(), 18);
+    callEdit()->setText(QStringLiteral("SP9DRAFT"));
+    callEdit()->setCursorPosition(3);
+    if (closeMethod == QLatin1String("cancel")) {
+        dialog->findChild<QDialogButtonBox *>(QStringLiteral("appearanceButtons"))
+            ->button(QDialogButtonBox::Cancel)->click();
+    } else if (closeMethod == QLatin1String("escape")) {
+        QTest::keyClick(dialog, Qt::Key_Escape);
+    } else if (closeMethod == QLatin1String("main-window")) {
+        QVERIFY(m_window->close());
+    } else {
+        QVERIFY(dialog->close());
+    }
+    QVERIFY(!dialog->isVisible());
+    QCOMPARE(callEdit()->font(), original);
+    QCOMPARE(callEdit()->text(), QStringLiteral("SP9DRAFT"));
+    QCOMPARE(callEdit()->cursorPosition(), 3);
+    QCOMPARE(table()->rowCount(), 1);
+    QVERIFY(m_window->appearanceOverrides().isEmpty());
+    QSettings settings;
+    settings.beginGroup(QStringLiteral("ui/appearance"));
+    QVERIFY(settings.allKeys().isEmpty());
+    for (const QString &key : settingsBefore) {
+        QVERIFY(QSettings().contains(key));
+    }
+}
+
+void MainWindowUiTest::appearanceEditorApplyResetAndAccept()
+{
+    const QFont original = callEdit()->font();
+    auto *dock = m_window->findChild<QDockWidget *>(QStringLiteral("summaryDock"));
+    dock->setFloating(true);
+    const auto dockArea = m_window->dockWidgetArea(dock);
+    auto *dialog = appearanceEditor(QStringLiteral("entryA"));
+    QVERIFY(dialog != nullptr);
+    dialog->findChild<QSpinBox *>(QStringLiteral("appearanceFont_callsign"))->setValue(24);
+    dialog->findChild<QLineEdit *>(QStringLiteral("appearanceColor_background"))->setText(QStringLiteral("#19334D"));
+    dialog->selectPanel(QStringLiteral("entryB"));
+    dialog->findChild<QSpinBox *>(QStringLiteral("appearanceFont_callsign"))->setValue(20);
+    auto *buttons = dialog->findChild<QDialogButtonBox *>(QStringLiteral("appearanceButtons"));
+    buttons->button(QDialogButtonBox::Apply)->click();
+    QVERIFY(dialog->isVisible());
+    QCOMPARE(QSettings().value(QStringLiteral("ui/appearance/entryA/callsignPointSize")).toInt(), 24);
+    QCOMPARE(QSettings().value(QStringLiteral("ui/appearance/entryB/callsignPointSize")).toInt(), 20);
+    dialog->selectPanel(QStringLiteral("entryA"));
+    dialog->findChild<QSpinBox *>(QStringLiteral("appearanceFont_callsign"))->setValue(28);
+    dialog->selectPanel(QStringLiteral("summary"));
+    dialog->findChild<QSpinBox *>(QStringLiteral("appearanceFont_text"))->setValue(19);
+    dialog->findChild<QPushButton *>(QStringLiteral("appearanceResetPanel"))->click();
+    QVERIFY(!m_window->appearanceOverrides().contains(QStringLiteral("summary")));
+    QCOMPARE(callEdit()->font().pointSize(), 28);
+    dialog->findChild<QPushButton *>(QStringLiteral("appearanceResetAll"))->click();
+    QCOMPARE(callEdit()->font(), original);
+    QVERIFY(dock->isFloating());
+    QCOMPARE(QSettings().value(QStringLiteral("ui/appearance/entryA/callsignPointSize")).toInt(), 24);
+    buttons->button(QDialogButtonBox::Cancel)->click();
+    QCOMPARE(callEdit()->font().pointSize(), 24);
+    QCOMPARE(m_window->findChild<QLineEdit *>(QStringLiteral("callsignInputB"))->font().pointSize(), 20);
+
+    dialog = appearanceEditor(QStringLiteral("entryA"));
+    dialog->findChild<QPushButton *>(QStringLiteral("appearanceResetFont_callsign"))->click();
+    QCOMPARE(callEdit()->font(), original);
+    QVERIFY(m_window->appearanceOverrides().value(QStringLiteral("entryA")).colors.contains(QStringLiteral("background")));
+    dialog->accept();
+    QVERIFY(!dialog->isVisible());
+    QVERIFY(!QSettings().contains(QStringLiteral("ui/appearance/entryA/callsignPointSize")));
+    QVERIFY(m_window->close());
+    m_window.reset();
+    m_window = std::make_unique<MainWindow>(*m_repository);
+    QCOMPARE(callEdit()->font(), original);
+    QCOMPARE(m_window->findChild<QLineEdit *>(QStringLiteral("callsignInputB"))->font().pointSize(), 20);
+    QVERIFY(m_window->findChild<QDockWidget *>(QStringLiteral("summaryDock"))->isFloating());
+    dialog = appearanceEditor(QStringLiteral("entryA"));
+    dialog->findChild<QPushButton *>(QStringLiteral("appearanceResetAll"))->click();
+    dialog->accept();
+    QSettings settings;
+    settings.beginGroup(QStringLiteral("ui/appearance"));
+    QVERIFY(settings.allKeys().isEmpty());
+    QCOMPARE(m_window->dockWidgetArea(m_window->findChild<QDockWidget *>(QStringLiteral("summaryDock"))), dockArea);
+}
+
+void MainWindowUiTest::appearanceEditorValidationAndWriteFailure()
+{
+    auto *dialog = appearanceEditor(QStringLiteral("summary"));
+    QVERIFY(dialog != nullptr);
+    auto *buttons = dialog->findChild<QDialogButtonBox *>(QStringLiteral("appearanceButtons"));
+    dialog->findChild<QLineEdit *>(QStringLiteral("appearanceColor_background"))->setText(QStringLiteral("#FFFFFF"));
+    dialog->findChild<QLineEdit *>(QStringLiteral("appearanceColor_foreground"))->setText(QStringLiteral("#777777"));
+    QVERIFY(dialog->findChild<QPlainTextEdit *>(QStringLiteral("appearanceWarnings"))
+                ->toPlainText().contains(QStringLiteral("4.48:1")));
+    dialog->findChild<QLineEdit *>(QStringLiteral("appearanceColor_background"))->setText(QStringLiteral("invalid background"));
+    dialog->findChild<QLineEdit *>(QStringLiteral("appearanceColor_foreground"))->setText(QStringLiteral("invalid text"));
+    QVERIFY(!buttons->button(QDialogButtonBox::Apply)->isEnabled());
+    QVERIFY(!buttons->button(QDialogButtonBox::Ok)->isEnabled());
+    dialog->selectPanel(QStringLiteral("entryA"));
+    QCOMPARE(dialog->findChild<QListWidget *>(QStringLiteral("appearancePanelList"))->currentItem()->data(Qt::UserRole).toString(),
+             QStringLiteral("summary"));
+    dialog->findChild<QPushButton *>(QStringLiteral("appearanceResetColor_background"))->click();
+    QCOMPARE(dialog->findChild<QLineEdit *>(QStringLiteral("appearanceColor_foreground"))->text(), QStringLiteral("invalid text"));
+    QVERIFY(!buttons->button(QDialogButtonBox::Apply)->isEnabled());
+    dialog->findChild<QLineEdit *>(QStringLiteral("appearanceColor_foreground"))->setText(QStringLiteral("#123456"));
+    QVERIFY(buttons->button(QDialogButtonBox::Apply)->isEnabled());
+    const auto preview = m_window->appearanceOverrides();
+    QFile blocker(m_settingsDir.filePath(QStringLiteral("appearance-editor-blocker")));
+    QVERIFY(blocker.open(QIODevice::WriteOnly));
+    blocker.write("not a directory");
+    blocker.close();
+    QSettings originalSettings;
+    const QStringList originalKeys = originalSettings.allKeys();
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, blocker.fileName());
+    const auto restorePath = qScopeGuard([this] {
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_settingsDir.path());
+    });
+    buttons->button(QDialogButtonBox::Ok)->click();
+    QVERIFY(dialog->isVisible());
+    QVERIFY(dialog->findChild<QLabel *>(QStringLiteral("appearanceError"))->text()
+                .contains(QStringLiteral("Unable to save appearance")));
+    QVERIFY(m_window->appearanceOverrides() == preview);
+    QCOMPARE(originalSettings.allKeys(), originalKeys);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_settingsDir.path());
+    buttons->button(QDialogButtonBox::Apply)->click();
+    QVERIFY(dialog->isVisible());
+    QVERIFY(dialog->findChild<QLabel *>(QStringLiteral("appearanceError"))->text().isEmpty());
+    QVERIFY(QSettings().contains(QStringLiteral("ui/appearance/summary/foreground")));
+    dialog->findChild<QLineEdit *>(QStringLiteral("appearanceColor_foreground"))->setText(QStringLiteral("#654321"));
+    dialog->reject();
+    QVERIFY(m_window->appearanceOverrides() == preview);
+}
+
+void MainWindowUiTest::appearanceEditorContextMenusPreserveActions()
+{
+    callEdit()->setText(QStringLiteral("DL1TEXT"));
+    callEdit()->selectAll();
+    QTimer::singleShot(0, this, [this] {
+        auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        QVERIFY(menu != nullptr);
+        const auto close = qScopeGuard([menu] { menu->close(); });
+        QVERIFY(menu->actions().size() > 3);
+        QAction *appearance = menu->findChild<QAction *>(QStringLiteral("panelAppearanceAction"));
+        QVERIFY(appearance != nullptr);
+        QCOMPARE(appearance->data().toString(), QStringLiteral("entryA"));
+        bool copied = false;
+        for (auto *action : menu->actions()) {
+            if (action->text().contains(QStringLiteral("Copy"))) {
+                action->trigger();
+                copied = true;
+                break;
+            }
+        }
+        QVERIFY(copied);
+        QCOMPARE(QApplication::clipboard()->text(), QStringLiteral("DL1TEXT"));
+        appearance->trigger();
+    });
+    QVERIFY(QMetaObject::invokeMethod(callEdit(), "customContextMenuRequested",
+                                     Q_ARG(QPoint, QPoint(3, 3))));
+    auto *dialog = m_window->findChild<AppearanceDialog *>(QStringLiteral("appearanceDialog"));
+    QVERIFY(dialog != nullptr);
+    QCOMPARE(dialog->findChild<QListWidget *>(QStringLiteral("appearancePanelList"))->currentItem()->data(Qt::UserRole).toString(),
+             QStringLiteral("entryA"));
+    enterQso(QStringLiteral("W1AW"), QStringLiteral("599"), QStringLiteral("1"));
+    QTimer::singleShot(0, this, [] {
+        auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        QVERIFY(menu != nullptr);
+        const auto close = qScopeGuard([menu] { menu->close(); });
+        QVERIFY(menu->actions().size() >= 4);
+        QCOMPARE(menu->actions().first()->text(), QStringLiteral("Edit QSO..."));
+        auto *appearance = menu->findChild<QAction *>(QStringLiteral("panelAppearanceAction"));
+        QVERIFY(appearance != nullptr);
+        QCOMPARE(appearance->data().toString(), QStringLiteral("recentQsos"));
+        appearance->trigger();
+    });
+    const QPoint cell = table()->visualItemRect(table()->item(0, 0)).center();
+    QVERIFY(QMetaObject::invokeMethod(table(), "customContextMenuRequested", Q_ARG(QPoint, cell)));
+    QCOMPARE(m_window->findChildren<AppearanceDialog *>().size(), 1);
+    QCOMPARE(dialog->findChild<QListWidget *>(QStringLiteral("appearancePanelList"))->currentItem()->data(Qt::UserRole).toString(),
+             QStringLiteral("recentQsos"));
+    auto *selector = m_window->findChild<QComboBox *>(QStringLiteral("contestSelector"));
+    selector->setCurrentIndex(selector->findText(QStringLiteral("CQ WW"), Qt::MatchContains));
+    selector->setCurrentIndex(selector->findText(QStringLiteral("Serial Sprint"), Qt::MatchContains));
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QTimer::singleShot(0, this, [] {
+        auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        QVERIFY(menu != nullptr);
+        const auto close = qScopeGuard([menu] { menu->close(); });
+        auto *appearance = menu->findChild<QAction *>(QStringLiteral("panelAppearanceAction"));
+        QVERIFY(appearance != nullptr);
+        QCOMPARE(appearance->data().toString(), QStringLiteral("entryA"));
+        appearance->trigger();
+    });
+    QVERIFY(QMetaObject::invokeMethod(exchangeEdit(QStringLiteral("serial")), "customContextMenuRequested",
+                                     Q_ARG(QPoint, QPoint(3, 3))));
+    QCOMPARE(dialog->findChild<QListWidget *>(QStringLiteral("appearancePanelList"))->currentItem()->data(Qt::UserRole).toString(),
+             QStringLiteral("entryA"));
+    dialog->reject();
+}
+
+void MainWindowUiTest::appearanceEditorPickerAndLanguage()
+{
+    auto *dialog = appearanceEditor(QStringLiteral("entryB"));
+    QVERIFY(dialog != nullptr);
+    dialog->findChild<QGroupBox *>(QStringLiteral("appearanceAdvanced"))->setChecked(true);
+    runWhenModalAppears([this](QDialog *modal) {
+        auto *picker = qobject_cast<QColorDialog *>(modal);
+        QVERIFY(picker != nullptr);
+        QVERIFY(picker->testOption(QColorDialog::ShowAlphaChannel));
+        picker->setCurrentColor(QColor(12, 34, 56, 123));
+        QCOMPARE(m_window->appearanceOverrides().value(QStringLiteral("entryB"))
+                     .colors.value(QStringLiteral("background")), QColor(12, 34, 56, 123));
+        picker->accept();
+    });
+    dialog->findChild<QPushButton *>(QStringLiteral("appearanceChooseColor_background"))->click();
+    const auto preview = m_window->appearanceOverrides();
+    QCOMPARE(preview.value(QStringLiteral("entryB")).colors.value(QStringLiteral("background")), QColor(12, 34, 56, 123));
+    runWhenModalAppears([this](QDialog *modal) {
+        auto *picker = qobject_cast<QColorDialog *>(modal);
+        QVERIFY(picker != nullptr);
+        picker->setCurrentColor(QColor("#ABCDEF"));
+        QCOMPARE(m_window->appearanceOverrides().value(QStringLiteral("entryB"))
+                     .colors.value(QStringLiteral("background")), QColor("#ABCDEF"));
+        picker->reject();
+    });
+    dialog->findChild<QPushButton *>(QStringLiteral("appearanceChooseColor_background"))->click();
+    QVERIFY(m_window->appearanceOverrides() == preview);
+    const auto restoreLanguage = qScopeGuard([this] {
+        m_window->findChild<QAction *>(QStringLiteral("languageEnglishAction"))->trigger();
+    });
+    m_window->findChild<QAction *>(QStringLiteral("languagePolishAction"))->trigger();
+    QTRY_COMPARE(dialog->windowTitle(), QStringLiteral("Wygląd okien"));
+    auto *panels = dialog->findChild<QListWidget *>(QStringLiteral("appearancePanelList"));
+    QCOMPARE(panels->currentItem()->data(Qt::UserRole).toString(), QStringLiteral("entryB"));
+    QCOMPARE(panels->currentItem()->text(), QStringLiteral("Formularz QSO B"));
+    QTRY_COMPARE(dialog->findChild<QDialogButtonBox *>(QStringLiteral("appearanceButtons"))
+                 ->button(QDialogButtonBox::Apply)->text(), QStringLiteral("Zastosuj"));
+    QVERIFY(dialog->findChild<QGroupBox *>(QStringLiteral("appearanceAdvanced"))->isChecked());
+    QVERIFY(m_window->appearanceOverrides() == preview);
+    dialog->reject();
 }
 
 void MainWindowUiTest::clusterAnnouncementsShowOnlyLiveSpots()
@@ -3646,6 +5047,14 @@ void MainWindowUiTest::importsAdifToCurrentOrNewLog()
 void MainWindowUiTest::newLogActionCreatesLogWithStationCallsign()
 {
     QApplication::setAttribute(Qt::AA_DontUseNativeDialogs, true);
+    AppearanceOverrides appearance;
+    appearance[QStringLiteral("entryA")].fontPointSizes.insert(QStringLiteral("callsign"), 24);
+    appearance[QStringLiteral("entryA")].colors.insert(QStringLiteral("background"), QColor("#17293B"));
+    QString appearanceError;
+    QVERIFY(m_window->applyAppearanceOverrides(appearance, appearanceError));
+    QSettings localSettings;
+    QVERIFY2(saveAppearanceSettings(localSettings, m_window->appearancePanels(), appearance, appearanceError),
+             qPrintable(appearanceError));
     const QString scpPath = m_dataDir.filePath(m_connectionName + QStringLiteral("-master.scp"));
     {
         QFile scp(scpPath);
@@ -3699,6 +5108,12 @@ void MainWindowUiTest::newLogActionCreatesLogWithStationCallsign()
     QCOMPARE(m_repository->contests().first().properties.value(QStringLiteral("CATEGORY-POWER")),
              QStringLiteral("LOW"));
     QCOMPARE(sentEdit(QStringLiteral("zone"))->text(), QStringLiteral("15"));
+    QVERIFY(m_window->appearanceOverrides() == appearance);
+    QCOMPARE(callEdit()->font().pointSize(), 24);
+    QCOMPARE(panelA()->palette().color(QPalette::Window), QColor("#17293B"));
+    for (const QString &key : m_repository->logSettings().keys()) {
+        QVERIFY2(!key.startsWith(QLatin1String("ui/appearance/")), qPrintable(key));
+    }
 }
 
 void MainWindowUiTest::openLogActionOpensIndependentFile()
@@ -3843,6 +5258,467 @@ void MainWindowUiTest::startsWithoutImplicitLog()
 QTEST_MAIN(MainWindowUiTest)
 #include "test_main_window_ui.moc"
 
+void MainWindowUiTest::appearanceOperatingModesKeepIndependentPanels_data()
+{
+    QTest::addColumn<int>("mode");
+    QTest::addColumn<bool>("dark");
+    for (int mode = 0; mode < 3; ++mode) {
+        for (bool dark : {false, true}) {
+            const QByteArray name = QByteArray::number(mode) + (dark ? "-dark-32pt" : "-light-8pt");
+            QTest::newRow(name.constData()) << mode << dark;
+        }
+    }
+}
+
+void MainWindowUiTest::appearanceOperatingModesKeepIndependentPanels()
+{
+    QFETCH(int, mode);
+    QFETCH(bool, dark);
+    QMap<QString, QWidget *> roots;
+    for (const auto &panel : m_window->appearancePanels()) {
+        roots.insert(panel.id, panel.widget);
+    }
+    auto *callB = m_window->findChild<QLineEdit *>(QStringLiteral("callsignInputB"));
+    const QFont originalA = callEdit()->font();
+    const QFont originalB = callB->font();
+    for (int radio = 0; radio < 2; ++radio) {
+        RadioSnapshot snapshot;
+        snapshot.state = ConnectionState::Connected;
+        snapshot.frequencyHz = radio == 0 ? 14'025'000 : 7'025'000;
+        snapshot.mode = QStringLiteral("CW");
+        snapshot.dualVfoSupported = true;
+        snapshot.dualReceiveSupported = true;
+        snapshot.vfos = {
+            {QStringLiteral("A"), 0, snapshot.frequencyHz, QStringLiteral("CW"), ConnectionState::Connected},
+            {QStringLiteral("B"), 1, 7'025'000, QStringLiteral("CW"), ConnectionState::Connected}};
+        QVERIFY(QMetaObject::invokeMethod(m_window.get(), "updateRadioSnapshotForRadio",
+                                         Q_ARG(int, radio), Q_ARG(logger::RadioSnapshot, snapshot)));
+    }
+    auto *so2v = m_window->findChild<QCheckBox *>(QStringLiteral("so2vToggle"));
+    auto *so2r = m_window->findChild<QCheckBox *>(QStringLiteral("so2rToggle"));
+    if (mode == 1) {
+        so2v->setChecked(true);
+    } else if (mode == 2) {
+        so2r->setChecked(true);
+    }
+    QCOMPARE(roots.value(QStringLiteral("entryB"))->isVisible(), mode != 0);
+    for (int band = 0; band < 2; ++band) {
+        Spot spot;
+        spot.callsign = band == 0 ? QStringLiteral("DL1SPOT") : QStringLiteral("K1SPOT");
+        spot.band = band == 0 ? QStringLiteral("40m") : QStringLiteral("20m");
+        spot.frequencyHz = band == 0 ? 7'025'000 : 14'025'000;
+        spot.mode = QStringLiteral("CW");
+        spot.spotter = QStringLiteral("SP9TEST");
+        spot.comment = QStringLiteral("CQ TEST");
+        spot.source = QStringLiteral("test");
+        spot.timestampUtc = QDateTime::currentDateTimeUtc();
+        QVERIFY(QMetaObject::invokeMethod(m_window.get(), "receiveSpot", Q_ARG(logger::Spot, spot)));
+    }
+    auto *mainMap = m_window->findChild<QTableWidget *>(QStringLiteral("dxBandmap"));
+    auto *radioMap = m_window->findChild<QTableWidget *>(QStringLiteral("dxBandmapRadioA"));
+    QTRY_VERIFY(mainMap->rowCount() > 0);
+    if (mode != 0) {
+        QTRY_VERIFY(radioMap->rowCount() > 0);
+    }
+    auto *summaryDock = m_window->findChild<QDockWidget *>(QStringLiteral("summaryDock"));
+    auto *clusterDock = m_window->findChild<QDockWidget *>(QStringLiteral("dxClusterDock"));
+    QVERIFY(clusterDock != nullptr);
+    summaryDock->setFloating(true);
+    clusterDock->hide();
+    const auto dockArea = m_window->dockWidgetArea(summaryDock);
+    QVERIFY(QMetaObject::invokeMethod(m_window.get(), "showCwInput"));
+    auto *cw = m_window->findChild<QLineEdit *>(QStringLiteral("cwMessageInput"));
+    cw->setText(QStringLiteral("CQ TEST"));
+    cw->setSelection(3, 4);
+    QTRY_VERIFY(cw->hasFocus());
+    const int cursor = cw->cursorPosition();
+    const int sizeA = dark ? 32 : 8;
+    const int sizeB = dark ? 8 : 32;
+    const QColor backgroundA = dark ? QColor("#17293B") : QColor("#F0E8D0");
+    const QColor backgroundB = dark ? QColor("#F0E8D0") : QColor("#17293B");
+    const QColor foregroundA = dark ? Qt::white : Qt::black;
+    const QColor foregroundB = dark ? Qt::black : Qt::white;
+    AppearanceOverrides overrides;
+    overrides[QStringLiteral("entryA")].colors = {
+        {QStringLiteral("background"), backgroundA},
+        {QStringLiteral("inputBackground"), backgroundA},
+        {QStringLiteral("inputForeground"), foregroundA}};
+    overrides[QStringLiteral("entryB")].colors = {
+        {QStringLiteral("background"), backgroundB},
+        {QStringLiteral("inputBackground"), backgroundB},
+        {QStringLiteral("inputForeground"), foregroundB}};
+    overrides[QStringLiteral("entryA")].fontPointSizes.insert(QStringLiteral("callsign"), sizeA);
+    overrides[QStringLiteral("entryB")].fontPointSizes.insert(QStringLiteral("callsign"), sizeB);
+    for (const QString &id : {QStringLiteral("bandmapA"), QStringLiteral("bandmapB")}) {
+        const bool a = id.endsWith(QLatin1Char('A'));
+        overrides[id].colors = {
+            {QStringLiteral("background"), a ? backgroundA : backgroundB},
+            {QStringLiteral("foreground"), a ? foregroundA : foregroundB},
+            {QStringLiteral("multiplierForeground"), a ? foregroundA : foregroundB}};
+        overrides[id].fontPointSizes.insert(QStringLiteral("text"), a ? sizeA : sizeB);
+    }
+    overrides[QStringLiteral("cwInput")].fontPointSizes.insert(QStringLiteral("text"), sizeA);
+    QString error;
+    QVERIFY2(m_window->applyAppearanceOverrides(overrides, error), qPrintable(error));
+    QCoreApplication::processEvents();
+    QCOMPARE(callEdit()->font().pointSize(), sizeA);
+    QCOMPARE(callB->font().pointSize(), sizeB);
+    QCOMPARE(callEdit()->palette().color(QPalette::Base), backgroundA);
+    QCOMPARE(callB->palette().color(QPalette::Base), backgroundB);
+    QCOMPARE(mainMap->palette().color(QPalette::Base), backgroundB);
+    QCOMPARE(radioMap->palette().color(QPalette::Base), backgroundA);
+    QCOMPARE(mainMap->item(0, 1)->foreground().color(), foregroundB);
+    if (mode != 0) {
+        QCOMPARE(radioMap->item(0, 1)->foreground().color(), foregroundA);
+    }
+    QCOMPARE(cw->text(), QStringLiteral("CQ TEST"));
+    QCOMPARE(cw->selectedText(), QStringLiteral("TEST"));
+    QCOMPARE(cw->cursorPosition(), cursor);
+    QVERIFY(cw->hasFocus());
+    QSettings settings;
+    QVERIFY2(saveAppearanceSettings(settings, m_window->appearancePanels(), overrides, error), qPrintable(error));
+    auto *dialog = appearanceEditor(QStringLiteral("entryA"));
+    dialog->findChild<QPushButton *>(QStringLiteral("appearanceResetPanel"))->click();
+    QCOMPARE(callEdit()->font(), originalA);
+    QCOMPARE(callB->font().pointSize(), sizeB);
+    dialog->findChild<QPushButton *>(QStringLiteral("appearanceResetAll"))->click();
+    QCOMPARE(callB->font(), originalB);
+    QVERIFY(m_window->appearanceOverrides().isEmpty());
+    QVERIFY(summaryDock->isFloating());
+    QCOMPARE(m_window->dockWidgetArea(summaryDock), dockArea);
+    QVERIFY(clusterDock->isHidden());
+    QCOMPARE(roots.value(QStringLiteral("entryB"))->isVisible(), mode != 0);
+    QCOMPARE(cw->text(), QStringLiteral("CQ TEST"));
+    QCOMPARE(cw->selectedText(), QStringLiteral("TEST"));
+    dialog->reject();
+    QVERIFY(m_window->appearanceOverrides() == overrides);
+    QCOMPARE(callEdit()->font().pointSize(), sizeA);
+    QCOMPARE(callB->font().pointSize(), sizeB);
+    if (mode == 2) {
+        so2r->setChecked(false);
+        so2r->setChecked(true);
+    } else {
+        so2v->setChecked(mode == 0);
+        so2v->setChecked(mode == 1);
+    }
+    QCOMPARE(roots.value(QStringLiteral("entryB"))->isVisible(), mode != 0);
+    QCOMPARE(callEdit()->font().pointSize(), sizeA);
+    QCOMPARE(callB->font().pointSize(), sizeB);
+    QVERIFY(summaryDock->isFloating());
+    QVERIFY(clusterDock->isHidden());
+}
+
+void MainWindowUiTest::appearanceSurvivesLogFileChanges()
+{
+    QApplication::setAttribute(Qt::AA_DontUseNativeDialogs, true);
+    QString error;
+    QStringList paths;
+    const QStringList definitions{QStringLiteral("serial-sprint"), QStringLiteral("cqww-cw")};
+    const QStringList calls{QStringLiteral("W1ONE"), QStringLiteral("DL1TWO")};
+    for (int index = 0; index < definitions.size(); ++index) {
+        QFile source(QStringLiteral(":/contests/%1.yaml").arg(definitions.at(index)));
+        QVERIFY(source.open(QIODevice::ReadOnly));
+        const QString yaml = QString::fromUtf8(source.readAll());
+        ContestDefinition definition;
+        QVERIFY2(ContestDefinitionLoader().loadText(yaml, {}, definition, &error), qPrintable(error));
+        const QString path = m_dataDir.filePath(
+            m_connectionName + QLatin1Char('-') + definitions.at(index) + QStringLiteral(".sqlite"));
+        Qso qso;
+        qso.contestId = 1;
+        qso.stationCallsign = QStringLiteral("SP9TEST");
+        qso.callsign = calls.at(index);
+        qso.band = QStringLiteral("40m");
+        qso.mode = QStringLiteral("CW");
+        qso.frequencyHz = 7'025'000;
+        qso.timestampUtc = QDateTime::currentDateTimeUtc();
+        qso.points = 2;
+        qso.sentExchange = index == 0 ? QStringLiteral("1") : QStringLiteral("599 15");
+        qso.receivedExchange = index == 0 ? QStringLiteral("1") : QStringLiteral("599 14");
+        Contest log;
+        log.stationCallsign = QStringLiteral("SP9TEST");
+        SqliteRepository candidate{QSqlDatabase()};
+        QVERIFY2(candidate.createLogFile(path, definition, yaml, log, {}, {}, {qso}, &error),
+                 qPrintable(error));
+        paths.append(path);
+    }
+    AppearanceOverrides committed;
+    committed[QStringLiteral("entryA")].fontPointSizes = {
+        {QStringLiteral("callsign"), 24}, {QStringLiteral("receivedExchange"), 22}};
+    committed[QStringLiteral("entryB")].fontPointSizes.insert(QStringLiteral("callsign"), 20);
+    committed[QStringLiteral("summary")].fontPointSizes = {
+        {QStringLiteral("text"), 32}, {QStringLiteral("header"), 32}};
+    committed[QStringLiteral("summary")].colors = {
+        {QStringLiteral("background"), QColor("#17293B")}, {QStringLiteral("foreground"), Qt::white}};
+    QVERIFY(m_window->applyAppearanceOverrides(committed, error));
+    QSettings settings;
+    QVERIFY2(saveAppearanceSettings(settings, m_window->appearancePanels(), committed, error), qPrintable(error));
+    auto *dialog = appearanceEditor(QStringLiteral("entryA"));
+    dialog->findChild<QSpinBox *>(QStringLiteral("appearanceFont_callsign"))->setValue(28);
+    const auto draft = m_window->appearanceOverrides();
+    for (int index = 0; index < paths.size(); ++index) {
+        runWhenModalAppears([path = paths.at(index)](QDialog *modal) {
+            auto *picker = qobject_cast<QFileDialog *>(modal);
+            QVERIFY(picker != nullptr);
+            QCOMPARE(picker->objectName(), QStringLiteral("openLogFileDialog"));
+            picker->findChild<QLineEdit *>(QStringLiteral("fileNameEdit"))->setText(path);
+            QVERIFY(QMetaObject::invokeMethod(picker, "accept", Qt::DirectConnection));
+        });
+        m_window->findChild<QAction *>(QStringLiteral("openLogAction"))->trigger();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        QCOMPARE(m_repository->databasePath(), paths.at(index));
+        QCOMPARE(table()->rowCount(), 1);
+        QCOMPARE(table()->item(0, 5)->text(), calls.at(index));
+        QVERIFY(m_window->appearanceOverrides() == draft);
+        QCOMPARE(m_window->findChild<AppearanceDialog *>(), dialog);
+        QCOMPARE(callEdit()->font().pointSize(), 28);
+        QCOMPARE(m_window->findChild<QLineEdit *>(QStringLiteral("callsignInputB"))->font().pointSize(), 20);
+        QCOMPARE(exchangeEdit(index == 0 ? QStringLiteral("serial") : QStringLiteral("zone"))->font().pointSize(), 22);
+        auto *summary = m_window->findChild<QTableWidget *>(QStringLiteral("summaryTable"));
+        QCOMPARE(summary->font().pointSize(), 32);
+        QCOMPARE(summary->palette().color(QPalette::Base), QColor("#17293B"));
+        for (const QString &key : m_repository->logSettings().keys()) {
+            QVERIFY2(!key.startsWith(QLatin1String("ui/appearance/")), qPrintable(key));
+        }
+        QCOMPARE(QSettings().value(QStringLiteral("ui/appearance/entryA/callsignPointSize")).toInt(), 24);
+    }
+    dialog->reject();
+    QVERIFY(m_window->appearanceOverrides() == committed);
+    QCOMPARE(callEdit()->font().pointSize(), 24);
+    QVERIFY(m_window->close());
+    m_window.reset();
+    m_window = std::make_unique<MainWindow>(*m_repository);
+    m_window->show();
+    QVERIFY(m_window->appearanceOverrides() == committed);
+    QCOMPARE(callEdit()->font().pointSize(), 24);
+    QCOMPARE(table()->item(0, 5)->text(), calls.last());
+    QCoreApplication::processEvents();
+    auto *summaryDock = m_window->findChild<QDockWidget *>(QStringLiteral("summaryDock"));
+    auto *clusterDock = m_window->findChild<QDockWidget *>(QStringLiteral("dxClusterDock"));
+    QVERIFY(summaryDock != nullptr);
+    QVERIFY(clusterDock != nullptr);
+    summaryDock->setFloating(true);
+    clusterDock->hide();
+    m_window->findChild<QAction *>(QStringLiteral("resetLayoutAction"))->trigger();
+    QVERIFY(!summaryDock->isFloating());
+    QVERIFY(clusterDock->isVisible());
+    QVERIFY(m_window->appearanceOverrides() == committed);
+    QCOMPARE(callEdit()->font().pointSize(), 24);
+    QCOMPARE(m_window->findChild<QTableWidget *>(QStringLiteral("summaryTable"))->font().pointSize(), 32);
+}
+
+void MainWindowUiTest::appearanceGeometryAtFontLimits_data()
+{
+    QTest::addColumn<int>("pointSize");
+    QTest::newRow("8pt") << 8;
+    QTest::newRow("32pt") << 32;
+}
+
+void MainWindowUiTest::appearanceGeometryAtFontLimits()
+{
+    QFETCH(int, pointSize);
+    enterQso(QStringLiteral("W1AW"), QStringLiteral("599"), QStringLiteral("1"));
+    auto *summaryDock = m_window->findChild<QDockWidget *>(QStringLiteral("summaryDock"));
+    QVERIFY(summaryDock != nullptr);
+    summaryDock->setFloating(true);
+    AppearanceOverrides overrides;
+    for (const auto &panel : m_window->appearancePanels()) {
+        for (auto font = panel.defaultFonts.cbegin(); font != panel.defaultFonts.cend(); ++font) {
+            overrides[panel.id].fontPointSizes.insert(font.key(), pointSize);
+        }
+    }
+    callEdit()->setText(QStringLiteral("SP9DRAFT"));
+    callEdit()->setSelection(2, 4);
+    const int cursor = callEdit()->cursorPosition();
+    QString error;
+    QVERIFY2(m_window->applyAppearanceOverrides(overrides, error), qPrintable(error));
+    summaryDock->resize(340, 220);
+    auto *cw = m_window->findChild<QWidget *>(QStringLiteral("cwInputWindow"));
+    cw->show();
+    cw->resize(320, 130);
+    QCoreApplication::processEvents();
+    QCOMPARE(callEdit()->text(), QStringLiteral("SP9DRAFT"));
+    QCOMPARE(callEdit()->cursorPosition(), cursor);
+    QCOMPARE(callEdit()->selectedText(), QStringLiteral("9DRA"));
+    QVERIFY(summaryDock->isFloating());
+    QVERIFY(m_window->findChild<QLineEdit *>(QStringLiteral("callsignInputB"))->isHidden()
+            || !m_window->findChild<QLineEdit *>(QStringLiteral("callsignInputB"))->isVisible());
+    for (const char *name : {"recentQsos", "summaryTable", "dxBandmap", "neededSummary"}) {
+        auto *view = m_window->findChild<QTableWidget *>(QString::fromLatin1(name));
+        QVERIFY2(view != nullptr, name);
+        QCOMPARE(view->font().pointSize(), pointSize);
+        QVERIFY(view->verticalHeader()->defaultSectionSize() >= view->fontMetrics().height() + 2);
+        QVERIFY(view->horizontalHeader()->height() >= view->horizontalHeader()->fontMetrics().height());
+    }
+    for (QLineEdit *edit : {sentEdit(QStringLiteral("serial")), exchangeEdit(QStringLiteral("serial"))}) {
+        QVERIFY(edit != nullptr);
+        QVERIFY(edit->width() >= edit->fontMetrics().horizontalAdvance(QLatin1Char('W'))
+                                     * edit->property("appearanceCharacters").toInt() + 4);
+    }
+    auto *band = m_window->findChild<QComboBox *>(QStringLiteral("bandSelectorA"));
+    QVERIFY(band->width() >= band->fontMetrics().horizontalAdvance(QStringLiteral("40m")) + 16);
+    auto *info = panelA()->findChild<QLabel *>(QStringLiteral("callInfoA"));
+    QVERIFY(info->height() >= info->fontMetrics().height());
+    if (pointSize == 32) {
+        auto *summary = m_window->findChild<QTableWidget *>(QStringLiteral("summaryTable"));
+        QTRY_VERIFY(summary->horizontalScrollBar()->maximum() > 0);
+        QVERIFY(summary->horizontalScrollBar()->isVisible());
+        auto *cwScroll = cw->findChild<QScrollArea *>(QStringLiteral("appearanceScrollArea"));
+        QVERIFY(cwScroll != nullptr);
+        QTRY_VERIFY(cwScroll->horizontalScrollBar()->maximum() > 0
+                    || cwScroll->verticalScrollBar()->maximum() > 0);
+        auto *entryScroll = panelA()->findChild<QScrollArea *>(QStringLiteral("appearanceScrollArea"));
+        QVERIFY(entryScroll != nullptr);
+        QTRY_VERIFY(entryScroll->horizontalScrollBar()->maximum() > 0);
+        entryScroll->horizontalScrollBar()->setValue(entryScroll->horizontalScrollBar()->maximum());
+        QCoreApplication::processEvents();
+        auto *logButton = panelA()->findChild<QPushButton *>(QStringLiteral("logQsoA"));
+        QVERIFY(entryScroll->viewport()->rect().intersects(
+            QRect(logButton->mapTo(entryScroll->viewport(), QPoint()), logButton->size())));
+    }
+    overrides[QStringLiteral("recentQsos")].fontPointSizes = {
+        {QStringLiteral("text"), 8}, {QStringLiteral("header"), 32}, {QStringLiteral("invalid"), 32}};
+    QVERIFY(m_window->applyAppearanceOverrides(overrides, error));
+    runWhenModalAppears([](QDialog *dialog) {
+        auto *question = qobject_cast<QMessageBox *>(dialog);
+        QVERIFY(question != nullptr);
+        question->button(QMessageBox::Yes)->click();
+    });
+    QVERIFY(QMetaObject::invokeMethod(m_window.get(), "setSelectedQsoInvalid",
+                                     Q_ARG(int, 0), Q_ARG(bool, true)));
+    QCoreApplication::processEvents();
+    QCOMPARE(table()->font().pointSize(), 8);
+    QCOMPARE(table()->item(0, 5)->font().pointSize(), 32);
+    QVERIFY(table()->verticalHeader()->defaultSectionSize()
+            >= QFontMetrics(table()->item(0, 5)->font()).height() + 2);
+    QVERIFY(table()->horizontalHeader()->height() >= table()->horizontalHeader()->fontMetrics().height());
+    if (pointSize == 32) {
+        QSettings settings;
+        QVERIFY2(saveAppearanceSettings(settings, m_window->appearancePanels(), overrides, error), qPrintable(error));
+        m_window.reset();
+        m_window = std::make_unique<MainWindow>(*m_repository);
+        m_window->show();
+        auto *contest = m_window->findChild<QComboBox *>(QStringLiteral("contestSelector"));
+        contest->setCurrentIndex(contest->findText(QStringLiteral("CQ WW"), Qt::MatchContains));
+        QCoreApplication::processEvents();
+        auto *summary = m_window->findChild<QTableWidget *>(QStringLiteral("summaryTable"));
+        QCOMPARE(summary->horizontalHeader()->font().pointSize(), 32);
+        for (int column = 0; column < summary->columnCount(); ++column) {
+            QVERIFY(summary->columnWidth(column) >= summary->horizontalHeader()->fontMetrics()
+                    .horizontalAdvance(summary->horizontalHeaderItem(column)->text()) + 8);
+        }
+    }
+}
+
+void MainWindowUiTest::appearancePainterGeometryAndHitTesting_data()
+{
+    appearanceGeometryAtFontLimits_data();
+}
+
+void MainWindowUiTest::appearancePainterGeometryAndHitTesting()
+{
+    QFETCH(int, pointSize);
+    enterQso(QStringLiteral("SP9LOG"), QStringLiteral("599"), QStringLiteral("1"));
+    for (const char *call : {"DL1LONG/P", "W1CLOSE"}) {
+        Spot spot;
+        spot.callsign = QString::fromLatin1(call);
+        spot.frequencyHz = 7'150'000;
+        spot.band = QStringLiteral("40m");
+        spot.mode = QStringLiteral("CW");
+        spot.spotter = QStringLiteral("K1ABC");
+        spot.comment = QStringLiteral("CQ TEST");
+        spot.timestampUtc = QDateTime::currentDateTimeUtc();
+        spot.source = QStringLiteral("test");
+        QVERIFY(QMetaObject::invokeMethod(m_window.get(), "receiveSpot", Q_ARG(logger::Spot, spot)));
+    }
+    auto *bandmap = m_window->findChild<QTableWidget *>(QStringLiteral("dxBandmap"));
+    QTRY_COMPARE(bandmap->rowCount(), 2);
+    auto *dock = m_window->findChild<QDockWidget *>(QStringLiteral("dxBandmapDock"));
+    dock->setFloating(true);
+    m_window->findChild<QCheckBox *>(QStringLiteral("bandmapViewSelector"))->setChecked(true);
+    auto *axis = m_window->findChild<QWidget *>(QStringLiteral("dxBandmapFrequencyAxis"));
+    AppearanceOverrides overrides;
+    const QColor normal("#DDAAFF"), selected("#55FFAA"), bar("#FF1188"), caption("#3388FF");
+    overrides[QStringLiteral("bandmapB")].fontPointSizes.insert(QStringLiteral("axis"), pointSize);
+    overrides[QStringLiteral("bandmapB")].colors = {
+        {QStringLiteral("axisSpotForeground"), normal}, {QStringLiteral("multiplierForeground"), normal},
+        {QStringLiteral("axisSelectedForeground"), selected}};
+    overrides[QStringLiteral("rate")].fontPointSizes.insert(QStringLiteral("chart"), pointSize);
+    overrides[QStringLiteral("rate")].colors = {
+        {QStringLiteral("chartBar"), bar}, {QStringLiteral("chartForeground"), caption}};
+    QString error;
+    QVERIFY2(m_window->applyAppearanceOverrides(overrides, error), qPrintable(error));
+    dock->resize(2 * axis->minimumWidth(), 600);
+    QCoreApplication::processEvents();
+    const QRectF plot = axis->contentsRect();
+    QTest::mouseClick(axis, Qt::LeftButton, Qt::NoModifier,
+                      QPoint(qRound(plot.left()), qRound(plot.center().y())));
+    const QString first = axis->property("selectedKey").toString().section(QLatin1Char('|'), 0, 0);
+    QVERIFY(!first.isEmpty());
+    const QString other = first == QLatin1String("DL1LONG/P")
+        ? QStringLiteral("W1CLOSE") : QStringLiteral("DL1LONG/P");
+    const auto textPixel = [axis](const QColor &color) {
+        QImage image(axis->size() * 2, QImage::Format_ARGB32_Premultiplied);
+        image.setDevicePixelRatio(2);
+        image.fill(Qt::transparent);
+        axis->render(&image);
+        for (int x = image.width() - 1; x > 2 * (axis->contentsRect().left() + 26); --x) {
+            for (int y = 2 * axis->contentsRect().top(); y < 2 * axis->contentsRect().bottom(); ++y) {
+                if (image.pixelColor(x, y) == color) {
+                    return QPoint(x / 2, y / 2);
+                }
+            }
+        }
+        return QPoint(-1, -1);
+    };
+    const QPoint otherText = textPixel(normal);
+    QVERIFY(otherText.x() >= 0);
+    QTest::mouseClick(axis, Qt::LeftButton, Qt::NoModifier, otherText);
+    QCOMPARE(axis->property("selectedKey").toString().section(QLatin1Char('|'), 0, 0), other);
+    const QPoint selectedText = textPixel(selected);
+    QVERIFY(selectedText.x() >= 0);
+    QTest::mouseDClick(axis, Qt::LeftButton, Qt::NoModifier, selectedText);
+    QCOMPARE(callEdit()->text(), other);
+    const QPointF zoomPoint = QRectF(axis->contentsRect()).center();
+    QWheelEvent wheel(zoomPoint, axis->mapToGlobal(zoomPoint.toPoint()), QPoint(), QPoint(0, 120),
+                      Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+    QApplication::sendEvent(axis, &wheel);
+    const auto lower = axis->property("viewLowerFrequencyHz");
+    const auto upper = axis->property("viewUpperFrequencyHz");
+    QCOMPARE(upper.toLongLong() - lower.toLongLong(), qint64(240'000));
+    overrides[QStringLiteral("bandmapB")].fontPointSizes[QStringLiteral("axis")] = pointSize == 8 ? 32 : 8;
+    QVERIFY(m_window->applyAppearanceOverrides(overrides, error));
+    QCoreApplication::processEvents();
+    QCOMPARE(axis->property("viewLowerFrequencyHz"), lower);
+    QCOMPARE(axis->property("viewUpperFrequencyHz"), upper);
+    QCOMPARE(axis->property("selectedKey").toString().section(QLatin1Char('|'), 0, 0), other);
+    const QPoint resizedText = textPixel(selected);
+    QVERIFY(resizedText.x() >= 0);
+    callEdit()->clear();
+    QTest::mouseDClick(axis, Qt::LeftButton, Qt::NoModifier, resizedText);
+    QCOMPARE(callEdit()->text(), other);
+
+    auto *rateDock = m_window->findChild<QDockWidget *>(QStringLiteral("rateDock"));
+    rateDock->setFloating(true);
+    rateDock->resize(300, 240);
+    QCoreApplication::processEvents();
+    auto *chart = m_window->findChild<QWidget *>(QStringLiteral("ratePaceChart"));
+    QImage image(chart->size() * 2, QImage::Format_ARGB32_Premultiplied);
+    image.setDevicePixelRatio(2);
+    image.fill(Qt::transparent);
+    chart->render(&image);
+    const QRect bars(chart->contentsRect().topLeft() * 2, chart->contentsRect().size() * 2);
+    const QRect text(0, bars.bottom() + 1, image.width(), image.height() - bars.bottom() - 1);
+    QVERIFY(countColorPixels(image, bar, bars) > 0);
+    QCOMPARE(countColorPixels(image, bar, text), 0);
+    QCOMPARE(countColorPixels(image, caption, bars), 0);
+    QVERIFY(countColorPixels(image, caption, text) > 0);
+    const int captionHeight = chart->fontMetrics().boundingRect(
+        QRect(0, 0, chart->width() - 8, 10000), Qt::TextWordWrap,
+        QStringLiteral("QSO per 5 min — last hour")).height();
+    QVERIFY(text.height() >= captionHeight * 2);
+    QVERIFY(bars.height() >= 64);
+}
+
 void MainWindowUiTest::loggingStaysFastWithTwoThousandQsos()
 {
     const auto call = [](int i) {
@@ -3900,4 +5776,100 @@ void MainWindowUiTest::loggingStaysFastWithTwoThousandQsos()
     const auto stored = m_repository->qsosForContest(contestId, 0, &error);
     QCOMPARE(stored.size(), seeded + added);
     QVERIFY2(sum / double(added) < 500.0, "adding QSOs became slow");
+
+    table()->setCurrentCell(250, 5);
+    table()->scrollToItem(table()->item(250, 5), QAbstractItemView::PositionAtTop);
+    callEdit()->setText(QStringLiteral("SP9DRAFT"));
+    callEdit()->setSelection(2, 4);
+    m_window->activateWindow();
+    callEdit()->setFocus();
+    QCoreApplication::processEvents();
+    QTRY_VERIFY(callEdit()->hasFocus());
+    auto *item = table()->currentItem();
+    const int scroll = table()->verticalScrollBar()->value();
+    const int cursor = callEdit()->cursorPosition();
+    const QString score = m_window->findChild<QLabel *>(QStringLiteral("finalScore"))->text();
+    QList<int> widths;
+    for (int column = 0; column < table()->columnCount(); ++column) {
+        widths.append(table()->columnWidth(column));
+    }
+    QSqlQuery changes(QSqlDatabase::database(m_connectionName));
+    QVERIFY(changes.exec(QStringLiteral("SELECT total_changes()")));
+    QVERIFY(changes.next());
+    const auto writes = changes.value(0);
+    QSignalSpy resetSpy(table()->model(), &QAbstractItemModel::modelReset);
+    QSignalSpy dataSpy(table()->model(), &QAbstractItemModel::dataChanged);
+    AppearanceOverrides overrides;
+    QElapsedTimer preview;
+    preview.start();
+    for (int index = 0; index < 32; ++index) {
+        overrides[QStringLiteral("recentQsos")].colors[QStringLiteral("selectionBackground")] =
+            QColor(20 + index, 40, 60);
+        QVERIFY2(m_window->applyAppearanceOverrides(overrides, error), qPrintable(error));
+    }
+    QCOMPARE(dataSpy.count(), 0);
+    for (int column = 0; column < widths.size(); ++column) {
+        QCOMPARE(table()->columnWidth(column), widths.at(column));
+    }
+    const QString style = table()->styleSheet();
+    for (int index = 0; index < 6; ++index) {
+        const int size = index % 2 == 0 ? 8 : 32;
+        overrides[QStringLiteral("recentQsos")].fontPointSizes = {
+            {QStringLiteral("text"), size}, {QStringLiteral("header"), size}};
+        overrides[QStringLiteral("entryA")].fontPointSizes[QStringLiteral("callsign")] = size;
+        QVERIFY2(m_window->applyAppearanceOverrides(overrides, error), qPrintable(error));
+        QCoreApplication::processEvents();
+        QCOMPARE(table()->styleSheet(), style);
+        QCOMPARE(table()->currentItem(), item);
+        QCOMPARE(table()->verticalScrollBar()->value(), scroll);
+        QCOMPARE(callEdit()->text(), QStringLiteral("SP9DRAFT"));
+        QCOMPARE(callEdit()->cursorPosition(), cursor);
+        QCOMPARE(callEdit()->selectionStart(), 2);
+        QCOMPARE(callEdit()->selectedText(), QStringLiteral("9DRA"));
+        QVERIFY(callEdit()->hasFocus());
+    }
+    qInfo() << "PERF 32 color + 6 font previews with ~2000 QSOs:" << preview.elapsed() << "ms";
+    QVERIFY2(preview.elapsed() < 5000, "appearance previews became slow on a large log");
+    QCOMPARE(resetSpy.count(), 0);
+    QVERIFY(changes.exec(QStringLiteral("SELECT total_changes()")));
+    QVERIFY(changes.next());
+    QCOMPARE(changes.value(0), writes);
+    QCOMPARE(m_window->findChild<QLabel *>(QStringLiteral("finalScore"))->text(), score);
+    QCOMPARE(table()->item(250, 5), item);
+
+    table()->scrollToBottom();
+    for (int size : {8, 32}) {
+        overrides[QStringLiteral("recentQsos")].fontPointSizes[QStringLiteral("text")] = size;
+        overrides[QStringLiteral("entryA")].fontPointSizes[QStringLiteral("callsign")] = size;
+        QVERIFY(m_window->applyAppearanceOverrides(overrides, error));
+        QCoreApplication::processEvents();
+        QCOMPARE(table()->verticalScrollBar()->value(), table()->verticalScrollBar()->maximum());
+    }
+
+    callEdit()->setText(QStringLiteral("SP"));
+    auto *partial = m_window->findChild<QListWidget *>(QStringLiteral("checkPartial"));
+    QVERIFY(partial->count() >= 200);
+    auto *partialDock = m_window->findChild<QDockWidget *>(QStringLiteral("checkPartialDock"));
+    partialDock->setFloating(true);
+    partialDock->resize(300, 140);
+    QCoreApplication::processEvents();
+    auto *selected = partial->item(150);
+    partial->setCurrentItem(selected);
+    partial->scrollToItem(selected, QAbstractItemView::PositionAtTop);
+    QCoreApplication::processEvents();
+    QListWidgetItem *anchor = nullptr;
+    for (int row = 0; row < partial->count(); ++row) {
+        if (partial->visualItemRect(partial->item(row)).intersects(partial->viewport()->rect())) {
+            anchor = partial->item(row);
+            break;
+        }
+    }
+    QVERIFY(anchor != nullptr);
+    overrides[QStringLiteral("checkPartial")].fontPointSizes = {
+        {QStringLiteral("text"), 8}, {QStringLiteral("item"), 32}};
+    QVERIFY(m_window->applyAppearanceOverrides(overrides, error));
+    QCoreApplication::processEvents();
+    QCOMPARE(partial->currentItem(), selected);
+    QVERIFY(partial->visualItemRect(anchor).intersects(partial->viewport()->rect()));
+    QVERIFY(partial->visualItemRect(anchor).height() >= QFontMetrics(anchor->font()).height());
 }

@@ -121,8 +121,12 @@ Sekcja zawiera dwie niepuste listy pól (maks. 32 każda):
 | `qso_point_rules` | brak | Reguły warunkowe punktów; pierwsza pasująca reguła wygrywa. Bez dopasowania używane jest `qso_points`. |
 | `serial_start` | `1` | Pierwszy numer generowanego numeru seryjnego (>= 1). |
 | `multipliers` | brak | Lista mnożników. |
+| `multiplier_band_weights` | brak | Wagi dodatnie dla mnożników na wskazanych pasmach; używane zamiast zwykłej sumy mnożników przy obliczaniu wyniku końcowego. |
 
-Wynik końcowy = suma punktów x liczba mnożników (bez mnożników: suma punktów).
+Bez `multiplier_band_weights`: wynik końcowy = suma punktów × liczba
+mnożników (bez definicji mnożników: sama suma punktów). Po ustawieniu wag
+wynik mnoży sumę punktów przez sumę mnożników per pasmo pomnożonych przez
+wagę tego pasma; nieopisane pasma mają wagę `1`.
 
 ### Warunki wymiany i punktacji
 
@@ -139,7 +143,9 @@ liter.
 | `cq_zone`, `itu_zone` | Strefa rozpoznana przez `wl_cty.dat`. |
 | `station.dxcc`, `station.country` | Encja DXCC/kraj własnej stacji z jej znaku w `wl_cty.dat`. |
 | `station.continent`, `station.cq_zone`, `station.itu_zone` | Kontynent i strefy własnej stacji. |
-| `same_dxcc`, `same_country`, `same_continent` | `true`/`false`, porównanie encji, kraju (alias DXCC) lub kontynentu obu stacji. |
+| `same_dxcc`, `same_country`, `same_continent`, `same_itu_zone` | `true`/`false`, porównanie odpowiednio encji, kraju (alias DXCC), kontynentu lub stref ITU obu stacji. `same_itu_zone` wymaga pola `itu_zone` w wymianie nadanej i odebranej. |
+| `has_received.<name>` | `true`, gdy pole wymiany odbieranej `<name>` nie jest puste; przydatne do reguł zależnych od wariantu wymiany. |
+| `station.station_class`, `station_class` | Klasa własnej stacji, jeśli resolver profilu ją udostępnia (np. `state`, `dx`, `maritime`). |
 | `exchange.<name>`, `received.<name>` | Wartość odebranej wymiany z pola `<name>`. |
 
 `required_when` dla pola odebranej wymiany używa tego samego formatu. Gdy
@@ -182,12 +188,14 @@ suwerennych państw.
 
 | Opcja | Opis |
 |---|---|
-| `type` | `exchange`, `prefix`, `dxcc` lub `country`. `country` i `dxcc` korzystają z encji `wl_cty.dat`. |
-| `field` | Tylko dla `exchange`: nazwa pola z `received`, którego wartość jest mnożnikiem (np. strefa, DOK). Wymagane. |
+| `type` | `exchange`, `exchange_prefix`, `prefix`, `dxcc` lub `country`. `country` i `dxcc` korzystają z encji `wl_cty.dat`. |
+| `field` | Dla `exchange` i `exchange_prefix`: nazwa pola z `received`. `exchange` używa całej wartości; `exchange_prefix` używa pierwszej litery alfabetu z wartości (wartość `NM` nie daje mnożnika). |
 | `per_band` | `true` – mnożnik liczony osobno na każdym paśmie; domyślnie `false`. |
 | `per_mode` | `true` – mnożnik liczony osobno dla każdej emisji; domyślnie `false`. Można łączyć z `per_band`. |
+| `when` | Opcjonalny warunek z tej samej składni co `qso_point_rules`; gdy nie pasuje, QSO nie przyznaje tego mnożnika. |
+| `exclude` | Lista wartości wykluczonych dla `dxcc`/`country`; wykluczone wartości nie są zaliczane. |
 
-Typ `prefix` używa prefiksu znaku (reguły WPX, np. `SP9`). Nie można zdefiniować dwóch identycznych mnożników.
+Typ `prefix` używa prefiksu znaku (reguły WPX, np. `SP9`). `multiplier_band_weights` przyjmuje mapę pasm do dodatnich wag, np. `{80m: 4, 40m: 3, 20m: 2}`. Nie można zdefiniować dwóch identycznych mnożników tego samego typu i pola.
 Typy `dxcc` i `country` używają nazwy encji rozpoznanej z `wl_cty.dat`;
 wymagają danych CTY dostarczonych przez resolver aplikacji. Klucz może więc
 być liczony osobno dla pasma, emisji lub obu wymiarów.
@@ -247,6 +255,16 @@ scoring:
   multipliers:
     - {type: exchange, field: zone, per_band: true}
     - {type: dxcc, per_band: true}
+```
+
+Punktacja z wagą mnożników per pasmo (przykład profilu WAE):
+
+```yaml
+scoring:
+  qso_points: 1
+  multiplier_band_weights: {80m: 4, 40m: 3, 20m: 2, 15m: 2, 10m: 2}
+  multipliers:
+    - {type: dxcc}
 ```
 
 Pole z listą wartości i lokator:

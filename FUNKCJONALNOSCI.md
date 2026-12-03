@@ -7,6 +7,7 @@ Spis funkcji dostępnych w obecnej wersji Contest Logger. Funkcje wymagające fi
 - Definicje contestów w YAML z walidacją schematu, pól wymiany, zakresów, wzorców i reguł.
 - Każdy log to osobny plik SQLite zawierający QSO, definicje zawodów, ustawienia stacji i wymiany, makra CW/ESM oraz kopie używanych danych SCP, CTY i call history. **File → New log...** po wyborze zawodów pyta o nazwę i lokalizację pliku; **File → Open log...** (`Ctrl+O`) wybiera plik z dysku. Nazwa logu odpowiada nazwie pliku, bez automatycznie dopisywanej daty.
 - Logowanie QSO z walidacją callsign, dupe-checkiem, numeracją serial odtwarzaną z zapisanych wartości oraz edycją QSO. Opcjonalnie można zapisać dupe; taki kontakt ma 0 punktów i nie przyznaje mnożnika.
+- Po wczytaniu logu stan punktacji i indeks znaków są budowane z zapisanych QSO. Nowe, chronologicznie najpóźniejsze QSO rozszerza ten stan przyrostowo zamiast przeliczać całą historię; edycje i zmiany wymagające odtworzenia kolejności przebudowują go. W tabeli wyświetla się do 1000 najnowszych pasujących rekordów.
 - Oznaczanie QSO jako nieważnego i przywracanie go z menu kontekstowego. Rekord pozostaje w historii i synchronizacji; nieważne QSO nie wpływa na punktację, mnożniki ani eksport.
 - Podpowiedzi callsign z listy Super Check Partial, call history i zalogowanych QSO. Wyboru można dokonać klawiaturą; wpisywanie nie podmienia automatycznie tekstu pola.
 - Podsumowanie tempa w paśmie i emisji oraz wykres liczby QSO w przedziałach pięciominutowych za ostatnią godzinę.
@@ -19,7 +20,9 @@ Spis funkcji dostępnych w obecnej wersji Contest Logger. Funkcje wymagające fi
 - Wyszukiwanie logu po znaku lub wymianie oraz filtrowanie pasma, emisji i ważności QSO; domyślna kolejność chronologiczna pozostaje bez zmian, a tabela pokazuje do 1000 najnowszych pasujących rekordów.
 - Zachowanie wymian w ustrukturyzowanych polach SQLite, migracja starszych wpisów oraz fallback dla historycznych danych tekstowych.
 - Punktacja warunkowa przez `qso_point_rules` i wymagalność pól przez `required_when`.
-- Mnożniki `exchange`, `prefix`, `dxcc`, `country`, `cq_zone`, `itu_zone` i `continent`; dane CTY z `wl_cty.dat` pozwalają rozwiązywać kraj, DXCC, kontynent i strefy. Stan mnożników jest odtwarzany z logu i prezentowany w tabeli oraz podsumowaniu.
+- Ważenie mnożników zależnie od pasma przez `multiplier_band_weights` (np. profile WAE).
+- Widok Summary pokazuje osobne kolumny dla każdego mnożnika z definicji zawodów, gdy jest ich kilka (np. CQ Zone i DXCC w CQ WW); rozdzielenie obejmuje także sumy, górny pasek wyniku i podsumowania Rate. Nie zmienia zasad naliczania wyniku.
+- Mnożniki `exchange`, `exchange_prefix`, `prefix`, `dxcc` i `country`; `when` pozwala warunkować mnożnik na pasmo, emisję, wymianę lub metadane CTY, a `exclude` wyklucza encje DXCC/kraju. Dane CTY z `wl_cty.dat` dostarczają kraj, DXCC, kontynent i strefy do reguł punktacji i warunków. Stan mnożników jest odtwarzany z logu i prezentowany w tabeli oraz podsumowaniu.
 - Starterowe definicje contestów, m.in. CQ WW, CQ WPX, IARU HF, SP DX, WAG, ARRL DX, ARRL Sweepstakes CW/Phone, EU DX i EU HF Championship. Są to profile startowe, nie certyfikacja zgodności z każdą edycją regulaminu.
 
 ## Radio i formularze
@@ -58,7 +61,10 @@ Spis funkcji dostępnych w obecnej wersji Contest Logger. Funkcje wymagające fi
 - Lokalny audyt utworzenia, edycji, unieważnienia i usunięcia QSO. **Operating → Undo last QSO change** przywraca poprzedni stan jako nową wersję i wpis outboxa; ograniczenia opisuje [instrukcja użytkownika](docs/USER_GUIDE.md).
 - Układ operatorski z formularzami QSO, tabelą logu i panelami bandmapy, CW oraz informacji contestu; panele można zarządzać z menu, a ich układ jest zapamiętywany.
 - Dwa panele wejściowe dla SO2V/SO2R, obsługa klawiatury i wskaźniki dupe/mult.
+- **Opcje → Wygląd okien...** i menu kontekstowe otwierają wspólny edytor 16 paneli, niezależnie dla A/B. Kolory (także alfa), fonty 8–32 pkt i role Zaawansowane mają podgląd na żywo, Zastosuj/OK/Anuluj i reset roli/panelu/wszystkich. Preferencje są lokalne w QSettings, nie zmieniają danych QSO ani dokowania i pozostają po odświeżeniu danych oraz zmianie zawodów. Zmiana pliku logu zachowuje także roboczy podgląd otwartego edytora; preferencje nie trafiają do pliku logu. Geometria uwzględnia fonty, duże panele/formularze/CW można przewijać, etykiety osi bandmapy mają wspólny układ z hit-testingiem, a podpis Rate nie nakłada się na słupki. Zmiany zachowują fokus, dane pól, zaznaczenie i przewinięcie, bez ponownego naliczania punktów. Błąd zapisu nie zamyka edytora. Fonty 8/32 pkt, skala 100/150/200%, niezależność A/B w SO1R/SO2V/SO2R i CQ WW/IARU mają testy offscreen; pozostaje ręczny odbiór na Windows/Linux. Szczegóły: [instrukcja użytkownika](docs/USER_GUIDE.md#indywidualny-wygląd-paneli--stan-wdrożenia).
+- Oddzielne role kolorów znaczeniowych zachowują oznaczenia DUPE/NEW MULT, przekreślenie nieważnych QSO i kursywę zaliczonych spotów. Zaznaczenie ma własne kolory, także bez fokusu. Dla zmienionych par zwykłego tekstu program ostrzega o kontraście poniżej 4,5:1 z uwzględnieniem alfa; ostrzeżenie nie blokuje zastosowania ani zapisu.
 - Wybór języka English/Polski zapamiętywany w ustawieniach; napisy objęte katalogiem są aktualizowane od razu, bez restartu i odtwarzania okna. Nieprzetłumaczone teksty pozostają po angielsku.
+- **Pomoc → Podręcznik użytkownika** otwiera osadzoną instrukcję, niezależnie od kolejności siedmiu dokumentów na liście. Plan wyglądu, lista funkcji i TODO są dostępne offline, a odnośniki między nimi działają bez drzewa źródeł. Własne teksty modułu wyglądu mają kompletne polskie tłumaczenia; ręczny odbiór natywnych dialogów pozostaje osobną weryfikacją.
 
 ## Synchronizacja sieciowa i status stacji
 

@@ -1,4 +1,4 @@
-## Aktualna praca w sieci (2026-10-27)
+## Aktualna praca w sieci (stan na 2026-12-03)
 
 1. Na wszystkich komputerach otwórz log tego samego typu, z identyczną
    definicją zawodów YAML. Nazwy logów i początkowe UUID nie muszą być jednakowe.
@@ -65,8 +65,8 @@ Obowiązują instrukcje powyżej.
 
 ## Stan implementacji
 
-Stan poniżej opisuje kod dostępny w bieżącym worktree na 2026-10-20, a nie
-gotowość wydania. Bieżące zmiany pozostają niezacommitowane. Tryb Local jest
+Stan poniżej opisuje kod dostępny w repozytorium na 2026-12-03, a nie
+gotowość wydania. Tryb Local jest
 domyślny, Client i Host można uruchomić ręcznie lub przez jawnie włączony
 autostart. Import pełnego logu pozostaje dostępny na stacji Host. Synchronizacja
 nie jest gotowa do użycia w zawodach z powodu brakującego pełnego testu
@@ -77,7 +77,7 @@ walidowane centralnie według obsługiwanych reguł definicji contestu.
 |---|---|
 | NET-001 | Kontrakt awarii, retry, wersji protokołu i nieznanego logu opisany; część scenariuszy ma testy integracyjne, nie wszystkie scenariusze awarii są automatycznie odtwarzane. |
 | NET-002 | Polityki zatwierdzone; pule offline i pełna regułowa deduplikacja nie są wdrożone. Ręczne scalanie konfliktów jest dostępne w aplikacji. |
-| NET-003–004 | UUID, wersje QSO, lokalny outbox, konflikty i kursory wdrożone; baza ma schemat v17. |
+| NET-003–004 | UUID, wersje QSO, lokalny outbox, konflikty i kursory wdrożone; baza ma schemat v21. |
 | NET-005–006 | Headless centralny serwer i transakcyjne repozytorium zdarzeń/revizji wdrożone. |
 | NET-007 | Serwer TCP, API synchronizacji i rezerwacji seriali wdrożone. Bieżący tryb trusted rejestruje stację bez poświadczeń w zaufanej sieci i nadaje wszystkim klientom odczyt/zapis. Funkcje wymagające roli administratora z wariantu TLS/token nie są dostępne jako uprawnienia trusted. Centralny zapis przelicza punkty i stosuje `dupe_key`; reguły zależne od CTY wymagają centralnego `wl_cty.dat`. Powiadomienia `event_available` są wysyłane po commicie do klientów deklarujących capability; polling pozostaje ścieżką awaryjną. |
 | NET-008–009 | Synchronizacja przyrostowa, snapshoty oraz atomowe zapisy/edycje/usunięcia z outboxem wdrożone; podstawowe ręczne połączenie Client oraz decyzje konfliktu: przyjęcie serwera, ponowienie lokalnej edycji lub ręczne scalanie pól z kontrolą wersji i audytem. |
@@ -102,7 +102,7 @@ Proponuję więc centralny serwer jako jedyne źródło prawdy, z lokalną bazą
 
 Stan obecny loggera
 Aplikacja nadal obsługuje zwykłą pracę lokalną przez SQLite, a repozytorium
-zawiera transakcje, backup i migracje schematu (obecnie v17). Dostępny jest
+zawiera transakcje, backup i migracje schematu (obecnie v21). Dostępny jest
 headless `contest_logger_server` oraz jawnie uruchamiany Host w UI, oba z
 nieszyfrowanym TCP dla zaufanej sieci i oddzielnym centralnym SQLite. Aplikacja ma także klienta
 synchronizacji przyrostowej, hostowy import lokalnego logu i dołączanie Clienta
@@ -151,9 +151,10 @@ Interfejs operatora: konfiguracja hosta/klienta, status połączenia, licznik zm
 Testy awarii i obciążenia: kilka równoczesnych stacji, utrata odpowiedzi po commitcie, restart serwera/klienta, duplikaty, konflikt edycji i rezerwacje numerów.
 Kryterium gotowości powinno obejmować m.in. scenariusz „serwer zapisał QSO, ale klient nie dostał potwierdzenia” — po reconnectcie QSO musi istnieć dokładnie raz — oraz równoczesne rezerwacje, które nigdy nie zwracają tego samego numeru.
 
-Aktualizacja stanu: poniższy backlog pozostaje normatywnym opisem docelowych
-zachowań; tabela implementacji powyżej rozróżnia już dostępne części od
-pozostałych prac.
+Poniższy szczegółowy backlog jest historycznym zapisem planu synchronizacji.
+Jego propozycje TLS/tokenów i ról nie są bieżącą specyfikacją wdrożeniową.
+Aktualny tryb i jego ograniczenia opisuje tabela powyżej; pozostałe prace są
+zebrane w [TODO.md](TODO.md).
 
 ## Szczegółowy backlog implementacyjny
 
@@ -1071,7 +1072,7 @@ Dopiero potem można przeprowadzić pilotaż i wykonać pomiary NET-016.
 | P0 — poprawność danych | NET-007 | Zrealizowane dla reguł obsługiwanych przez YAML/ContestEngine: centralne punkty, `dupe_key` oraz jawny błąd przy brakujących danych CTY. Loader obsługuje callsign (wymagany), band i mode; brak wsparcia dla innych składników dupe pozostaje ograniczeniem formatu. |
 | P0 — odbiór i niezawodność | NET-014 | Testy pokrywają równoczesne edycje, restart klienta i serwera z trwałym outboxem, utratę odpowiedzi po commicie i idempotentny retry QSO/rezerwacji. Pozostają awarie na każdym kroku, aktywny transfer podczas restartu serwera i pełna weryfikacja replik po awariach. |
 | P1 — operacje sieciowe | NET-007/008 | Tworzenie logu i import historii w bieżącym trusted TCP wykonuje się lokalnie z GUI Host; endpointy admin-only są częścią wariantu TLS/token. Retencja zdarzeń, odzyskiwanie snapshotem i powiadomienia `event_available` są wdrożone. Polling pozostaje ścieżką awaryjną. |
-| P1 — numeracja | NET-010 | Administracyjna korekta niewykorzystanej rezerwacji z uzasadnieniem/audytem i widok stanu oczekującego/offline są wdrożone. Pula numerów offline jest świadomie wyłączona; nowy numer wymaga serwera, a żądanie może oczekiwać w trwałej kolejce. |
+| P1 — numeracja | NET-010 | Widok stanu oczekującego/offline i trwała kolejka żądań są wdrożone. Administracyjna korekta niewykorzystanej rezerwacji nie jest dostępna w bieżącym trusted TCP; pozostaje w zachowanej ścieżce TLS/token. Pula numerów offline jest świadomie wyłączona; nowy numer wymaga serwera. |
 | P1 — konfiguracja | NET-011 | Uproszczone GUI Client/Host oraz opt-in autostart są wdrożone. Bieżące GUI/CLI nie konfiguruje TLS, tokenów, dodatkowych CA ani hostowych poświadczeń; te elementy należą do zachowanego wariantu legacy TLS/token. |
 | P1 — obsługa konfliktów | NET-012 | Przyjęcie serwera, ponowienie lokalnej edycji i ręczne scalanie pól z audytem są dostępne; heartbeat i czas kontaktu są trwałe. |
 | P1 — adopcja logów | NET-013 | Dołączanie, tworzenie centralnego logu przez administratora, addytywne scalanie lokalnego logu i transfer historii seriali są wdrożone. Pozostają limity transferu (1000 rezerwacji na żądanie), ograniczenie scalania Client do własnych QSO i odbiór konfliktów/awarii w środowisku wielostacyjnym. |

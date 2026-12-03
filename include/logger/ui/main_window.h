@@ -18,7 +18,10 @@
 #include "logger/network/sync_server.h"
 #include "logger/network/n1mm_udp_broadcaster.h"
 #include "logger/radio/radio_service.h"
+#include "logger/ui/appearance_panel.h"
+#include "logger/ui/appearance_settings.h"
 
+#include <QByteArray>
 #include <QDateTime>
 #include <QHash>
 #include <QMainWindow>
@@ -30,6 +33,7 @@
 #include <functional>
 
 class QAction;
+class QMenu;
 class QComboBox;
 class QLabel;
 class QLineEdit;
@@ -53,6 +57,7 @@ namespace logger {
 
 struct NewLogContestOption;
 class OnlineScorePublisher;
+class AppearanceDialog;
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
@@ -61,6 +66,11 @@ public:
     explicit MainWindow(SqliteRepository &repository, QWidget *parent = nullptr,
                         QNetworkAccessManager *onlineScoreNetwork = nullptr);
 
+    const QVector<AppearancePanel> &appearancePanels() const;
+    bool applyAppearanceOverrides(const AppearanceOverrides &overrides, QString &error);
+    QStringList appearanceWarnings() const;
+    const AppearanceOverrides &appearanceOverrides() const;
+
 protected:
     void closeEvent(QCloseEvent *event) override;
     void changeEvent(QEvent *event) override;
@@ -68,6 +78,7 @@ protected:
 
 private slots:
     void configureOperator();
+    void configureAppearance(const QString &panelId = {});
     void configureOperatorCallsign();
     void configureFunctionKeys();
     void configureEsmMessages();
@@ -136,6 +147,7 @@ private slots:
     void reserveSerialForVfo(int vfo);
     void cancelSerialForVfo(int vfo);
     void updateDupeIndicatorForVfo(int vfo);
+    void refreshWorkedBandAppearance(int vfo);
     void updateRadioSnapshotForRadio(int radio, const logger::RadioSnapshot &snapshot);
 
 private:
@@ -191,6 +203,13 @@ private:
     void applyDefaultDockLayout();
     void restoreWindowLayout();
     void saveWindowLayout();
+    void registerAppearancePanels();
+    void loadWindowAppearance();
+    void addAppearanceAction(QMenu *menu, const QString &panelId);
+    void bindAppearanceContextMenu(QWidget *widget, const QString &panelId);
+    void applyPanelAppearance(const AppearancePanel &panel,
+                              const ResolvedPanelAppearance *previous = nullptr);
+    const ResolvedPanelAppearance &panelAppearance(const char *id) const;
     QDockWidget *createPaneDock(const QString &title, const QString &objectName,
                                 QWidget *content);
     int currentEntryContext() const;
@@ -198,6 +217,7 @@ private:
     void refreshCheckWindows();
     void refreshNeededSummary();
     void refreshScoreSummary();
+    QStringList scoreMultiplierLabels() const;
     void publishOnlineScore();
     void sendOnlineScoreSnapshot();
     void setOnlineScoreStatus(const QString &message, int retrySeconds = 0);
@@ -223,9 +243,13 @@ private:
                             const QString &fallback, bool sent) const;
     const ContestDefinition *activeDefinition() const;
 
-    void updateBandmapColumnWidths();
+    void updateBandmapColumnWidths(QTableWidget *changed = nullptr);
 
     SqliteRepository &m_repository;
+    QVector<AppearancePanel> m_appearancePanels;
+    AppearanceOverrides m_appearanceOverrides;
+    QPointer<AppearanceDialog> m_appearanceDialog;
+    QMap<QString, ResolvedPanelAppearance> m_resolvedAppearance;
     std::function<void()> m_retranslateUi;
     N1mmUdpBroadcaster m_n1mmBroadcaster;
     OnlineScorePublisher *m_onlineScorePublisher = nullptr;
@@ -377,6 +401,7 @@ private:
     quint64 m_cwEnqueuedRequests = 0;
     int m_cwWpm = 25;
     QLabel *m_cwStatusLabel = nullptr;
+    QByteArray m_defaultDockState;
     QDockWidget *m_bandmapDock = nullptr;
     QDockWidget *m_radioABandmapDock = nullptr;
     QDockWidget *m_contestInfoDock = nullptr;
