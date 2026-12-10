@@ -66,6 +66,7 @@ public:
     qint64 currentRevision() const;
     QString contestDefinitionYaml() const;
     bool isReadOnly() const;
+    bool supportsTxLease() const;
     void setLastAppliedRevision(qint64 revision);
     bool startSynchronization(SqliteRepository &repository,
                               QString *error = nullptr);
@@ -87,6 +88,8 @@ public slots:
     QString getChanges(qint64 afterRevision, int limit = 500);
     QString acknowledgeRevision(qint64 revision);
     QString getStatus();
+    QString acquireTx(const QString &band);
+    QString releaseTx(const QString &band);
     QString checkConsistency();
     void setStationIdentity(const QString &stationCallsign, const QString &operatorName);
     void setOperatingState(const QString &band, const QString &mode);
@@ -178,6 +181,7 @@ private:
     bool m_readOnly = false;
     bool m_stationIdentitySupported = false;
     bool m_operatingStateSupported = false;
+    bool m_txLeaseSupported = false;
     bool m_trustedNetworkSupported = false;
     int m_outboxBatchSize = 16;
     int m_manualUploadedOperations = 0;

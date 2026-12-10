@@ -23,6 +23,7 @@
 #include <QActionGroup>
 #include <QApplication>
 #include <QDateTime>
+#include <QDeadlineTimer>
 #include <QDebug>
 #include <QDateTimeEdit>
 #include <QDir>
@@ -50,6 +51,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QEvent>
+#include <QEventLoop>
 #include <QFormLayout>
 #include <QFont>
 #include <QGroupBox>
@@ -3212,6 +3214,13 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
                 this, [this, vfo] { updateDupeIndicatorForVfo(vfo); });
         connect(m_bandSelectors[vfo], &QComboBox::currentTextChanged,
                 this, [this, vfo] {
+                    if (m_txLeaseContexts.contains(vfo)
+                        && m_bandSelectors[vfo]->currentText().trimmed().toUpper()
+                            != m_txLeaseBand) {
+                        invalidateCwPermission();
+                        stopAutoCq();
+                        showOperatorMessage(tr("Band changed; pending CW messages cancelled."), true);
+                    }
                     updateDupeIndicatorForVfo(vfo);
                     updateEntryHeaders();
                     updateSerialFields();
@@ -3229,6 +3238,11 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
                     if (m_modeSelectors[vfo]->currentText().compare(
                             QStringLiteral("CW"), Qt::CaseInsensitive) != 0) {
                         stopAutoCq();
+                        if (m_txLeaseContexts.contains(vfo)) {
+                            invalidateCwPermission();
+                            showOperatorMessage(
+                                tr("Mode changed; pending CW messages cancelled."), true);
+                        }
                     }
                     updateDupeIndicatorForVfo(vfo);
                     updateSentReportForMode(vfo);
@@ -4336,6 +4350,7 @@ void MainWindow::autoStartHostServer()
     m_hostRepository->setCtyPrefixes(m_ctyPrefixes);
     m_hostServer = std::move(server);
     m_networkLogId = log->id;
+    m_cwKeyerController.setTransmissionDeadline(0);
     connect(m_hostServer.get(), &SyncServer::logChanged,
             this, &MainWindow::refreshRecentQsos);
     if (m_hostModeAction != nullptr) {
@@ -5015,9 +5030,13 @@ void MainWindow::configureHostMode()
 {
     QString error;
     if (m_hostServer) {
+        if (!m_txLeaseBand.isEmpty()) {
+            invalidateCwPermission();
+        }
         m_hostServer->close();
         m_hostServer.reset();
         m_hostRepository.reset();
+        m_networkLogId = 0;
         m_repository.setHostedLog(QString());
         m_hostModeAction->setText(tr("Start/stop network server..."));
         m_hostImportAction->setEnabled(false);
@@ -5357,6 +5376,11 @@ void MainWindow::manageQtc()
 
 void MainWindow::configureHostModeStart()
 {
+    if (m_cwStatus.transmitting || m_cwStatus.queuedMessages != 0
+        || m_cwStatus.processedEnqueues != m_cwEnqueuedRequests) {
+        showOperatorMessage(tr("Finish CW before starting network operation."), true);
+        return;
+    }
     QString error;
     QSettings settings;
     QDialog dialog(this);
@@ -5403,6 +5427,11 @@ void MainWindow::configureHostModeStart()
     layout->addWidget(buttons);
 
     if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    if (m_cwStatus.transmitting || m_cwStatus.queuedMessages != 0
+        || m_cwStatus.processedEnqueues != m_cwEnqueuedRequests) {
+        showOperatorMessage(tr("Finish CW before starting network operation."), true);
         return;
     }
     const QString bindAddress = address->text().trimmed();
@@ -5455,6 +5484,7 @@ void MainWindow::configureHostModeStart()
     m_hostRepository->setCtyPrefixes(m_ctyPrefixes);
     m_hostServer = std::move(server);
     m_networkLogId = log->id;
+    m_cwKeyerController.setTransmissionDeadline(0);
     connect(m_hostServer.get(), &SyncServer::logChanged,
             this, &MainWindow::refreshRecentQsos);
     m_hostModeAction->setText(tr("Stop hosted central server"));
@@ -6029,6 +6059,11 @@ void MainWindow::configureClientConnection(bool automatic)
         QMessageBox::critical(this, tr("Unable to enable synchronization"), error);
         return;
     }
+    if (m_cwStatus.transmitting || m_cwStatus.queuedMessages != 0
+        || m_cwStatus.processedEnqueues != m_cwEnqueuedRequests) {
+        showOperatorMessage(tr("Finish CW before starting network operation."), true);
+        return;
+    }
     m_joiningRemoteLog = dialog.joinRemote();
     m_creatingRemoteLog = dialog.createRemote();
     m_mergingRemoteLog = false;
@@ -6042,6 +6077,7 @@ void MainWindow::configureClientConnection(bool automatic)
     if (!m_syncClient) {
         m_syncClient = std::make_unique<SyncClient>();
         m_networkLogId = active ? active->id : 0;
+        m_cwKeyerController.setTransmissionDeadline(0);
         connect(m_syncClient.get(), &SyncClient::logBound, this,
                 [this](const QString &uuid) {
                     QSettings settings;
@@ -6084,6 +6120,11 @@ void MainWindow::configureClientConnection(bool automatic)
                 });
         connect(m_syncClient.get(), &SyncClient::stateChanged,
                 this, [this](SyncClient::State state, const QString &message) {
+                    if (state != SyncClient::State::Ready && !m_txLeaseBand.isEmpty()) {
+                        invalidateCwPermission();
+                        showOperatorMessage(
+                            tr("TX permission lost; pending CW messages cancelled."), true);
+                    }
                     if (state == SyncClient::State::Ready) {
                         recordNetworkContact();
                         updateNetworkOperatingState();
@@ -7211,6 +7252,9 @@ void MainWindow::completeRemoteLogMerge()
 
 void MainWindow::disconnectNetworkConnection()
 {
+    if (!m_txLeaseBand.isEmpty()) {
+        invalidateCwPermission();
+    }
     m_networkLogId = 0;
     if (m_hostServer) {
         configureHostMode();
@@ -8821,6 +8865,155 @@ int MainWindow::cwRadioForContext(int context) const
         ? qBound(0, context, 1) : m_activeRadioSelector->currentData().toInt();
 }
 
+bool MainWindow::acquireCwPermission(const QString &band, QString *problem)
+{
+    const auto fail = [problem](const QString &message) {
+        if (problem) {
+            *problem = message;
+        }
+        return false;
+    };
+    if (m_networkLogId == 0) {
+        m_cwKeyerController.setTransmissionDeadline(-1);
+        return true;
+    }
+    if (band.trimmed().isEmpty()) {
+        return fail(tr("Select a band before requesting TX permission."));
+    }
+    if (m_txRequestInProgress) {
+        return fail(tr("A TX permission request is already in progress."));
+    }
+    if (!m_txLeaseBand.isEmpty() && m_txLeaseBand != band) {
+        return fail(tr("Finish CW on %1 before transmitting on another band.")
+                        .arg(m_txLeaseBand));
+    }
+
+    const qint64 started = QDeadlineTimer::current().deadline();
+    QString blocker;
+    bool granted = false;
+    if (m_hostServer) {
+        granted = m_hostServer->acquireHostTx(band, &blocker);
+    } else {
+        QPointer<SyncClient> client = m_syncClient.get();
+        if (!client || client->state() != SyncClient::State::Ready
+            || !client->supportsTxLease()) {
+            return fail(tr("TX unavailable: server is disconnected or does not support TX coordination."));
+        }
+        m_txRequestInProgress = true;
+        QEventLoop loop;
+        QTimer timeout;
+        timeout.setSingleShot(true);
+        connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
+        const QString requestId = client->acquireTx(band);
+        if (requestId.isEmpty()) {
+            m_txRequestInProgress = false;
+            return fail(tr("Could not request TX permission."));
+        }
+        connect(client, &SyncClient::responseReceived, &loop,
+                [&](const QString &id, const QString &type, const QJsonObject &payload) {
+            if (id != requestId) {
+                return;
+            }
+            if (type == QStringLiteral("tx_lease")
+                && payload.value(QStringLiteral("granted")).isBool()
+                && payload.value(QStringLiteral("blocking_station")).isString()
+                && payload.value(QStringLiteral("lease_ms")).toInt() == 10000) {
+                granted = payload.value(QStringLiteral("granted")).toBool();
+                blocker = payload.value(QStringLiteral("blocking_station")).toString();
+            }
+            loop.quit();
+        });
+        connect(client, &SyncClient::requestFailed, &loop,
+                [&](const QString &id, const QString &, const QString &, bool) {
+            if (id == requestId) {
+                loop.quit();
+            }
+        });
+        connect(client, &SyncClient::stateChanged, &loop,
+                [&](SyncClient::State state, const QString &) {
+            if (state != SyncClient::State::Ready) {
+                loop.quit();
+            }
+        });
+        connect(client, &QObject::destroyed, &loop, &QEventLoop::quit);
+        timeout.start(2000);
+        loop.exec(QEventLoop::ExcludeUserInputEvents);
+        m_txRequestInProgress = false;
+        if (!client || client != m_syncClient.get()
+            || client->state() != SyncClient::State::Ready
+            || m_networkLogId == 0) {
+            granted = false;
+        }
+    }
+    const qint64 deadline = started + 7000;
+    if (!granted || QDeadlineTimer::current().deadline() >= deadline) {
+        if (!blocker.isEmpty()) {
+            return fail(tr("TX blocked by station %1 on %2.").arg(blocker, band));
+        }
+        return fail(tr("TX permission not confirmed; the server may be recovering or unavailable."));
+    }
+    m_txLeaseBand = band;
+    m_cwKeyerController.setTransmissionDeadline(deadline);
+    if (!m_txLeaseTimer) {
+        m_txLeaseTimer = new QTimer(this);
+        m_txLeaseTimer->setInterval(2000);
+        connect(m_txLeaseTimer, &QTimer::timeout, this, [this] {
+            const QString band = m_txLeaseBand;
+            if (band.isEmpty() || m_txRequestInProgress) {
+                return;
+            }
+            QString problem;
+            if (!acquireCwPermission(band, &problem)) {
+                invalidateCwPermission();
+                stopAutoCq();
+                showOperatorMessage(problem, true);
+            } else if (m_cwStatus.processedEnqueues == m_cwEnqueuedRequests
+                       && !m_cwStatus.transmitting && m_cwStatus.queuedMessages == 0) {
+                if (m_cwStatus.state == ConnectionState::Connected
+                    && m_cwStatus.error.isEmpty() && !m_cwStatus.completionTimedOut) {
+                    releaseCwPermission();
+                } else {
+                    invalidateCwPermission();
+                }
+            }
+        });
+    }
+    m_txLeaseTimer->start();
+    return true;
+}
+
+void MainWindow::invalidateCwPermission()
+{
+    m_cwKeyerController.setTransmissionDeadline(0);
+    m_cwKeyerController.discardPendingMessages();
+    if (m_txLeaseTimer) {
+        m_txLeaseTimer->stop();
+    }
+    m_txLeaseBand.clear();
+    m_txLeaseContexts.clear();
+}
+
+void MainWindow::releaseCwPermission()
+{
+    const QString band = m_txLeaseBand;
+    if (band.isEmpty()) {
+        return;
+    }
+    m_cwKeyerController.setTransmissionDeadline(0);
+    if (m_txLeaseTimer) {
+        m_txLeaseTimer->stop();
+    }
+    m_txLeaseBand.clear();
+    m_txLeaseContexts.clear();
+    if (m_hostServer) {
+        m_hostServer->releaseHostTx(band);
+    } else if (m_syncClient) {
+        if (m_syncClient->releaseTx(band).isEmpty()) {
+            qWarning() << "Unable to release TX lease; it will expire on the server.";
+        }
+    }
+}
+
 bool MainWindow::prepareCwTransmission(int context, QString *problem)
 {
     if (m_modeSelectors[context]->currentText().compare(
@@ -8867,6 +9060,27 @@ bool MainWindow::prepareCwTransmission(int context, QString *problem)
                           "a Hamlib keyer for VFO B transmission.");
         }
         return false;
+    }
+    const QString band = m_bandSelectors[context]->currentText().trimmed().toUpper();
+    if (!acquireCwPermission(band, problem)) {
+        if (!m_txLeaseBand.isEmpty() && m_txLeaseBand == band) {
+            invalidateCwPermission();
+        }
+        return false;
+    }
+    if (band != m_bandSelectors[context]->currentText().trimmed().toUpper()
+        || radio != cwRadioForContext(context)
+        || transmitVfo != qBound(0, m_radioSnapshots[radio].focusVfo, 1)
+        || m_modeSelectors[context]->currentText().compare(
+               QStringLiteral("CW"), Qt::CaseInsensitive) != 0) {
+        invalidateCwPermission();
+        if (problem) {
+            *problem = tr("Radio or band changed while requesting TX permission.");
+        }
+        return false;
+    }
+    if (m_networkLogId != 0) {
+        m_txLeaseContexts.insert(context);
     }
     return true;
 }
@@ -9307,6 +9521,16 @@ void MainWindow::setCwWpm(int wpm)
 void MainWindow::updateCwStatus(const CwKeyerStatus &status)
 {
     m_cwStatus = status;
+    if (!m_txRequestInProgress && !m_txLeaseBand.isEmpty()
+        && status.processedEnqueues == m_cwEnqueuedRequests
+        && !status.transmitting && status.queuedMessages == 0) {
+        if (status.error.isEmpty() && !status.completionTimedOut
+            && status.state == ConnectionState::Connected) {
+            releaseCwPermission();
+        } else {
+            invalidateCwPermission();
+        }
+    }
     QString state;
     switch (status.state) {
     case ConnectionState::Disconnected: state = tr("Disconnected"); break;
@@ -9724,7 +9948,7 @@ void MainWindow::openLog()
 {
     QFileDialog dialog(this, tr("Open log"));
     dialog.setObjectName(QStringLiteral("openLogFileDialog"));
-    dialog.setNameFilter(tr("Log databases (*.sqlite);;All files (*)"));
+    dialog.setNameFilter(tr("Log databases (*.lcl *.sqlite);;All files (*)"));
     dialog.setFileMode(QFileDialog::ExistingFile);
     dialog.setDirectory(QSettings().value(QStringLiteral("session/logDirectory"),
                                           QDir::homePath()).toString());
@@ -9758,12 +9982,12 @@ QString MainWindow::chooseNewLogPath(const QString &name)
     QFileDialog dialog(this, tr("Save new log"));
     dialog.setObjectName(QStringLiteral("newLogFileDialog"));
     dialog.setAcceptMode(QFileDialog::AcceptSave);
-    dialog.setNameFilter(tr("Log databases (*.sqlite)"));
-    dialog.setDefaultSuffix(QStringLiteral("sqlite"));
+    dialog.setNameFilter(tr("Log databases (*.lcl)"));
+    dialog.setDefaultSuffix(QStringLiteral("lcl"));
     dialog.setOption(QFileDialog::DontConfirmOverwrite);
     dialog.setDirectory(QSettings().value(QStringLiteral("session/logDirectory"),
                                           QDir::homePath()).toString());
-    dialog.selectFile(safeName + QStringLiteral(".sqlite"));
+    dialog.selectFile(safeName + QStringLiteral(".lcl"));
     return dialog.exec() == QDialog::Accepted ? dialog.selectedFiles().first() : QString();
 }
 

@@ -7,6 +7,7 @@
 
 #include <QSignalSpy>
 #include <QElapsedTimer>
+#include <QDeadlineTimer>
 #include <QProcess>
 #include <QNetworkDatagram>
 #include <QStandardPaths>
@@ -33,6 +34,7 @@ private slots:
     void estimatedPacingIsReportedWithoutCompletionSupport();
     void missingCompletionStopsQueueAndWarns();
     void abortClearsPendingCompletion();
+    void expiredPermissionStopsQueuedMessages();
     void cwdaemonPacesQueueByUdpReply();
     void cwdaemonWithoutReplyTimesOutAndAborts();
     void detectsHamlibModelWithoutCwSupport();
@@ -51,6 +53,49 @@ void CwKeyerTest::expandsCwMacrosCaseInsensitively()
     QCOMPARE(logger::expandCwMacros(
                  QStringLiteral("{call} {NR} {operator} {WPM} {UNKNOWN}"), values),
              QStringLiteral("W1AW 007 Ada 28 {UNKNOWN}"));
+}
+
+void CwKeyerTest::expiredPermissionStopsQueuedMessages()
+{
+    QUdpSocket receiver;
+    QVERIFY(receiver.bind(QHostAddress::LocalHost, 0));
+    logger::CwKeyerController controller;
+    QSignalSpy statuses(&controller, &logger::CwKeyerController::statusChanged);
+    logger::CwKeyerConfig config;
+    config.type = logger::CwKeyerType::Cwdaemon;
+    config.port = receiver.localPort();
+    controller.connectKeyer(config);
+    QTRY_VERIFY(receiver.hasPendingDatagrams());
+    receiver.receiveDatagram();
+    QTRY_VERIFY(!statuses.isEmpty()
+                && qvariant_cast<logger::CwKeyerStatus>(statuses.last().first()).state
+                       == logger::ConnectionState::Connected);
+
+    controller.setTransmissionDeadline(QDeadlineTimer::current().deadline() + 200);
+    controller.enqueueMessage(QStringLiteral("FIRST"));
+    QTRY_VERIFY(receiver.hasPendingDatagrams());
+    const auto completionRequest = receiver.receiveDatagram();
+    QTRY_VERIFY(receiver.hasPendingDatagrams());
+    QCOMPARE(receiver.receiveDatagram().data(), QByteArray("FIRST"));
+    controller.enqueueMessage(QStringLiteral("SECOND"));
+    QTRY_COMPARE(qvariant_cast<logger::CwKeyerStatus>(statuses.last().first()).queuedMessages, 1);
+    QTest::qWait(250);
+    receiver.writeDatagram(QByteArray("h1\r\n"), completionRequest.senderAddress(),
+                           completionRequest.senderPort());
+    QTRY_VERIFY(!qvariant_cast<logger::CwKeyerStatus>(statuses.last().first()).transmitting);
+    QTest::qWait(100);
+    QVERIFY(!receiver.hasPendingDatagrams());
+    QVERIFY(qvariant_cast<logger::CwKeyerStatus>(statuses.last().first())
+                .message.contains(QStringLiteral("permission expired")));
+
+    controller.setTransmissionDeadline(0);
+    controller.enqueueMessage(QStringLiteral("STALE"));
+    controller.setTransmissionDeadline(QDeadlineTimer::current().deadline() + 5000);
+    controller.enqueueMessage(QStringLiteral("FRESH"));
+    QTRY_VERIFY(receiver.hasPendingDatagrams());
+    QCOMPARE(receiver.receiveDatagram().data(), QByteArray("\x1b" "h2"));
+    QTRY_VERIFY(receiver.hasPendingDatagrams());
+    QCOMPARE(receiver.receiveDatagram().data(), QByteArray("FRESH"));
 }
 
 void CwKeyerTest::mockKeyerQueuesAndAborts()

@@ -55,7 +55,8 @@ są odtwarzane przy uruchomieniu; istniejące pliki nie są nadpisywane.
 Każdy log jest osobnym plikiem SQLite w lokalizacji wybranej przez użytkownika.
 **File → New log…** po wyborze zawodów otwiera okno zapisu pliku, a
 **File → Open log…** (`Ctrl+O`) wybiera plik z dysku. Nazwa logu odpowiada nazwie
-pliku bez rozszerzenia `.sqlite`; data nie jest dopisywana automatycznie.
+pliku bez rozszerzenia `.lcl`; data nie jest dopisywana automatycznie. Istniejące
+logi `.sqlite` nadal można otwierać.
 Plik zawiera QSO, definicje YAML, dane stacji, wymianę, makra CW/ESM oraz kopie
 używanych list SCP, call history i CTY. Nie wymaga oryginalnych plików pomocniczych.
 Porty CAT, konfiguracja urządzeń, sieci i wygląd okien pozostają lokalne.
@@ -159,6 +160,12 @@ kontynentu i stref CQ/ITU.
   Łączności i zmiany są synchronizowane automatycznie, a panel stacji pokazuje
   serwer i klientów. Połączenia używają TCP bez TLS i logowania.
   Każda stacja ma własną bazę SQLite; nie współdziel pliku bazy przez sieć.
+- W pracy sieciowej nadawanie CW z loggera wymaga zgody serwera na pasmo;
+  odmowa wskazuje blokującą stację. Po utracie połączenia bieżący komunikat
+  może się dokończyć, ale kolejka jest anulowana. Jest to koordynacja
+  programowa, nie sprzętowy interlock: ręczne PTT, inne programy i starsi
+  klienci mogą ją ominąć. Szczegóły i ograniczenia:
+  [koordynacja nadawania CW](docs/USER_GUIDE.md#koordynacja-nadawania-cw).
 
 Trusted TCP nie szyfruje ruchu i nie uwierzytelnia klientów. Każda stacja,
 która może połączyć się z serwerem, otrzymuje dostęp do odczytu i zapisu;

@@ -655,6 +655,29 @@ QString SyncClient::sendRequest(
     return requestId;
 }
 
+bool SyncClient::supportsTxLease() const
+{
+    return m_txLeaseSupported;
+}
+
+QString SyncClient::acquireTx(const QString &band)
+{
+    if (m_state != State::Ready || !m_txLeaseSupported || band.trimmed().isEmpty()) {
+        return {};
+    }
+    return sendRequest(QStringLiteral("acquire_tx"),
+                       {{QStringLiteral("band"), band}});
+}
+
+QString SyncClient::releaseTx(const QString &band)
+{
+    if (m_state != State::Ready || !m_txLeaseSupported || band.trimmed().isEmpty()) {
+        return {};
+    }
+    return sendRequest(QStringLiteral("release_tx"),
+                       {{QStringLiteral("band"), band}});
+}
+
 void SyncClient::beginHandshake()
 {
     setState(State::Handshaking, tr("Negotiating synchronization protocol."));
@@ -668,6 +691,7 @@ void SyncClient::beginHandshake()
             QStringLiteral("event_notifications"),
             QStringLiteral("station_identity"),
             QStringLiteral("operating_state"),
+            QStringLiteral("tx_lease"),
             QStringLiteral("get_status"), QStringLiteral("list_logs"),
             QStringLiteral("create_log"),
             QStringLiteral("import_serial_reservations"),
@@ -937,6 +961,8 @@ void SyncClient::processResponse(const QJsonObject &message)
                 .toArray().contains(QStringLiteral("station_identity"));
             m_operatingStateSupported = payload.value(QStringLiteral("capabilities"))
                 .toArray().contains(QStringLiteral("operating_state"));
+            m_txLeaseSupported = payload.value(QStringLiteral("capabilities"))
+                .toArray().contains(QStringLiteral("tx_lease"));
             m_trustedNetworkSupported = payload.value(QStringLiteral("capabilities"))
                 .toArray().contains(QStringLiteral("trusted_network"));
             if (m_configuration.trustedNetworkMode && !m_trustedNetworkSupported) {

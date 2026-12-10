@@ -174,6 +174,7 @@ private slots:
     void exportsStoredFrequencyAndPointsInDiagnostics();
     void cabrilloExportOffersManualScpSubmission();
     void networkStatusListsConnectedStations();
+    void networkTxWaitsForPermissionAndStopsQueueOnDisconnect();
     void dxClusterDialogSelectsDirectoryOrCustomServer();
     void dxClusterConnectionsPersistAndRestore();
     void radioConfigDialogPersistsHamlibAndCatTimingOptions();
@@ -1207,6 +1208,70 @@ void MainWindowUiTest::networkStatusListsConnectedStations()
     reopenedSelector->setCurrentIndex(
         (reopenedSelector->currentIndex() + 1) % reopenedSelector->count());
     QTRY_COMPARE(server.connectedStations(log->logUuid).size(), 2);
+}
+
+void MainWindowUiTest::networkTxWaitsForPermissionAndStopsQueueOnDisconnect()
+{
+    auto *selector = m_window->findChild<QComboBox *>(QStringLiteral("contestSelector"));
+    QString error;
+    const auto logs = m_repository->contests(&error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto log = std::find_if(logs.cbegin(), logs.cend(), [selector](const Contest &item) {
+        return item.id == selector->currentData().toLongLong();
+    });
+    QVERIFY(log != logs.cend());
+    const QString yaml = m_repository->contestDefinitionYaml(log->id, &error);
+    ContestDefinition definition;
+    QVERIFY2(ContestDefinitionLoader().loadText(
+        yaml, QStringLiteral("UI TX test"), definition, &error), qPrintable(error));
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    CentralRepository central;
+    QVERIFY2(central.initialize(directory.path(), &error), qPrintable(error));
+    QVERIFY2(central.createLog(definition, yaml, *log, &error) > 0, qPrintable(error));
+    SyncServer server(central);
+    QVERIFY2(server.hostOpenLog(log->logUuid, QStringLiteral("HOST"), &error),
+             qPrintable(error));
+    QVERIFY2(server.listenTrustedNetwork(QStringLiteral("127.0.0.1"), 0, 4, &error),
+             qPrintable(error));
+
+    runWhenModalAppears([&](QDialog *dialog) {
+        dialog->findChild<QLineEdit *>(QStringLiteral("syncServerHost"))
+            ->setText(QStringLiteral("127.0.0.1"));
+        dialog->findChild<QSpinBox *>(QStringLiteral("syncServerPort"))
+            ->setValue(server.serverPort());
+        auto *logSelector = dialog->findChild<QComboBox *>(QStringLiteral("syncLogSelector"));
+        logSelector->setCurrentIndex(logSelector->findData(log->logUuid));
+        dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
+    });
+    QVERIFY(QMetaObject::invokeMethod(m_window.get(), "configureClientConnection",
+                                      Qt::DirectConnection));
+    QTRY_COMPARE(server.connectedStations(log->logUuid).size(), 2);
+    QSettings settings;
+    settings.setValue(QStringLiteral("cw/type"), static_cast<int>(CwKeyerType::Mock));
+    settings.setValue(QStringLiteral("cw/radioIndex"), 0);
+    m_window->findChild<QAction *>(QStringLiteral("reconnectCwKeyerAction"))->trigger();
+    auto *cwStatus = m_window->findChild<QLabel *>(QStringLiteral("cwKeyerStatus"));
+    QTRY_VERIFY(cwStatus->text().contains(QStringLiteral("CW: Ready")));
+    auto *button = m_window->findChild<QPushButton *>(QStringLiteral("functionKey1"));
+    QVERIFY(button);
+    QTest::qWait(10100);
+    QString blocker;
+    QVERIFY(server.acquireHostTx(QStringLiteral("40m"), &blocker));
+    button->click();
+    QVERIFY(message().contains(QStringLiteral("HOST")));
+    QVERIFY(!cwStatus->text().contains(QStringLiteral("Sending CW.")));
+
+    server.releaseHostTx(QStringLiteral("40m"));
+    button->click();
+    QTRY_VERIFY(cwStatus->text().contains(QStringLiteral("Sending CW.")));
+    button->click();
+    QTRY_VERIFY(cwStatus->text().contains(QStringLiteral("queue 1")));
+    server.close();
+    QTRY_VERIFY(cwStatus->text().contains(QStringLiteral("queue 0")));
+    QVERIFY(cwStatus->text().contains(QStringLiteral("TX VFO")));
+    button->click();
+    QVERIFY(message().contains(QStringLiteral("TX unavailable")));
 }
 
 void MainWindowUiTest::dxClusterDialogSelectsDirectoryOrCustomServer()
@@ -5067,7 +5132,7 @@ void MainWindowUiTest::newLogActionCreatesLogWithStationCallsign()
     bool dialogSeen = false;
     const QString fileName = QStringLiteral("SN9X CQ WW DX Contest");
     const QString filePath = m_dataDir.filePath(m_connectionName + QLatin1Char('-') + fileName
-                                               + QStringLiteral(".sqlite"));
+                                               + QStringLiteral(".lcl"));
     runWhenModalAppears([this, &dialogSeen, filePath](QDialog *dialog) {
         auto *newLog = qobject_cast<NewLogDialog *>(dialog);
         if (newLog == nullptr) {
@@ -5091,7 +5156,10 @@ void MainWindowUiTest::newLogActionCreatesLogWithStationCallsign()
             auto *fileDialog = qobject_cast<QFileDialog *>(picker);
             QVERIFY(fileDialog != nullptr);
             QCOMPARE(fileDialog->objectName(), QStringLiteral("newLogFileDialog"));
-            fileDialog->findChild<QLineEdit *>(QStringLiteral("fileNameEdit"))->setText(filePath);
+            QCOMPARE(fileDialog->defaultSuffix(), QStringLiteral("lcl"));
+            QVERIFY(fileDialog->selectedFiles().first().endsWith(QStringLiteral(".lcl")));
+            fileDialog->findChild<QLineEdit *>(QStringLiteral("fileNameEdit"))
+                ->setText(filePath.left(filePath.size() - 4));
             QMetaObject::invokeMethod(fileDialog, "accept", Qt::DirectConnection);
         });
         dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
@@ -5102,6 +5170,9 @@ void MainWindowUiTest::newLogActionCreatesLogWithStationCallsign()
     auto *selector = m_window->findChild<QComboBox *>(QStringLiteral("contestSelector"));
     QCOMPARE(selector->currentText(), QFileInfo(filePath).completeBaseName());
     QCOMPARE(m_repository->databasePath(), filePath);
+    QFile logFile(filePath);
+    QVERIFY(logFile.open(QIODevice::ReadOnly));
+    QCOMPARE(logFile.read(16), QByteArray("SQLite format 3\0", 16));
     QVERIFY(m_repository->isStandaloneLog());
     QCOMPARE(m_repository->contests().size(), 1);
     QCOMPARE(m_repository->contests().first().stationCallsign, QStringLiteral("SN9X"));
@@ -5132,7 +5203,7 @@ void MainWindowUiTest::openLogActionOpensIndependentFile()
     QString error;
     QVERIFY2(ContestDefinitionLoader().loadText(yaml, {}, definition, &error),
              qPrintable(error));
-    const QString filePath = m_dataDir.filePath(m_connectionName + QStringLiteral("-opened.sqlite"));
+    const QString filePath = m_dataDir.filePath(m_connectionName + QStringLiteral("-opened.lcl"));
     {
         SqliteRepository candidate{QSqlDatabase()};
         Contest log;
@@ -5153,6 +5224,8 @@ void MainWindowUiTest::openLogActionOpensIndependentFile()
         dialogSeen = true;
         auto *picker = qobject_cast<QFileDialog *>(dialog);
         QVERIFY(picker != nullptr);
+        QVERIFY(picker->nameFilters().first().contains(QStringLiteral("*.lcl")));
+        QVERIFY(picker->nameFilters().first().contains(QStringLiteral("*.sqlite")));
         picker->findChild<QLineEdit *>(QStringLiteral("fileNameEdit"))->setText(filePath);
         QMetaObject::invokeMethod(picker, "accept", Qt::DirectConnection);
     });

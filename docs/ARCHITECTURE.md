@@ -54,6 +54,23 @@ uruchamiany z GUI są oddzielnymi trybami pracy; nie należy uruchamiać ich
 równocześnie na tym samym katalogu danych. W trybie lokalnym synchronizacja
 sieciowa nie jest wymagana.
 
+## Koordynacja nadawania CW
+
+W trybie sieciowym `MainWindow` przed przekazaniem CW do keyera uzyskuje
+dzierżawę zgłoszonego pasma od `SyncServer`: przez `SyncClient` albo
+bezpośrednio, gdy GUI jest hostem. Serwer przydziela pasmo jednej sesji
+w swoim procesie, niezależnie od logu, i zwraca nazwę stacji przy odmowie.
+Dzierżawa jest odnawiana w czasie pracy kolejki; jej wygasanie i 10-sekundowy
+okres ochronny po starcie ograniczają skutki awarii.
+
+`CwKeyerWorker` przed wysłaniem kolejnego komunikatu sprawdza lokalny termin
+zgody i generację kolejki. Po utracie zgody oczekujące komunikaty są
+anulowane, natomiast aktualnie wysyłany może się dokończyć. W trybie lokalnym
+zgoda sieciowa nie jest wymagana. Koordynacja nie obejmuje ręcznego PTT,
+starszych klientów ani zewnętrznego oprogramowania; szacowany koniec TX
+i skończony czas wygasania nie gwarantują bezpieczeństwa toru RF. Ograniczenia
+opisuje [instrukcja użytkownika](USER_GUIDE.md#koordynacja-nadawania-cw).
+
 ## Metadane wyglądu paneli
 
 `MainWindow::appearancePanels()` udostępnia rejestr 16 elementów interfejsu

@@ -179,6 +179,7 @@ private slots:
     void trustedClientReconnectsAfterNetworkLoss();
     void trustedNetworkThreeStationPilotRecoversAfterHostRestart();
     void reportsConnectedStationsForSelectedLog();
+    void coordinatesTxLeasesAndExpiresDisconnectedOwner();
     void discoversAndSelectsRemoteLogForJoining();
     void rejectsUntrustedServerCertificate();
     void synchronizesOutboxAndChangesAtomically();
@@ -282,6 +283,142 @@ void SyncServerTest::cleanup()
     }
     m_repository.reset();
     m_directory.reset();
+}
+
+void SyncServerTest::coordinatesTxLeasesAndExpiresDisconnectedOwner()
+{
+    const QString logUuid = m_repository->repository()->contests().first().logUuid;
+    QSslSocket first;
+    QSslSocket second;
+    QVERIFY(connectTls(first, m_server->serverPort(), m_certificate));
+    QVERIFY(connectTls(second, m_server->serverPort(), m_certificate));
+    const auto connectStation = [&](QSslSocket &socket, const char *uuid, const char *token) {
+        QJsonObject response = request(socket, QStringLiteral("hello"), {
+            {QStringLiteral("client_version"), QStringLiteral("test")},
+            {QStringLiteral("min_protocol_version"), 2},
+            {QStringLiteral("max_protocol_version"), 2},
+            {QStringLiteral("capabilities"), QJsonArray{}}
+        });
+        if (response.value(QStringLiteral("type")).toString()
+            != QStringLiteral("hello_ack")
+            || !response.value(QStringLiteral("payload")).toObject()
+                    .value(QStringLiteral("capabilities")).toArray()
+                    .contains(QStringLiteral("tx_lease"))) {
+            return false;
+        }
+        response = request(socket, QStringLiteral("authenticate"), {
+            {QStringLiteral("station_uuid"), QString::fromLatin1(uuid)},
+            {QStringLiteral("token"), QString::fromLatin1(token)}
+        });
+        if (response.value(QStringLiteral("type")).toString()
+            != QStringLiteral("authenticated")) {
+            return false;
+        }
+        response = request(socket, QStringLiteral("select_log"), {
+            {QStringLiteral("log_uuid"), logUuid},
+            {QStringLiteral("contest_definition_sha256"), QJsonValue::Null}
+        });
+        return response.value(QStringLiteral("type")).toString()
+            == QStringLiteral("welcome");
+    };
+    QVERIFY(connectStation(first, StationUuid, StationToken));
+    QVERIFY(connectStation(second, ReadWriteStationUuid, ReadWriteStationToken));
+    const auto acquire = [](QSslSocket &socket, const QString &band) {
+        return request(socket, QStringLiteral("acquire_tx"),
+                       {{QStringLiteral("band"), band}})
+            .value(QStringLiteral("payload")).toObject();
+    };
+    QVERIFY(!acquire(first, QStringLiteral("20m")).value(QStringLiteral("granted")).toBool());
+    QTest::qWait(10100);
+    const auto concurrentRequest = [] {
+        return framed({
+            {QStringLiteral("protocol_version"), 2},
+            {QStringLiteral("request_id"),
+             QUuid::createUuid().toString(QUuid::WithoutBraces).toLower()},
+            {QStringLiteral("type"), QStringLiteral("acquire_tx")},
+            {QStringLiteral("payload"), QJsonObject{{QStringLiteral("band"), QStringLiteral("80m")}}}
+        });
+    };
+    first.write(concurrentRequest());
+    second.write(concurrentRequest());
+    QJsonObject firstResponse;
+    QJsonObject secondResponse;
+    QVERIFY(readFrame(first, &firstResponse));
+    QVERIFY(readFrame(second, &secondResponse));
+    const bool firstGranted = firstResponse.value(QStringLiteral("payload")).toObject()
+                                  .value(QStringLiteral("granted")).toBool();
+    const bool secondGranted = secondResponse.value(QStringLiteral("payload")).toObject()
+                                   .value(QStringLiteral("granted")).toBool();
+    QVERIFY(firstGranted != secondGranted);
+    request(firstGranted ? first : second, QStringLiteral("release_tx"),
+            {{QStringLiteral("band"), QStringLiteral("80m")}});
+    QVERIFY(acquire(first, QStringLiteral("20m")).value(QStringLiteral("granted")).toBool());
+    const QJsonObject denied = acquire(second, QStringLiteral("20M"));
+    QVERIFY(!denied.value(QStringLiteral("granted")).toBool());
+    QCOMPARE(denied.value(QStringLiteral("blocking_station")).toString(),
+             QString::fromLatin1(StationUuid));
+    QVERIFY(acquire(second, QStringLiteral("40m")).value(QStringLiteral("granted")).toBool());
+    request(second, QStringLiteral("release_tx"), {{QStringLiteral("band"), QStringLiteral("20m")}});
+    QVERIFY(!acquire(second, QStringLiteral("20m")).value(QStringLiteral("granted")).toBool());
+    QElapsedTimer disconnected;
+    disconnected.start();
+    first.abort();
+    QTRY_COMPARE(m_server->activeConnections(), 1);
+    QVERIFY(!acquire(second, QStringLiteral("20m")).value(QStringLiteral("granted")).toBool());
+    QTest::qWait(qMax(1, 9000 - int(disconnected.elapsed())));
+    QVERIFY(!acquire(second, QStringLiteral("20m")).value(QStringLiteral("granted")).toBool());
+    QTest::qWait(qMax(1, 10500 - int(disconnected.elapsed())));
+    QVERIFY(acquire(second, QStringLiteral("20m")).value(QStringLiteral("granted")).toBool());
+    request(second, QStringLiteral("release_tx"), {{QStringLiteral("band"), QStringLiteral("20m")}});
+    QVERIFY2(m_server->hostOpenLog(logUuid, QStringLiteral("host"), nullptr), "host log");
+    QString blocker;
+    QVERIFY(m_server->acquireHostTx(QStringLiteral("20m"), &blocker));
+    const QJsonObject hostDenied = acquire(second, QStringLiteral("20m"));
+    QVERIFY(!hostDenied.value(QStringLiteral("granted")).toBool());
+    QCOMPARE(hostDenied.value(QStringLiteral("blocking_station")).toString(),
+             QStringLiteral("host"));
+    m_server->releaseHostTx(QStringLiteral("20m"));
+    QVERIFY(acquire(second, QStringLiteral("20m")).value(QStringLiteral("granted")).toBool());
+    m_server->close();
+    const QDir fixtures(QStringLiteral(SYNC_SERVER_TEST_SOURCE_DIR)
+                        + QStringLiteral("/tests/data"));
+    QString error;
+    QVERIFY2(m_server->listen(
+        QStringLiteral("127.0.0.1"), 0,
+        fixtures.filePath(QStringLiteral("sync_server_test_cert.pem")),
+        fixtures.filePath(QStringLiteral("sync_server_test_key.pem")),
+        m_directory->filePath(QStringLiteral("tokens.json")), 4, &error), qPrintable(error));
+    QElapsedTimer restarted;
+    restarted.start();
+    QSslSocket afterRestart;
+    QVERIFY(connectTls(afterRestart, m_server->serverPort(), m_certificate));
+    const QJsonObject hello = request(afterRestart, QStringLiteral("hello"), {
+        {QStringLiteral("client_version"), QStringLiteral("test")},
+        {QStringLiteral("min_protocol_version"), 2},
+        {QStringLiteral("max_protocol_version"), 2},
+        {QStringLiteral("capabilities"), QJsonArray{}}
+    });
+    QCOMPARE(hello.value(QStringLiteral("type")).toString(), QStringLiteral("hello_ack"));
+    QCOMPARE(request(afterRestart, QStringLiteral("authenticate"), {
+                 {QStringLiteral("station_uuid"), QString::fromLatin1(StationUuid)},
+                 {QStringLiteral("token"), QString::fromLatin1(StationToken)}
+             }).value(QStringLiteral("type")).toString(), QStringLiteral("authenticated"));
+    const QString yaml = m_repository->repository()->contestDefinitionYaml(
+        m_repository->repository()->contests().first().id);
+    const QString digest = QString::fromLatin1(
+        QCryptographicHash::hash(yaml.toUtf8(), QCryptographicHash::Sha256).toHex());
+    QCOMPARE(request(afterRestart, QStringLiteral("select_log"), {
+                 {QStringLiteral("log_uuid"), logUuid},
+                 {QStringLiteral("contest_definition_sha256"), digest}
+             }).value(QStringLiteral("type")).toString(), QStringLiteral("welcome"));
+    QVERIFY(!acquire(afterRestart, QStringLiteral("20m"))
+                 .value(QStringLiteral("granted")).toBool());
+    QTest::qWait(qMax(1, 9000 - int(restarted.elapsed())));
+    QVERIFY(!acquire(afterRestart, QStringLiteral("20m"))
+                 .value(QStringLiteral("granted")).toBool());
+    QTest::qWait(qMax(1, 10500 - int(restarted.elapsed())));
+    QVERIFY(acquire(afterRestart, QStringLiteral("20m"))
+                .value(QStringLiteral("granted")).toBool());
 }
 
 void SyncServerTest::servesTlsProtocolWithFragmentedFrames()

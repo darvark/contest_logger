@@ -230,6 +230,9 @@ private:
                         QString callsignOverride = {});
     int cwRadioForContext(int context) const;
     bool prepareCwTransmission(int context, QString *problem);
+    bool acquireCwPermission(const QString &band, QString *problem);
+    void invalidateCwPermission();
+    void releaseCwPermission();
     bool sendEsmSequence(const QString &sequence, int context,
                          QString callsignOverride = {});
     QString esmSequenceForContest(const QString &stage,
@@ -279,6 +282,10 @@ private:
     QAction *m_hostModeAction = nullptr;
     QAction *m_hostImportAction = nullptr;
     CwKeyerController m_cwKeyerController;
+    QTimer *m_txLeaseTimer = nullptr;
+    QString m_txLeaseBand;
+    QSet<int> m_txLeaseContexts;
+    bool m_txRequestInProgress = false;
     // Global station settings; m_station is the effective station of the active log.
     Station m_defaultStation;
     QHash<QString, QString> m_builtInCabrilloContests;

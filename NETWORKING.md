@@ -25,6 +25,39 @@ Nie udostępniaj portu w Internecie ani pliku SQLite przez udział sieciowy.
 Zmiana otwartego logu rozłącza sieć; zamknięcie aplikacji zatrzymuje serwer.
 Autostart jest opcjonalny i działa tylko dla zapisanego, otwartego logu.
 
+### Koordynacja TX
+
+Serwer ogłasza capability `tx_lease` w `hello_ack`. Po rejestracji lub
+uwierzytelnieniu i wybraniu logu klient wysyła `acquire_tx` z payloadem
+`{"band":"40m"}`.
+Odpowiedź `tx_lease` zawiera `granted` (bool), `blocking_station` (tekst)
+i `lease_ms` (10000, także przy odmowie). Pusta nazwa blokującej stacji może
+oznaczać okres oczekiwania po uruchomieniu serwera. Dla klienta bez nazwy
+komputera identyfikatorem blokującym jest jego UUID.
+
+Serwer przydziela pasmo atomowo, bez rozróżniania wielkości liter i niezależnie
+od wybranego logu. Właścicielem jest sesja; jej kolejne `acquire_tx` odnawia
+dzierżawę. `release_tx` z tym samym payloadem zwalnia tylko blokadę właściciela
+i zwraca `tx_released` z pustym payloadem. Nie ma kolejki oczekujących na
+zgodę ani reguł priorytetu. Zgłaszany w statusie stan pasma nie jest sam
+w sobie rezerwacją.
+
+Dzierżawa wygasa po 10 sekundach bez odnowienia. Po wykrytym rozłączeniu
+aktywna blokada pozostaje jeszcze przez 10 sekund. Blokady są przechowywane
+w pamięci, więc po każdym starcie serwer przez 10 sekund nie przyznaje nowych
+zgód. GUI żąda odnowienia co 2 sekundy; lokalny termin zgody wynosi 7 sekund
+od rozpoczęcia żądania, a oczekiwanie na odpowiedź maksymalnie 2 sekundy.
+Bez potwierdzonej i nieprzeterminowanej zgody klient nie rozpoczyna kolejnego
+komunikatu CW. Utrata zgody anuluje oczekującą kolejkę, ale bieżący komunikat
+może się dokończyć.
+
+Mechanizm obejmuje wyłącznie CW wysyłane przez zaktualizowany logger; starsi
+klienci, zewnętrzne programy i ręczne PTT nie są blokowane. Szacowany koniec
+CW lub transmisja trwająca ponad czas wygaśnięcia po awarii mogą prowadzić do
+nakładania sygnałów. Nie jest to sprzętowe zabezpieczenie nadajników.
+Niezależne procesy serwera nie współdzielą blokad; dla współpracujących stacji
+używaj jednego serwera.
+
 ### Częstotliwość QSO i odrzucone operacje
 
 - `frequency_hz = 0` oznacza nieznaną częstotliwość (np. praca bez CAT).

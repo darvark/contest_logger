@@ -8,6 +8,7 @@
 #include "logger/data/central_repository.h"
 
 #include <QHash>
+#include <QDeadlineTimer>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QObject>
@@ -45,13 +46,25 @@ public:
     bool hostOpenLog(const QString &logUuid, const QString &stationName,
                      QString *error = nullptr);
     void setHostOperatingState(const QString &band, const QString &mode);
+    bool acquireHostTx(const QString &band, QString *blockingStation);
+    void releaseHostTx(const QString &band);
 
 signals:
     void logChanged();
 
 private:
     struct ClientSession;
+    struct TxLease {
+        QString owner;
+        QString station;
+        QDeadlineTimer deadline;
+    };
 
+    bool acquireTx(const QString &logUuid, const QString &band,
+                   const QString &owner, const QString &station,
+                   QString *blockingStation);
+    void releaseTx(const QString &logUuid, const QString &band,
+                   const QString &owner);
     void beginTls(QSslSocket *socket);
     bool stationCanAccessLog(const ClientSession *session,
                              const QString &logUuid) const;
@@ -73,6 +86,8 @@ private:
     std::unique_ptr<TlsTcpServer> m_server;
     std::unique_ptr<QTimer> m_eventRetentionTimer;
     QHash<QSslSocket *, ClientSession *> m_sessions;
+    QHash<QString, TxLease> m_txLeases;
+    QDeadlineTimer m_txRecovery;
     QHash<QString, QJsonObject> m_credentials;
     QSslCertificate m_certificate;
     QSslKey m_privateKey;

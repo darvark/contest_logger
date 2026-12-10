@@ -62,6 +62,7 @@ constexpr qsizetype MaximumCredentialFileSize = 1024 * 1024;
 constexpr int MaximumBatchSize = 100;
 constexpr int MaximumPageSize = 500;
 constexpr int IdleTimeoutMs = 60'000;
+constexpr int TxLeaseMs = 10'000;
 constexpr int EventRetentionDays = 30;
 constexpr int EventRetentionIntervalMs = 24 * 60 * 60 * 1000;
 
@@ -378,6 +379,7 @@ bool SyncServer::listen(const QString &address, quint16 port,
     }
     m_certificate = certificate;
     m_privateKey = privateKey;
+    m_txRecovery.setRemainingTime(TxLeaseMs, Qt::PreciseTimer);
     m_eventRetentionTimer->start();
     return true;
 }
@@ -426,6 +428,7 @@ bool SyncServer::listenTrustedNetwork(const QString &address, quint16 port,
     m_certificate = {};
     m_privateKey = {};
     m_trustedNetworkMode = true;
+    m_txRecovery.setRemainingTime(TxLeaseMs, Qt::PreciseTimer);
     m_eventRetentionTimer->start();
     return true;
 }
@@ -443,6 +446,7 @@ void SyncServer::close()
     for (QSslSocket *socket : sockets) {
         closeSession(socket);
     }
+    m_txLeases.clear();
     m_credentials.clear();
     m_trustedNetworkMode = false;
 }
@@ -576,6 +580,65 @@ void SyncServer::setHostOperatingState(const QString &band, const QString &mode)
     m_hostIdentity.insert(QStringLiteral("operating_mode"), mode);
     m_hostIdentity.insert(QStringLiteral("operating_state_updated_utc"),
                          QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs));
+}
+
+bool SyncServer::acquireTx(const QString &logUuid, const QString &band,
+                           const QString &owner, const QString &station,
+                           QString *blockingStation)
+{
+    if (blockingStation) {
+        blockingStation->clear();
+    }
+    if (!m_server->isListening() || logUuid.isEmpty() || owner.isEmpty() || band.trimmed().isEmpty()
+        || !isValidOperatingValue(band) || !m_txRecovery.hasExpired()) {
+        return false;
+    }
+    for (auto it = m_txLeases.begin(); it != m_txLeases.end();) {
+        if (it->deadline.hasExpired()) {
+            it = m_txLeases.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    const QString key = band.trimmed().toUpper();
+    auto it = m_txLeases.find(key);
+    if (it != m_txLeases.end() && !it->deadline.hasExpired()
+        && it->owner != owner) {
+        if (blockingStation) {
+            *blockingStation = it->station;
+        }
+        return false;
+    }
+    m_txLeases.insert(key, TxLease{
+        owner, station, QDeadlineTimer(TxLeaseMs, Qt::PreciseTimer)});
+    return true;
+}
+
+void SyncServer::releaseTx(const QString &logUuid, const QString &band,
+                           const QString &owner)
+{
+    if (logUuid.isEmpty()) {
+        return;
+    }
+    const QString key = band.trimmed().toUpper();
+    const auto it = m_txLeases.find(key);
+    if (it != m_txLeases.end() && it->owner == owner) {
+        m_txLeases.erase(it);
+    }
+}
+
+bool SyncServer::acquireHostTx(const QString &band, QString *blockingStation)
+{
+    return acquireTx(m_hostedLogUuid, band,
+                     m_hostIdentity.value(QStringLiteral("session_uuid")).toString(),
+                     m_hostIdentity.value(QStringLiteral("computer_name")).toString(),
+                     blockingStation);
+}
+
+void SyncServer::releaseHostTx(const QString &band)
+{
+    releaseTx(m_hostedLogUuid, band,
+              m_hostIdentity.value(QStringLiteral("session_uuid")).toString());
 }
 
 bool SyncServer::stationCanAccessLog(
@@ -809,6 +872,7 @@ void SyncServer::processMessage(QSslSocket *socket, const QByteArray &frame)
             QStringLiteral("get_status"), QStringLiteral("get_metrics"),
             QStringLiteral("station_identity"),
             QStringLiteral("operating_state"),
+            QStringLiteral("tx_lease"),
             QStringLiteral("event_notifications")};
         if (m_trustedNetworkMode) {
             serverCapabilities.append(QStringLiteral("trusted_network"));
@@ -1483,6 +1547,37 @@ void SyncServer::processMessage(QSslSocket *socket, const QByteArray &frame)
                   QStringLiteral("Select a log before synchronizing."));
         return;
     }
+    if (type == QStringLiteral("acquire_tx")
+        || type == QStringLiteral("release_tx")) {
+        const QString band = payload.value(QStringLiteral("band")).toString();
+        if (payload.keys() != QStringList{QStringLiteral("band")}
+            || !payload.value(QStringLiteral("band")).isString()
+            || band.trimmed().isEmpty() || !isValidOperatingValue(band)
+            || !session->permissions.contains(QStringLiteral("read"))) {
+            sendError(socket, protocolVersion, requestId,
+                      QStringLiteral("INVALID_MESSAGE"),
+                      QStringLiteral("TX lease request is invalid."));
+            return;
+        }
+        if (type == QStringLiteral("release_tx")) {
+            releaseTx(session->activeLogUuid, band, session->sessionUuid);
+            sendMessage(socket, protocolVersion, requestId,
+                        QStringLiteral("tx_released"), {});
+            return;
+        }
+        QString blockingStation;
+        QString station = session->identity.value(QStringLiteral("computer_name")).toString();
+        if (station.trimmed().isEmpty()) {
+            station = session->stationUuid;
+        }
+        const bool granted = acquireTx(session->activeLogUuid, band,
+                                       session->sessionUuid, station, &blockingStation);
+        sendMessage(socket, protocolVersion, requestId, QStringLiteral("tx_lease"),
+                    QJsonObject{{QStringLiteral("granted"), granted},
+                                {QStringLiteral("blocking_station"), blockingStation},
+                                {QStringLiteral("lease_ms"), TxLeaseMs}});
+        return;
+    }
     if (type == QStringLiteral("submit_batch")
         || type == QStringLiteral("import_log_batch")) {
         const bool historicalImport = type == QStringLiteral("import_log_batch");
@@ -2066,6 +2161,11 @@ void SyncServer::closeSession(QSslSocket *socket)
     ClientSession *session = m_sessions.take(socket);
     if (session == nullptr) {
         return;
+    }
+    for (auto it = m_txLeases.begin(); it != m_txLeases.end(); ++it) {
+        if (it->owner == session->sessionUuid && !it->deadline.hasExpired()) {
+            it->deadline.setRemainingTime(TxLeaseMs, Qt::PreciseTimer);
+        }
     }
     delete session;
     QObject::disconnect(socket, nullptr, this, nullptr);

@@ -143,6 +143,15 @@ uzgadnia wersję podczas handshake; klient bez wspólnej wersji odmawia połącz
 Nie aktualizuj równocześnie wszystkich stacji bez sprawdzenia zgodności
 klienta z serwerem.
 
+Koordynacja CW wymaga aktualnego serwera oraz klientów na wszystkich stacjach.
+Starszy klient może nadać bez żądania zgody, a nowy klient nie rozpocznie
+nowego CW ze starszym serwerem. Po uruchomieniu lub restarcie serwer wstrzymuje
+zgody na 10 sekund. Blokady są przechowywane wyłącznie w pamięci danego
+procesu: nie uruchamiaj niezależnych serwerów dla stacji, które mają się
+wzajemnie blokować. Przed przełączeniem na inny host sprawdź rzeczywisty stan
+nadajników; ten mechanizm nie steruje ręcznym PTT i nie zastępuje sprzętowego
+interlocka.
+
 W razie utraty hosta:
 
 1. Zablokuj jego port/firewall i sprawdź, czy jego kopie zapasowe są dostępne.

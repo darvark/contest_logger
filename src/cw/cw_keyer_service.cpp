@@ -5,6 +5,7 @@
 
 #include "logger/cw/cw_keyer_service.h"
 
+#include <QDeadlineTimer>
 #include <QTimer>
 #include <QElapsedTimer>
 #include <QHostAddress>
@@ -780,19 +781,44 @@ void CwKeyerWorker::disconnectKeyer()
     publishStatus(tr("CW keyer disconnected."));
 }
 
-void CwKeyerWorker::enqueueMessage(const QString &text, int transmitVfo)
+void CwKeyerWorker::enqueueMessage(const QString &text, int transmitVfo, quint64 generation)
 {
-    queueText(text.trimmed(), transmitVfo, false);
+    queueText(text.trimmed(), transmitVfo, false, generation);
 }
 
-void CwKeyerWorker::enqueueText(const QString &text, int transmitVfo)
+void CwKeyerWorker::setTransmissionDeadline(qint64 deadlineMs)
 {
-    queueText(text, transmitVfo, true);
+    const std::lock_guard<std::mutex> lock(m_transmissionMutex);
+    if (deadlineMs == 0 || m_transmissionDeadlineMs.load() == 0) {
+        ++m_transmissionGeneration;
+    }
+    m_transmissionDeadlineMs.store(deadlineMs);
 }
 
-void CwKeyerWorker::queueText(const QString &text, int transmitVfo, bool live)
+quint64 CwKeyerWorker::transmissionGeneration() const
+{
+    return m_transmissionGeneration.load();
+}
+
+void CwKeyerWorker::discardPendingMessages()
+{
+    m_queue.clear();
+    publishStatus(tr("Pending CW messages cancelled."));
+}
+
+void CwKeyerWorker::enqueueText(const QString &text, int transmitVfo, quint64 generation)
+{
+    queueText(text, transmitVfo, true, generation);
+}
+
+void CwKeyerWorker::queueText(const QString &text, int transmitVfo, bool live,
+                              quint64 generation)
 {
     ++m_processedEnqueues;
+    if (generation != m_transmissionGeneration.load()) {
+        publishStatus(tr("CW message cancelled: TX permission changed."));
+        return;
+    }
     if (text.isEmpty()) {
         publishStatus(tr("CW message is empty."));
         return;
@@ -806,7 +832,8 @@ void CwKeyerWorker::queueText(const QString &text, int transmitVfo, bool live)
         return;
     }
     if (live && !m_queue.isEmpty() && m_queue.last().live
-        && m_queue.last().transmitVfo == transmitVfo) {
+        && m_queue.last().transmitVfo == transmitVfo
+        && m_queue.last().generation == generation) {
         m_queue.last().text += text;
         publishStatus(tr("CW text queued."));
         return;
@@ -815,7 +842,7 @@ void CwKeyerWorker::queueText(const QString &text, int transmitVfo, bool live)
         publishStatus(tr("CW queue is full (100 messages maximum)."));
         return;
     }
-    m_queue.append({text, transmitVfo, live});
+    m_queue.append({text, transmitVfo, live, generation});
     if (!m_transmitting && !m_queueTimer->isActive()) {
         sendNextMessage();
     } else {
@@ -872,10 +899,28 @@ void CwKeyerWorker::sendNextMessage()
         publishStatus();
         return;
     }
-    const QueuedMessage queued = m_queue.takeFirst();
-    const QString &message = queued.text;
+    QueuedMessage queued;
     QString error;
-    if (!m_keyer->sendText(message, queued.transmitVfo, &error)) {
+    bool sent = false;
+    bool expired = false;
+    {
+        const std::lock_guard<std::mutex> lock(m_transmissionMutex);
+        const qint64 deadline = m_transmissionDeadlineMs.load();
+        if (m_queue.first().generation != m_transmissionGeneration.load()
+            || (deadline >= 0 && QDeadlineTimer::current().deadline() >= deadline)) {
+            expired = true;
+        } else {
+            queued = m_queue.takeFirst();
+            sent = m_keyer->sendText(queued.text, queued.transmitVfo, &error);
+        }
+    }
+    if (expired) {
+        m_queue.clear();
+        m_transmitting = false;
+        publishStatus(tr("CW queue stopped: TX permission expired."));
+        return;
+    }
+    if (!sent) {
         m_transmitting = false;
         m_lastError = error;
         m_queue.clear();
@@ -886,7 +931,7 @@ void CwKeyerWorker::sendNextMessage()
     m_transmittingVfo = queued.transmitVfo;
     m_timedOut = false;
     publishStatus(tr("Sending CW."));
-    const int estimate = estimatedDurationMs(message, queued.live);
+    const int estimate = estimatedDurationMs(queued.text, queued.live);
     if (m_keyer->supportsCompletion()) {
         // Safety policy: if the keyer never confirms, the worker stops the
         // queue instead of sending blindly (which could key over the operator
@@ -1056,6 +1101,8 @@ CwKeyerController::CwKeyerController(QObject *parent)
             m_worker, &CwKeyerWorker::enqueueText, Qt::QueuedConnection);
     connect(this, &CwKeyerController::abortRequested,
             m_worker, &CwKeyerWorker::abortTransmission, Qt::QueuedConnection);
+    connect(this, &CwKeyerController::discardPendingRequested,
+            m_worker, &CwKeyerWorker::discardPendingMessages, Qt::QueuedConnection);
     connect(this, &CwKeyerController::setWpmRequested,
             m_worker, &CwKeyerWorker::setWpm, Qt::QueuedConnection);
     connect(m_worker, &CwKeyerWorker::statusChanged,
@@ -1087,7 +1134,7 @@ void CwKeyerController::disconnectKeyer()
 
 void CwKeyerController::enqueueMessage(const QString &text, int transmitVfo)
 {
-    emit enqueueRequested(text, transmitVfo);
+    emit enqueueRequested(text, transmitVfo, m_worker->transmissionGeneration());
 }
 
 void CwKeyerController::abortTransmission()
@@ -1095,9 +1142,19 @@ void CwKeyerController::abortTransmission()
     emit abortRequested();
 }
 
+void CwKeyerController::setTransmissionDeadline(qint64 deadlineMs)
+{
+    m_worker->setTransmissionDeadline(deadlineMs);
+}
+
+void CwKeyerController::discardPendingMessages()
+{
+    emit discardPendingRequested();
+}
+
 void CwKeyerController::enqueueText(const QString &text, int transmitVfo)
 {
-    emit textRequested(text, transmitVfo);
+    emit textRequested(text, transmitVfo, m_worker->transmissionGeneration());
 }
 
 void CwKeyerController::setWpm(int wpm)

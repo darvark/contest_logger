@@ -12,6 +12,9 @@
 #include <QObject>
 #include <QThread>
 
+#include <atomic>
+#include <mutex>
+
 namespace logger {
 
 enum class CwKeyerType {
@@ -100,13 +103,16 @@ class CwKeyerWorker final : public QObject {
 public:
     explicit CwKeyerWorker(QObject *parent = nullptr);
     ~CwKeyerWorker() override;
+    void setTransmissionDeadline(qint64 deadlineMs);
+    quint64 transmissionGeneration() const;
 
 public slots:
     void connectKeyer(const logger::CwKeyerConfig &config);
     void disconnectKeyer();
-    void enqueueMessage(const QString &text, int transmitVfo = 0);
-    void enqueueText(const QString &text, int transmitVfo = 0);
+    void enqueueMessage(const QString &text, int transmitVfo, quint64 generation);
+    void enqueueText(const QString &text, int transmitVfo, quint64 generation);
     void abortTransmission();
+    void discardPendingMessages();
     void setWpm(int wpm);
 
 signals:
@@ -121,7 +127,7 @@ private:
     void publishStatus(const QString &message = {});
     int estimatedDurationMs(const QString &text, bool live = false) const;
     void clearPendingCompletion();
-    void queueText(const QString &text, int transmitVfo, bool live);
+    void queueText(const QString &text, int transmitVfo, bool live, quint64 generation);
 
     ICwKeyer *m_keyer = nullptr;
     class QTimer *m_queueTimer = nullptr;
@@ -131,6 +137,7 @@ private:
         QString text;
         int transmitVfo = 0;
         bool live = false;
+        quint64 generation = 0;
     };
     QList<QueuedMessage> m_queue;
     CwKeyerConfig m_config;
@@ -139,6 +146,9 @@ private:
     bool m_timedOut = false;
     QString m_lastError;
     quint64 m_processedEnqueues = 0;
+    std::atomic<qint64> m_transmissionDeadlineMs{-1};
+    std::atomic<quint64> m_transmissionGeneration{0};
+    std::mutex m_transmissionMutex;
 };
 
 class CwKeyerController final : public QObject {
@@ -153,14 +163,17 @@ public:
     void enqueueMessage(const QString &text, int transmitVfo = 0);
     void enqueueText(const QString &text, int transmitVfo = 0);
     void abortTransmission();
+    void setTransmissionDeadline(qint64 deadlineMs);
+    void discardPendingMessages();
     void setWpm(int wpm);
 
 signals:
     void connectRequested(const logger::CwKeyerConfig &config);
     void disconnectRequested();
-    void enqueueRequested(const QString &text, int transmitVfo);
-    void textRequested(const QString &text, int transmitVfo);
+    void enqueueRequested(const QString &text, int transmitVfo, quint64 generation);
+    void textRequested(const QString &text, int transmitVfo, quint64 generation);
     void abortRequested();
+    void discardPendingRequested();
     void setWpmRequested(int wpm);
     void statusChanged(const logger::CwKeyerStatus &status);
 

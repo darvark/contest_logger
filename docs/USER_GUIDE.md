@@ -103,7 +103,7 @@ aplikacji `ContestLogger`:
 
 | Dane | Linux | Windows |
 |---|---|---|
-| Logi SQLite | pliki `.sqlite` w wybranych lokalizacjach | jw. |
+| Logi SQLite | pliki `.lcl` w wybranych lokalizacjach | jw. |
 | Kopie automatyczne | `…/backups/<identyfikator-pliku>/automatic-RRRR-MM-DD.sqlite` | jw. |
 | Pobrane `master.scp`, `wl_cty.dat` | katalog danych aplikacji | jw. |
 | Ustawienia (QSettings, INI) | `…/config/ContestLogger/ContestLogger.ini` | jw. |
@@ -289,14 +289,15 @@ oraz pozostały ręczny odbiór opisuje [plan wyglądu okien](APPEARANCE_IMPLEME
 ### Otwieranie istniejącego logu
 
 **File → Open log…** (`Ctrl+O`, także przycisk na pasku narzędzi) otwiera
-okno wyboru pliku `.sqlite` z dysku. Każdy plik zawiera dokładnie jeden log.
+okno wyboru pliku `.lcl` z dysku. Można również otwierać dotychczasowe pliki
+`.sqlite`. Każdy plik zawiera dokładnie jeden log w formacie SQLite.
 Otwarty log jest zapamiętywany i wczytywany przy następnym uruchomieniu.
 Zmiana pliku zatrzymuje aktywną pracę w sieci i Auto CQ. Plik już otwarty
 przez inną instancję nie może zostać otwarty ponownie. Anulowanie wyboru albo
 błąd pliku pozostawia dotychczasowy log otwarty.
 
 Po **Create log** pojawia się okno **Save new log**: wskaż katalog i nazwę
-pliku. Rozszerzenie `.sqlite` jest dodawane automatycznie, a nazwa pliku bez
+pliku. Rozszerzenie `.lcl` jest dodawane automatycznie, a nazwa pliku bez
 rozszerzenia zostaje nazwą logu. Istniejące pliki nie są nadpisywane.
 Do nazwy nie jest dopisywana data; kolejne edycje zawodów można umieszczać
 w osobnych katalogach lub nazywać samodzielnie.
@@ -910,6 +911,31 @@ serwera, jeśli Client nie jest połączony z wybranym logiem. Po rozłączeniu
 bez aktywnego Hosta tabela jest czyszczona z komunikatem o niedostępności,
 a błąd pobrania jest pokazywany nad tabelą. Dla logu bez aktywnych sesji
 pokazywana jest liczba 0.
+
+### Koordynacja nadawania CW
+
+W trybie sieciowym przed wysłaniem CW logger żąda od serwera wyłącznej zgody
+na wybrane pasmo. Gdy pasmo jest zajęte, komunikat wskazuje blokującą stację.
+Zgoda dotyczy wszystkich logów obsługiwanych przez ten serwer i jest odnawiana
+w czasie pracy kolejki CW. Nieustawione pasmo, brak połączenia lub starszy serwer
+bez obsługi koordynacji blokują nowe nadawanie CW. Praca lokalna bez sieci
+pozostaje bez zmian.
+
+Po utracie łączności bieżący komunikat może się dokończyć, ale oczekująca
+kolejka jest anulowana. Zmiana pasma lub emisji w panelu powiązanym z kolejką
+również anuluje oczekujące komunikaty. Serwer utrzymuje blokadę przez
+10 sekund po wykryciu rozłączenia; bez odnawiania wygasa ona po 10 sekundach.
+Po każdym uruchomieniu serwer wstrzymuje nowe zgody na 10 sekund. Przed
+uruchomieniem pracy sieciowej należy zakończyć lokalną kolejkę CW. Jawne
+wybranie **Disconnect network** przełącza stację do pracy lokalnej, w której
+zgoda serwera nie jest wymagana; nie używaj tego do obchodzenia blokady.
+
+**To nie jest sprzętowy interlock.** Ręczne PTT, inne programy i starsi klienci
+mogą nadawać bez zgody; zaktualizuj wszystkie stacje. Przy keyerze bez
+potwierdzenia końca TX logger szacuje zakończenie, więc blokada może zostać
+zwolniona zbyt wcześnie. Po awarii nadawanie może trwać dłużej niż 10 sekund
+i nałożyć się na inną stację. Operator odpowiada za rzeczywisty stan radia
+i zgodność wybranego pasma z częstotliwością nadajnika.
 
 ## 14. Skróty klawiszowe
 

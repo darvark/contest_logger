@@ -137,6 +137,18 @@
 </context>
 <context>
     <name>logger::MainWindow</name>
+    <message><source>TX permission lost; pending CW messages cancelled.</source><translation>Utracono zgodę na TX; oczekujące komunikaty CW anulowano.</translation></message>
+    <message><source>Select a band before requesting TX permission.</source><translation>Wybierz pasmo przed żądaniem zgody na TX.</translation></message>
+    <message><source>A TX permission request is already in progress.</source><translation>Żądanie zgody na TX jest już przetwarzane.</translation></message>
+    <message><source>Finish CW on %1 before transmitting on another band.</source><translation>Zakończ CW na paśmie %1 przed nadawaniem na innym paśmie.</translation></message>
+    <message><source>TX unavailable: server is disconnected or does not support TX coordination.</source><translation>TX niedostępne: serwer jest rozłączony lub nie obsługuje koordynacji nadawania.</translation></message>
+    <message><source>Could not request TX permission.</source><translation>Nie można zażądać zgody na TX.</translation></message>
+    <message><source>TX blocked by station %1 on %2.</source><translation>TX na paśmie %2 blokuje stacja %1.</translation></message>
+    <message><source>TX permission not confirmed; the server may be recovering or unavailable.</source><translation>Nie potwierdzono zgody na TX; serwer może się uruchamiać lub być niedostępny.</translation></message>
+    <message><source>Radio or band changed while requesting TX permission.</source><translation>Radio lub pasmo zmieniło się podczas żądania zgody na TX.</translation></message>
+    <message><source>Finish CW before starting network operation.</source><translation>Zakończ CW przed rozpoczęciem pracy w sieci.</translation></message>
+    <message><source>Band changed; pending CW messages cancelled.</source><translation>Zmieniono pasmo; oczekujące komunikaty CW anulowano.</translation></message>
+    <message><source>Mode changed; pending CW messages cancelled.</source><translation>Zmieniono emisję; oczekujące komunikaty CW anulowano.</translation></message>
     <message><source>Unable to restore the default window layout.</source><translation>Nie można przywrócić domyślnego układu okien.</translation></message>
     <message><source>Window appearance...</source><translation>Wygląd okien...</translation></message>
     <message><source>Appearance contrast: %1</source><translation>Kontrast wyglądu: %1</translation></message>
@@ -176,8 +188,8 @@
     <message><source>Invalid stored payload for operation %1: %2</source><translation>Nieprawidłowe zapisane dane operacji %1: %2</translation></message>
     <message><source>Expected a QSO object.</source><translation>Oczekiwano obiektu QSO.</translation></message>
     <message><source>Save new log</source><translation>Zapisz nowy log</translation></message>
-    <message><source>Log databases (*.sqlite)</source><translation>Bazy logów (*.sqlite)</translation></message>
-    <message><source>Log databases (*.sqlite);;All files (*)</source><translation>Bazy logów (*.sqlite);;Wszystkie pliki (*)</translation></message>
+    <message><source>Log databases (*.lcl)</source><translation>Bazy logów (*.lcl)</translation></message>
+    <message><source>Log databases (*.lcl *.sqlite);;All files (*)</source><translation>Bazy logów (*.lcl *.sqlite);;Wszystkie pliki (*)</translation></message>
     <message><source>Unable to open log</source><translation>Nie można otworzyć logu</translation></message>
     <message><source>Unable to create log</source><translation>Nie można utworzyć logu</translation></message>
     <message><source>Unable to read log settings</source><translation>Nie można odczytać ustawień logu</translation></message>
@@ -360,5 +372,11 @@ Autor: %3</translation></message>
     <message><source>Connect automatically at application startup</source><translation>Połącz automatycznie przy uruchomieniu aplikacji</translation></message>
     <message><source>The currently open log must have the same contest definition as the server log. QSOs are sent automatically over plain TCP.</source><translation>Otwarty log musi mieć tę samą definicję zawodów co log serwera. Łączności są przesyłane automatycznie przez zwykły TCP.</translation></message>
     <message><source>Connect</source><translation>Połącz</translation></message>
+</context>
+<context>
+    <name>logger::CwKeyerWorker</name>
+    <message><source>Pending CW messages cancelled.</source><translation>Oczekujące komunikaty CW anulowano.</translation></message>
+    <message><source>CW message cancelled: TX permission changed.</source><translation>Anulowano komunikat CW: zmieniła się zgoda na TX.</translation></message>
+    <message><source>CW queue stopped: TX permission expired.</source><translation>Zatrzymano kolejkę CW: zgoda na TX wygasła.</translation></message>
 </context>
 </TS>
