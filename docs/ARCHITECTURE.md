@@ -18,6 +18,7 @@ flowchart LR
 
     RADIO["Radio CAT<br/>Hamlib / Mock"]
     CW["Keyer CW<br/>Hamlib / cwdaemon / Mock"]
+    OTRSP["Kontroler SO2R<br/>OTRSP / serial / TCP"]
     CLUSTER["DX Cluster<br/>TCP / Telnet"]
 
     SYNC_CLIENT["Klient synchronizacji"]
@@ -36,6 +37,7 @@ flowchart LR
     CORE --> RADIO
     CORE --> CW
     CORE --> CLUSTER
+    UI --> OTRSP
     CORE --> SYNC_CLIENT --> TRANSPORT --> SYNC_SERVER
     SERVER --> CORE
     SYNC_SERVER --> CENTRAL_REPO --> CENTRAL_DB
@@ -53,6 +55,16 @@ zamkniętej sieci i nie może być wystawione do Internetu. Serwer CLI oraz Host
 uruchamiany z GUI są oddzielnymi trybami pracy; nie należy uruchamiać ich
 równocześnie na tym samym katalogu danych. W trybie lokalnym synchronizacja
 sieciowa nie jest wymagana.
+
+## Sterowanie SO2R przez OTRSP
+
+Opcjonalny `OtrspController` działa w dedykowanym wątku i łączy GUI z
+kontrolerem przez port szeregowy albo TCP. `MainWindow` przekazuje wybór TX/RX
+na podstawie aktywnego panelu QSO oraz zmiany pasma i emisji; mapowanie AUX
+może ustawiać zewnętrzne wyjście dla każdego radia i pasma. Przy włączonej
+weryfikacji przed nadaniem CW wymagane jest potwierdzenie `?TX`; timeout,
+rozłączenie lub niezgodny fokus blokują przekazanie CW do keyera. OTRSP nie
+obsługuje w tej aplikacji sterowania rotatorem, PTT ani audio.
 
 ## Koordynacja nadawania CW
 

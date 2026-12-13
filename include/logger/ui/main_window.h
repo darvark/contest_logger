@@ -17,6 +17,7 @@
 #include "logger/network/sync_client.h"
 #include "logger/network/sync_server.h"
 #include "logger/network/n1mm_udp_broadcaster.h"
+#include "logger/radio/otrsp_service.h"
 #include "logger/radio/radio_service.h"
 #include "logger/ui/appearance_panel.h"
 #include "logger/ui/appearance_settings.h"
@@ -58,6 +59,7 @@ namespace logger {
 struct NewLogContestOption;
 class OnlineScorePublisher;
 class AppearanceDialog;
+class OtrspConfigDialog;
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
@@ -84,6 +86,7 @@ private slots:
     void configureEsmMessages();
     void configureRadio();
     void configureRadioB();
+    void configureOtrsp();
     void exportCabrillo();
     void exportAdif();
     void importLog();
@@ -191,6 +194,14 @@ private:
     bool storeSupportAsset(const QString &key, const QByteArray &contents);
     void configureRadioContext(int radio);
     void autoConnectRadios();
+    void autoConnectOtrsp();
+    OtrspConfig otrspConfigFromSettings() const;
+    void saveOtrspConfig(const OtrspConfig &config);
+    void syncOtrspState();
+    void sendOtrspRadioInformation(int radio,
+                                   const logger::RadioSnapshot &snapshot);
+    bool ensureOtrspTransmitFocus(int radio, QString *problem);
+    void updateOtrspStatus(const logger::OtrspStatus &status);
     void updateSerialFields();
     ContestEngine::MultiplierResolver multiplierResolver() const;
     bool radioCatStale(int radio) const;
@@ -264,6 +275,8 @@ private:
     bool m_onlineScoreAwaitingSync = false;
     qint64 m_onlineScoreSyncLogId = 0;
     RadioController m_radioControllers[2];
+    OtrspController m_otrspController;
+    OtrspStatus m_otrspStatus;
     QVector<DxClusterController *> m_dxClusterControllers;
     QVector<DxClusterConfig> m_dxClusterConfigs;
     QHash<DxClusterController *, DxClusterStatus> m_dxClusterStatuses;
@@ -303,6 +316,7 @@ private:
     QLabel *m_stationLabel = nullptr;
     QLabel *m_activeContestLabel = nullptr;
     QLabel *m_radioLabel = nullptr;
+    QLabel *m_otrspLabel = nullptr;
     QLabel *m_dupeLabels[2]{};
     QLineEdit *m_callsignEdits[2]{};
     QLabel *m_callInfoLabels[2]{};

@@ -460,6 +460,24 @@ automatycznie korzysta z radia aktywnego panelu QSO i jego aktywnego VFO.
 Przed zmianą radia nadawczego zatrzymaj trwające CW; gdy kolejka jest pusta,
 keyer przełącza połączenie automatycznie według konfiguracji docelowego radia.
 
+### Sterownik SO2R OTRSP
+
+Wybierz **Radio → OTRSP SO2R controller…** i skonfiguruj opcjonalny kontroler
+OTRSP. Obsługiwane są połączenia szeregowe (9600, 8N1) oraz TCP. Po włączeniu
+program wysyła wybór radia TX i odbioru zgodnie z aktywnym panelem QSO, a także
+zmiany pasma i emisji. **Verify transmit radio before CW transmission** przed
+przekazaniem CW do keyera odpytuje kontroler komendą `?TX`; brak potwierdzenia
+właściwego radia blokuje nadawanie.
+
+Tryb odbioru może podążać za radiem TX, wybierać tylko Radio A/B albo kierować
+oba odbiorniki do stereo. Opcjonalne mapowanie pasm na wyjścia `AUX` ma format
+`20m=1, 40m=2`; port AUX wybiera się osobno dla każdego radia. Używaj AUX tylko
+zgodnie z konfiguracją podłączonego urządzenia.
+
+OTRSP nie steruje rotatorem ani samodzielnie nie zapewnia przełączania PTT lub
+audio. Sprawdź konfigurację i działanie kontrolera przed pracą na antenie;
+zgodność zależy od urządzenia.
+
 ## 8. DX cluster i bandmapa
 
 **Radio → DX cluster…**
@@ -1280,8 +1298,9 @@ END-OF-LOG:
   aktywny tor `◀ TX`. Wiadomości zachowują docelowy VFO także w kolejce.
   cwdaemon nie obsługuje wyboru VFO, więc nadawanie na VFO B jest blokowane.
   Zachowanie wymaga jeszcze potwierdzenia na fizycznym radiu/Hamlib.
-- SO2R: brak przełączania audio, PTT i anten (brak obsługi sterowników SO2R
-  typu OTRSP, SO2R Box itp.); CAT to nie przełączanie audio.
+- SO2R: opcjonalny sterownik OTRSP obsługuje wybór TX/RX, pasmo, emisję i
+  wyjścia AUX; działanie wymaga weryfikacji z konkretnym kontrolerem. Nie ma
+  bezpośredniego sterowania PTT, przełączaniem audio ani rotatorem.
 - Brak sterowania PTT, DVK (komunikaty głosowe) oraz komunikatów RTTY/FT8.
 - Profile zawodów mogą dopuszczać RTTY, ale logger nie dekoduje ani nie nadaje RTTY
   i nie komunikuje się obecnie z MMTTY.

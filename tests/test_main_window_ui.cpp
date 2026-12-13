@@ -178,6 +178,7 @@ private slots:
     void dxClusterDialogSelectsDirectoryOrCustomServer();
     void dxClusterConnectionsPersistAndRestore();
     void radioConfigDialogPersistsHamlibAndCatTimingOptions();
+    void otrspConfigDialogPersistsTcpFocusAndAuxiliaryMappings();
     void cwKeyerDialogPersistsSerialDeviceAndOutputLine();
     void functionKeyMessagesAreManuallyConfigurable();
     void esmSendsCallAndLogsOnExchangeEnter();
@@ -1473,6 +1474,102 @@ void MainWindowUiTest::radioConfigDialogPersistsHamlibAndCatTimingOptions()
     QCOMPARE(settings.value(QStringLiteral("radio/B/handshake")).toInt(),
              static_cast<int>(SerialHandshake::Hardware));
     QVERIFY(!settings.contains(QStringLiteral("radio/A/modelId")));
+}
+
+void MainWindowUiTest::otrspConfigDialogPersistsTcpFocusAndAuxiliaryMappings()
+{
+    auto *configure = m_window->findChild<QAction *>(
+        QStringLiteral("configureOtrspAction"));
+    QVERIFY(configure != nullptr);
+
+    bool dialogSeen = false;
+    runWhenModalAppears([&dialogSeen](QDialog *dialog) {
+        dialogSeen = true;
+        auto *enabled = dialog->findChild<QCheckBox *>(
+            QStringLiteral("otrspEnabled"));
+        auto *transport = dialog->findChild<QComboBox *>(
+            QStringLiteral("otrspTransport"));
+        auto *host = dialog->findChild<QLineEdit *>(QStringLiteral("otrspHost"));
+        auto *port = dialog->findChild<QSpinBox *>(QStringLiteral("otrspPort"));
+        auto *timeout = dialog->findChild<QSpinBox *>(
+            QStringLiteral("otrspTimeout"));
+        auto *receive = dialog->findChild<QComboBox *>(
+            QStringLiteral("otrspReceiveMode"));
+        auto *verify = dialog->findChild<QCheckBox *>(
+            QStringLiteral("otrspVerifyTransmitFocus"));
+        auto *autoConnect = dialog->findChild<QCheckBox *>(
+            QStringLiteral("otrspAutoConnect"));
+        auto *auxPortA = dialog->findChild<QSpinBox *>(
+            QStringLiteral("otrspAuxiliaryPortA"));
+        auto *auxPortB = dialog->findChild<QSpinBox *>(
+            QStringLiteral("otrspAuxiliaryPortB"));
+        auto *auxMapA = dialog->findChild<QLineEdit *>(
+            QStringLiteral("otrspAuxiliaryMapA"));
+        auto *auxMapB = dialog->findChild<QLineEdit *>(
+            QStringLiteral("otrspAuxiliaryMapB"));
+        auto *save = dialog->findChild<QPushButton *>(
+            QStringLiteral("otrspSaveButton"));
+        QVERIFY(enabled != nullptr);
+        QVERIFY(transport != nullptr);
+        QVERIFY(host != nullptr);
+        QVERIFY(port != nullptr);
+        QVERIFY(timeout != nullptr);
+        QVERIFY(receive != nullptr);
+        QVERIFY(verify != nullptr);
+        QVERIFY(autoConnect != nullptr);
+        QVERIFY(auxPortA != nullptr);
+        QVERIFY(auxPortB != nullptr);
+        QVERIFY(auxMapA != nullptr);
+        QVERIFY(auxMapB != nullptr);
+        QVERIFY(save != nullptr);
+
+        enabled->setChecked(true);
+        transport->setCurrentIndex(
+            transport->findData(static_cast<int>(OtrspTransport::Tcp)));
+        host->setText(QStringLiteral("127.0.0.1"));
+        port->setValue(9400);
+        timeout->setValue(1500);
+        receive->setCurrentIndex(
+            receive->findData(static_cast<int>(OtrspReceiveMode::Stereo)));
+        verify->setChecked(true);
+        autoConnect->setChecked(true);
+        auxPortA->setValue(3);
+        auxPortB->setValue(4);
+        auxMapA->setText(QStringLiteral("20m=256"));
+        auxMapB->setText(QStringLiteral("2m=8"));
+        save->click();
+        QVERIFY(dialog->isVisible());
+        QVERIFY(dialog->findChild<QLabel *>(
+            QStringLiteral("otrspTestResult"))->text().contains(
+                QStringLiteral("OTRSP")));
+
+        auxMapA->setText(QStringLiteral("20m=3, 40m=7"));
+        save->click();
+    });
+    configure->trigger();
+    QVERIFY(dialogSeen);
+
+    QSettings settings;
+    QVERIFY(settings.value(QStringLiteral("otrsp/enabled")).toBool());
+    QCOMPARE(settings.value(QStringLiteral("otrsp/transport")).toInt(),
+             static_cast<int>(OtrspTransport::Tcp));
+    QCOMPARE(settings.value(QStringLiteral("otrsp/host")).toString(),
+             QStringLiteral("127.0.0.1"));
+    QCOMPARE(settings.value(QStringLiteral("otrsp/port")).toInt(), 9400);
+    QCOMPARE(settings.value(QStringLiteral("otrsp/timeoutMs")).toInt(), 1500);
+    QCOMPARE(settings.value(QStringLiteral("otrsp/receiveMode")).toInt(),
+             static_cast<int>(OtrspReceiveMode::Stereo));
+    QVERIFY(settings.value(QStringLiteral("otrsp/verifyTransmitFocus")).toBool());
+    QVERIFY(settings.value(QStringLiteral("otrsp/autoConnect")).toBool());
+    QCOMPARE(settings.value(QStringLiteral("otrsp/auxiliaryPortA")).toInt(), 3);
+    QCOMPARE(settings.value(QStringLiteral("otrsp/auxiliaryPortB")).toInt(), 4);
+    const QVariantMap valuesA =
+        settings.value(QStringLiteral("otrsp/auxiliaryBandValuesA")).toMap();
+    QCOMPARE(valuesA.value(QStringLiteral("20m")).toInt(), 3);
+    QCOMPARE(valuesA.value(QStringLiteral("40m")).toInt(), 7);
+    const QVariantMap valuesB =
+        settings.value(QStringLiteral("otrsp/auxiliaryBandValuesB")).toMap();
+    QCOMPARE(valuesB.value(QStringLiteral("2m")).toInt(), 8);
 }
 
 void MainWindowUiTest::cwKeyerDialogPersistsSerialDeviceAndOutputLine()

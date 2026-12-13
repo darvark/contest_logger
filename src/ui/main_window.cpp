@@ -18,6 +18,7 @@
 #include "logger/ui/qtc_dialog.h"
 #include "logger/ui/appearance_style.h"
 #include "logger/ui/appearance_dialog.h"
+#include "logger/ui/otrsp_config_dialog.h"
 
 #include <QAction>
 #include <QActionGroup>
@@ -2461,6 +2462,9 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
     connect(radioAction, &QAction::triggered, this, &MainWindow::configureRadio);
     auto *radioBAction = radioMenu->addAction(tr("Radio B CAT settings..."));
     connect(radioBAction, &QAction::triggered, this, &MainWindow::configureRadioB);
+    auto *otrspAction = radioMenu->addAction(tr("OTRSP SO2R controller..."));
+    otrspAction->setObjectName(QStringLiteral("configureOtrspAction"));
+    connect(otrspAction, &QAction::triggered, this, &MainWindow::configureOtrsp);
     auto *reconnectRadioAAction = radioMenu->addAction(tr("Reconnect Radio A CAT"));
     reconnectRadioAAction->setObjectName(QStringLiteral("reconnectRadioAAction"));
     connect(reconnectRadioAAction, &QAction::triggered, this, [this] {
@@ -2485,6 +2489,13 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
                     updateRadioSnapshotForRadio(radio, snapshot);
                 });
     }
+    connect(&m_otrspController, &OtrspController::statusChanged,
+            this, &MainWindow::updateOtrspStatus);
+    connect(&m_otrspController, &OtrspController::abortRequested, this, [this] {
+        abortCwTransmission();
+        showOperatorMessage(
+            tr("OTRSP controller requested an immediate transmit abort."), true);
+    });
     connect(&m_cwKeyerController, &CwKeyerController::statusChanged,
             this, &MainWindow::updateCwStatus);
 
@@ -2949,6 +2960,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
             this, [this] {
                 const int radio = m_activeRadioSelector->currentData().toInt();
                 updateRadioSnapshotForRadio(radio, m_radioSnapshots[radio]);
+                syncOtrspState();
             });
     toolbar->addWidget(m_activeRadioSelector);
     toolbar->addSeparator();
@@ -2979,10 +2991,13 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
     m_stationLabel->setObjectName(QStringLiteral("stationSummary"));
     m_radioLabel = new QLabel(tr("Radio disconnected"), this);
     m_radioLabel->setObjectName(QStringLiteral("radioStatus"));
+    m_otrspLabel = new QLabel(tr("OTRSP disconnected"), this);
+    m_otrspLabel->setObjectName(QStringLiteral("otrspStatus"));
     m_clusterLabel = new QLabel(tr("DX cluster disconnected"), this);
     m_clusterLabel->setObjectName(QStringLiteral("clusterStatus"));
     statusBar()->addPermanentWidget(m_stationLabel);
     statusBar()->addPermanentWidget(m_radioLabel);
+    statusBar()->addPermanentWidget(m_otrspLabel);
     statusBar()->addPermanentWidget(m_clusterLabel);
 
     // Central "log window": yellow status line, log grid, entry lines,
@@ -3965,6 +3980,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
     });
     m_catStaleTimer->start();
     QTimer::singleShot(0, this, &MainWindow::autoConnectRadios);
+    QTimer::singleShot(0, this, &MainWindow::autoConnectOtrsp);
     const int spotLifetimeMinutes = qBound(
         1, QSettings().value(QStringLiteral("dxCluster/spotLifetimeMinutes"), 60).toInt(),
         1440);
@@ -8350,6 +8366,109 @@ void MainWindow::configureRadioContext(int radio)
     }
 }
 
+void MainWindow::configureOtrsp()
+{
+    OtrspConfigDialog dialog(otrspConfigFromSettings(), this);
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    OtrspConfig config;
+    QString error;
+    if (!dialog.config(&config, &error)) {
+        showOperatorMessage(tr("Invalid OTRSP configuration: %1").arg(error), true);
+        return;
+    }
+    saveOtrspConfig(config);
+    QSettings settings;
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        showOperatorMessage(tr("Unable to save OTRSP settings."), true);
+        return;
+    }
+    switch (dialog.action()) {
+    case OtrspConfigDialog::Action::Connect:
+        m_otrspController.connectController(config);
+        break;
+    case OtrspConfigDialog::Action::Disconnect:
+        m_otrspController.disconnectController();
+        break;
+    case OtrspConfigDialog::Action::Save:
+        if (!config.enabled) {
+            m_otrspController.disconnectController();
+        }
+        statusBar()->showMessage(tr("OTRSP settings saved."), 3000);
+        break;
+    }
+}
+
+OtrspConfig MainWindow::otrspConfigFromSettings() const
+{
+    QSettings settings;
+    OtrspConfig config;
+    config.enabled = settings.value(QStringLiteral("otrsp/enabled"), false).toBool();
+    config.transport = static_cast<OtrspTransport>(
+        settings.value(QStringLiteral("otrsp/transport"),
+                       static_cast<int>(OtrspTransport::Serial)).toInt());
+    config.serialPort = settings.value(QStringLiteral("otrsp/serialPort")).toString();
+    config.host = settings.value(QStringLiteral("otrsp/host"), config.host).toString();
+    config.port = settings.value(QStringLiteral("otrsp/port"), config.port).toInt();
+    config.timeoutMs = settings.value(QStringLiteral("otrsp/timeoutMs"),
+                                      config.timeoutMs).toInt();
+    config.verifyTransmitFocus =
+        settings.value(QStringLiteral("otrsp/verifyTransmitFocus"), true).toBool();
+    config.autoConnect =
+        settings.value(QStringLiteral("otrsp/autoConnect"), false).toBool();
+    config.receiveMode = static_cast<OtrspReceiveMode>(
+        settings.value(QStringLiteral("otrsp/receiveMode"),
+                       static_cast<int>(OtrspReceiveMode::FollowTransmit)).toInt());
+    config.auxiliaryPortA =
+        settings.value(QStringLiteral("otrsp/auxiliaryPortA"), 1).toInt();
+    config.auxiliaryPortB =
+        settings.value(QStringLiteral("otrsp/auxiliaryPortB"), 2).toInt();
+    const auto loadAuxiliaryMap = [&settings](const QString &key) {
+        QMap<QString, int> values;
+        const QVariantMap stored = settings.value(key).toMap();
+        for (auto it = stored.cbegin(); it != stored.cend(); ++it) {
+            bool ok = false;
+            const int value = it.value().toInt(&ok);
+            if (ok) {
+                values.insert(it.key(), value);
+            }
+        }
+        return values;
+    };
+    config.auxiliaryBandValuesA =
+        loadAuxiliaryMap(QStringLiteral("otrsp/auxiliaryBandValuesA"));
+    config.auxiliaryBandValuesB =
+        loadAuxiliaryMap(QStringLiteral("otrsp/auxiliaryBandValuesB"));
+    return config;
+}
+
+void MainWindow::saveOtrspConfig(const OtrspConfig &config)
+{
+    QSettings settings;
+    settings.setValue(QStringLiteral("otrsp/enabled"), config.enabled);
+    settings.setValue(QStringLiteral("otrsp/transport"),
+                      static_cast<int>(config.transport));
+    settings.setValue(QStringLiteral("otrsp/serialPort"), config.serialPort);
+    settings.setValue(QStringLiteral("otrsp/host"), config.host);
+    settings.setValue(QStringLiteral("otrsp/port"), config.port);
+    settings.setValue(QStringLiteral("otrsp/timeoutMs"), config.timeoutMs);
+    settings.setValue(QStringLiteral("otrsp/verifyTransmitFocus"),
+                      config.verifyTransmitFocus);
+    settings.setValue(QStringLiteral("otrsp/autoConnect"), config.autoConnect);
+    settings.setValue(QStringLiteral("otrsp/receiveMode"),
+                      static_cast<int>(config.receiveMode));
+    settings.setValue(QStringLiteral("otrsp/auxiliaryPortA"),
+                      config.auxiliaryPortA);
+    settings.setValue(QStringLiteral("otrsp/auxiliaryPortB"),
+                      config.auxiliaryPortB);
+    settings.setValue(QStringLiteral("otrsp/auxiliaryBandValuesA"),
+                      QVariant::fromValue(config.auxiliaryBandValuesA));
+    settings.setValue(QStringLiteral("otrsp/auxiliaryBandValuesB"),
+                      QVariant::fromValue(config.auxiliaryBandValuesB));
+}
+
 void MainWindow::importLog()
 {
     if (m_networkReadOnly) {
@@ -9079,6 +9198,9 @@ bool MainWindow::prepareCwTransmission(int context, QString *problem)
         }
         return false;
     }
+    if (!ensureOtrspTransmitFocus(radio, problem)) {
+        return false;
+    }
     if (m_networkLogId != 0) {
         m_txLeaseContexts.insert(context);
     }
@@ -9521,6 +9643,10 @@ void MainWindow::setCwWpm(int wpm)
 void MainWindow::updateCwStatus(const CwKeyerStatus &status)
 {
     m_cwStatus = status;
+    if (status.processedEnqueues == m_cwEnqueuedRequests
+        && !status.transmitting && status.queuedMessages == 0) {
+        syncOtrspState();
+    }
     if (!m_txRequestInProgress && !m_txLeaseBand.isEmpty()
         && status.processedEnqueues == m_cwEnqueuedRequests
         && !status.transmitting && status.queuedMessages == 0) {
@@ -9651,6 +9777,7 @@ void MainWindow::setSo2rEnabled(bool enabled)
         m_activeRadioSelector->currentData().toInt(),
         m_radioSnapshots[m_activeRadioSelector->currentData().toInt()]);
     refreshBandmap();
+    syncOtrspState();
 }
 
 void MainWindow::focusVfo(int vfo)
@@ -11897,6 +12024,9 @@ void MainWindow::setActiveEntryContext(int context)
     refreshScoreSummary();
     updateTopStatus();
     updateNetworkOperatingState();
+    if (contextChanged) {
+        syncOtrspState();
+    }
 }
 
 void MainWindow::updateEntryHeaders()
@@ -12343,6 +12473,150 @@ void MainWindow::autoConnectRadios()
             m_radioControllers[radio].connectRadio(radioConfigFromSettings(radio));
         }
     }
+}
+
+void MainWindow::autoConnectOtrsp()
+{
+    const OtrspConfig config = otrspConfigFromSettings();
+    if (config.enabled && config.autoConnect) {
+        m_otrspController.connectController(config);
+    }
+}
+
+void MainWindow::syncOtrspState()
+{
+    const OtrspConfig config = otrspConfigFromSettings();
+    if (!config.enabled || m_otrspStatus.state != ConnectionState::Connected) {
+        return;
+    }
+    if (m_cwStatus.transmitting || m_cwStatus.queuedMessages > 0
+        || m_cwStatus.processedEnqueues != m_cwEnqueuedRequests) {
+        return;
+    }
+    sendOtrspRadioInformation(0, m_radioSnapshots[0]);
+    sendOtrspRadioInformation(1, m_radioSnapshots[1]);
+    const int radio = m_so2rToggle->isChecked()
+        ? qBound(0, m_activeEntryContext, 1)
+        : qBound(0, m_activeRadioSelector->currentData().toInt(), 1);
+    m_otrspController.setOperatingFocus(radio, config.receiveMode, false);
+}
+
+void MainWindow::sendOtrspRadioInformation(
+    int radio, const RadioSnapshot &snapshot)
+{
+    if (radio < 0 || radio > 1 || !otrspConfigFromSettings().enabled
+        || m_otrspStatus.state != ConnectionState::Connected
+        || snapshot.state != ConnectionState::Connected) {
+        return;
+    }
+    const auto vfo = std::find_if(
+        snapshot.vfos.cbegin(), snapshot.vfos.cend(),
+        [&snapshot](const Vfo &candidate) {
+            return candidate.number == snapshot.focusVfo;
+        });
+    if (vfo == snapshot.vfos.cend()) {
+        return;
+    }
+    const QString band = bandForFrequency(vfo->frequencyHz);
+    if (band.isEmpty()) {
+        return;
+    }
+    const OtrspConfig config = otrspConfigFromSettings();
+    m_otrspController.setRadioInformation(radio, band, vfo->mode);
+    const QMap<QString, int> &auxiliaryValues =
+        radio == 0 ? config.auxiliaryBandValuesA : config.auxiliaryBandValuesB;
+    const auto auxiliary = auxiliaryValues.constFind(band.toLower());
+    if (auxiliary != auxiliaryValues.cend()) {
+        m_otrspController.setAuxiliaryValue(
+            radio == 0 ? config.auxiliaryPortA : config.auxiliaryPortB,
+            auxiliary.value());
+    }
+}
+
+bool MainWindow::ensureOtrspTransmitFocus(int radio, QString *problem)
+{
+    const OtrspConfig config = otrspConfigFromSettings();
+    if (!config.enabled) {
+        return true;
+    }
+    const auto fail = [problem](const QString &message) {
+        if (problem != nullptr) {
+            *problem = message;
+        }
+        return false;
+    };
+    if (m_otrspStatus.state != ConnectionState::Connected) {
+        return fail(tr("Connect the enabled OTRSP controller before transmitting."));
+    }
+    if (m_cwStatus.transmitting && m_otrspStatus.transmitRadio >= 0
+        && m_otrspStatus.transmitRadio != radio) {
+        return fail(tr("Stop CW before changing the OTRSP transmit radio."));
+    }
+
+    QEventLoop loop;
+    QTimer timeout;
+    timeout.setSingleShot(true);
+    quint64 requestId = 0;
+    bool completed = false;
+    bool ready = false;
+    QString responseMessage;
+    connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
+    connect(&m_otrspController, &OtrspController::transmitFocusReady, &loop,
+            [&loop, &requestId, &completed, &ready, &responseMessage](
+                quint64 id, int, bool confirmed, const QString &message) {
+                if (id != requestId) {
+                    return;
+                }
+                completed = true;
+                ready = confirmed;
+                responseMessage = message;
+                loop.quit();
+            });
+    requestId = m_otrspController.setOperatingFocus(
+        radio, config.receiveMode, config.verifyTransmitFocus);
+    timeout.start(config.timeoutMs + 500);
+    loop.exec(QEventLoop::ExcludeUserInputEvents);
+    if (!completed) {
+        return fail(tr("OTRSP transmit-focus confirmation timed out."));
+    }
+    return ready || fail(responseMessage);
+}
+
+void MainWindow::updateOtrspStatus(const OtrspStatus &status)
+{
+    m_otrspStatus = status;
+    const OtrspConfig config = otrspConfigFromSettings();
+    if (!config.enabled) {
+        m_otrspLabel->setText(tr("OTRSP disabled"));
+        m_otrspLabel->setStyleSheet(QString());
+        return;
+    }
+    if (status.state == ConnectionState::Connected) {
+        const QString transmitRadio = status.transmitRadio < 0
+            ? tr("unknown")
+            : tr("Radio %1").arg(status.transmitRadio == 0 ? tr("A") : tr("B"));
+        m_otrspLabel->setText(
+            tr("OTRSP connected — TX: %1 — RX: %2")
+                .arg(transmitRadio,
+                     status.receiveMode.isEmpty() ? tr("unknown")
+                                                  : status.receiveMode));
+        m_otrspLabel->setStyleSheet(QString());
+        if (status.transmitRadio < 0) {
+            syncOtrspState();
+        }
+        return;
+    }
+    const QString state = status.state == ConnectionState::Connecting
+        ? tr("connecting")
+        : status.state == ConnectionState::Error ? tr("error")
+                                                 : tr("disconnected");
+    m_otrspLabel->setText(
+        tr("OTRSP %1%2").arg(state, status.message.isEmpty()
+            ? QString() : QStringLiteral(" — ") + status.message));
+    m_otrspLabel->setStyleSheet(
+        status.state == ConnectionState::Error
+            ? QStringLiteral("color: #c62828;")
+            : QString());
 }
 
 void MainWindow::showOperatorMessage(const QString &message, bool alert)
@@ -13806,6 +14080,7 @@ void MainWindow::updateRadioSnapshotForRadio(int radio, const RadioSnapshot &sna
                 || m_radioSnapshots[1].state == ConnectionState::Error
             ? QStringLiteral("color: #c62828;")
             : QString());
+    sendOtrspRadioInformation(radio, snapshot);
     updateEntryHeaders();
     if (frequencyChanged || previousSnapshot.focusVfo != snapshot.focusVfo
         || previousSnapshot.state != snapshot.state) {

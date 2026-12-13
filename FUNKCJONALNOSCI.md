@@ -33,6 +33,7 @@ Spis funkcji dostępnych w obecnej wersji Contest Logger. Funkcje wymagające fi
 - Synchronizacja częstotliwości z pasmem formularza; zmiana trybu z radia nie nadpisuje ręcznego wyboru bez zmiany trybu po stronie radia. Nieaktualny odczyt CAT jest sygnalizowany.
 - SO2V: dwa konteksty QSO dla VFO A/B, niezależne częstotliwości i wybór RX focus. Dostępność dual-RX jest sygnalizowana osobno od samego dual-VFO.
 - Podstawowe SO2R: dwa niezależne kontrolery CAT, dwa konteksty QSO kierowane do osobnych radii, wybór aktywnego radia, routowanie spotu oraz jawny wybór radia CW.
+- Opcjonalny kontroler SO2R OTRSP przez port szeregowy lub TCP: wybór TX/RX, synchronizacja pasma i emisji, mapowanie pasm na wyjścia AUX oraz opcjonalna weryfikacja radia TX przed nadaniem CW. Wymaga sprawdzenia z konkretnym urządzeniem; nie zapewnia bezpośredniego sterowania PTT, audio ani rotatorem.
 - Trasowanie CW w SO2V wiąże wiadomość z docelowym VFO; Hamlib dostaje jawne A/B, a cwdaemon blokuje nadawanie na VFO B. Nie potwierdza to rzeczywistego toru RF/PTT na konkretnym radiu.
 
 ## CW i obsługa operatorska

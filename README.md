@@ -3,8 +3,9 @@
 Wieloplatformowy logger zawodów krótkofalarskich dla systemów Linux i Windows,
 napisany w C++20 i Qt 6. Obsługuje lokalne logi SQLite, definicje zawodów YAML,
 walidację wymiany, sprawdzanie duplikatów, punktację i mnożniki, wprowadzanie
-QSO z klawiatury, łączność CAT z radiem oraz opcjonalną synchronizację
-aktualnie otwartego logu serwera przez zwykły TCP w sieci LAN.
+QSO z klawiatury, łączność CAT z radiem, opcjonalne sterowanie SO2R przez OTRSP
+oraz opcjonalną synchronizację aktualnie otwartego logu serwera przez zwykły TCP
+w sieci LAN.
 Podczas zwykłego dopisywania chronologicznych QSO wynik i tabela logu są
 aktualizowane przyrostowo; edycje i operacje wymagające ponownego przeliczenia
 odświeżają stan logu.
@@ -146,7 +147,8 @@ kontynentu i stref CQ/ITU.
   pełne odświeżenie pozostaje dostępne dla zmian wymagających ponownego
   przeliczenia.
 - CAT przez Hamlib lub backend Mock, tryby SO2V/SO2R w zakresie opisanym
-  w instrukcji, keyer CW Hamlib/cwdaemon/Mock oraz klient DX Cluster.
+  w instrukcji, opcjonalny kontroler OTRSP (serial/TCP) do routingu TX/RX,
+  pasma, emisji i AUX, keyer CW Hamlib/cwdaemon/Mock oraz klient DX Cluster.
 - Niezależny wygląd 16 paneli: kolory, fonty 8–32 pkt, podgląd, zapis
   i reset w **Opcje → Wygląd okien...**, osobno dla A/B. Preferencje
   pozostają lokalne. [Instrukcja](docs/USER_GUIDE.md#indywidualny-wygląd-paneli--stan-wdrożenia)

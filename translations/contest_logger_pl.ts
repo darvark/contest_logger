@@ -136,7 +136,99 @@
     <message><source>Live CW input</source><translation>Nadawanie CW na żywo</translation></message>
 </context>
 <context>
+    <name>logger::OtrspConfigDialog</name>
+    <message><source>OTRSP SO2R controller</source><translation>Kontroler SO2R OTRSP</translation></message>
+    <message><source>Enable OTRSP control</source><translation>Włącz sterowanie OTRSP</translation></message>
+    <message><source>Serial (9600, 8N1)</source><translation>Port szeregowy (9600, 8N1)</translation></message>
+    <message><source>TCP</source><translation>TCP</translation></message>
+    <message><source>Transport:</source><translation>Transport:</translation></message>
+    <message><source>Serial connection</source><translation>Połączenie szeregowe</translation></message>
+    <message><source>/dev/ttyUSB0 or COM3</source><translation>/dev/ttyUSB0 lub COM3</translation></message>
+    <message><source>Serial port:</source><translation>Port szeregowy:</translation></message>
+    <message><source>TCP connection</source><translation>Połączenie TCP</translation></message>
+    <message><source>Host:</source><translation>Host:</translation></message>
+    <message><source>TCP port:</source><translation>Port TCP:</translation></message>
+    <message><source> ms</source><translation> ms</translation></message>
+    <message><source>Response timeout:</source><translation>Limit czasu odpowiedzi:</translation></message>
+    <message><source>Connect automatically at startup</source><translation>Połącz automatycznie przy uruchomieniu</translation></message>
+    <message><source>Connection</source><translation>Połączenie</translation></message>
+    <message><source>Follow transmit radio</source><translation>Podążaj za radiem TX</translation></message>
+    <message><source>Radio A only</source><translation>Tylko Radio A</translation></message>
+    <message><source>Radio B only</source><translation>Tylko Radio B</translation></message>
+    <message><source>Stereo (A left, B right)</source><translation>Stereo (A lewy, B prawy)</translation></message>
+    <message><source>Reverse stereo (A right, B left)</source><translation>Odwrócone stereo (A prawy, B lewy)</translation></message>
+    <message><source>Receive selection:</source><translation>Wybór odbioru:</translation></message>
+    <message><source>Verify transmit radio before CW transmission</source><translation>Sprawdź radio TX przed nadawaniem CW</translation></message>
+    <message><source>Radio A auxiliary output</source><translation>Wyjście AUX radia A</translation></message>
+    <message><source>OTRSP AUX port:</source><translation>Port AUX OTRSP:</translation></message>
+    <message><source>20m=1, 40m=2</source><translation>20m=1, 40m=2</translation></message>
+    <message><source>Band to value:</source><translation>Pasmo na wartość:</translation></message>
+    <message><source>Radio B auxiliary output</source><translation>Wyjście AUX radia B</translation></message>
+    <message><source>Operation</source><translation>Działanie</translation></message>
+    <message><source>Test sends the OTRSP ping and checks for a response.</source><translation>Test wysyła ping OTRSP i sprawdza odpowiedź.</translation></message>
+    <message><source>Test</source><translation>Test</translation></message>
+    <message><source>Save &amp;&amp; connect</source><translation>Zapisz i połącz</translation></message>
+    <message><source>Disconnect</source><translation>Rozłącz</translation></message>
+    <message><source>Save only</source><translation>Tylko zapisz</translation></message>
+    <message><source>An OTRSP configuration result is required.</source><translation>Wynik konfiguracji OTRSP jest wymagany.</translation></message>
+    <message><source>Testing OTRSP connection...</source><translation>Testowanie połączenia OTRSP...</translation></message>
+    <message><source>An OTRSP auxiliary mapping result is required.</source><translation>Wynik mapowania AUX OTRSP jest wymagany.</translation></message>
+    <message><source>Use band=value entries, for example 20m=1, 40m=2.</source><translation>Użyj wpisów pasmo=wartość, na przykład 20m=1, 40m=2.</translation></message>
+    <message><source>Invalid or repeated OTRSP band mapping: %1.</source><translation>Nieprawidłowe lub powtórzone mapowanie pasma OTRSP: %1.</translation></message>
+</context>
+<context>
+    <name>logger::OtrspService</name>
+    <message><source>OTRSP response exceeded 128 bytes.</source><translation>Odpowiedź OTRSP przekroczyła 128 bajtów.</translation></message>
+    <message><source>Select a serial port for the OTRSP controller.</source><translation>Wybierz port szeregowy kontrolera OTRSP.</translation></message>
+    <message><source>Enter a host and valid TCP port for the OTRSP controller.</source><translation>Wprowadź host i prawidłowy port TCP kontrolera OTRSP.</translation></message>
+    <message><source>OTRSP timeout must be between 100 and 30000 ms.</source><translation>Limit czasu OTRSP musi wynosić od 100 do 30000 ms.</translation></message>
+    <message><source>OTRSP auxiliary port numbers must be between 1 and 9.</source><translation>Numery portów AUX OTRSP muszą mieścić się w zakresie 1–9.</translation></message>
+    <message><source>OTRSP auxiliary mappings must use supported bands and values from 0 to 255.</source><translation>Mapowanie AUX OTRSP musi używać obsługiwanych pasm i wartości od 0 do 255.</translation></message>
+    <message><source>Unable to send the OTRSP ping.</source><translation>Nie można wysłać ping OTRSP.</translation></message>
+    <message><source>OTRSP controller responded to ping.</source><translation>Kontroler OTRSP odpowiedział na ping.</translation></message>
+    <message><source>OTRSP controller did not respond to the ping.</source><translation>Kontroler OTRSP nie odpowiedział na ping.</translation></message>
+</context>
+<context>
+    <name>logger::OtrspWorker</name>
+    <message><source>Connecting to OTRSP controller...</source><translation>Łączenie z kontrolerem OTRSP...</translation></message>
+    <message><source>OTRSP controller disconnected.</source><translation>Kontroler OTRSP rozłączony.</translation></message>
+    <message><source>OTRSP controller disconnected before confirming transmit focus.</source><translation>Kontroler OTRSP rozłączył się przed potwierdzeniem radia TX.</translation></message>
+    <message><source>OTRSP controller disconnected before applying focus.</source><translation>Kontroler OTRSP rozłączył się przed ustawieniem fokusu.</translation></message>
+    <message><source>OTRSP radio selection must be Radio A or Radio B.</source><translation>Wybierz Radio A lub Radio B w OTRSP.</translation></message>
+    <message><source>OTRSP controller is not connected.</source><translation>Kontroler OTRSP nie jest połączony.</translation></message>
+    <message><source>OTRSP controller connected.</source><translation>Kontroler OTRSP połączony.</translation></message>
+    <message><source>Unable to send OTRSP command.</source><translation>Nie można wysłać polecenia OTRSP.</translation></message>
+    <message><source>OTRSP focus command sent.</source><translation>Wysłano polecenie zmiany fokusu OTRSP.</translation></message>
+    <message><source>OTRSP transmit focus requested on Radio %1.</source><translation>Zażądano radia TX %1 przez OTRSP.</translation></message>
+    <message><source>OTRSP controller requested an immediate transmission abort.</source><translation>Kontroler OTRSP zażądał natychmiastowego przerwania nadawania.</translation></message>
+    <message><source>OTRSP transmit focus is Radio %1.</source><translation>Radio TX OTRSP: %1.</translation></message>
+    <message><source>OTRSP receive selection is %1.</source><translation>Wybór odbioru OTRSP: %1.</translation></message>
+    <message><source>OTRSP transmit focus confirmed on Radio %1.</source><translation>Potwierdzono radio TX %1 przez OTRSP.</translation></message>
+    <message><source>The OTRSP device does not support transmit-focus queries.</source><translation>Urządzenie OTRSP nie obsługuje zapytań o radio TX.</translation></message>
+    <message><source>OTRSP reports transmit focus on Radio %1, not Radio %2.</source><translation>OTRSP zgłasza radio TX %1 zamiast Radio %2.</translation></message>
+    <message><source>OTRSP transmit-focus query timed out.</source><translation>Przekroczono limit czasu zapytania OTRSP o radio TX.</translation></message>
+</context>
+<context>
     <name>logger::MainWindow</name>
+    <message><source>OTRSP SO2R controller...</source><translation>Kontroler SO2R OTRSP...</translation></message>
+    <message><source>OTRSP controller requested an immediate transmit abort.</source><translation>Kontroler OTRSP zażądał natychmiastowego przerwania nadawania.</translation></message>
+    <message><source>OTRSP disconnected</source><translation>OTRSP rozłączony</translation></message>
+    <message><source>Invalid OTRSP configuration: %1</source><translation>Nieprawidłowa konfiguracja OTRSP: %1</translation></message>
+    <message><source>Unable to save OTRSP settings.</source><translation>Nie można zapisać ustawień OTRSP.</translation></message>
+    <message><source>OTRSP settings saved.</source><translation>Zapisano ustawienia OTRSP.</translation></message>
+    <message><source>Connect the enabled OTRSP controller before transmitting.</source><translation>Połącz włączony kontroler OTRSP przed nadawaniem.</translation></message>
+    <message><source>Stop CW before changing the OTRSP transmit radio.</source><translation>Zatrzymaj CW przed zmianą radia TX OTRSP.</translation></message>
+    <message><source>OTRSP transmit-focus confirmation timed out.</source><translation>Przekroczono limit czasu potwierdzenia radia TX OTRSP.</translation></message>
+    <message><source>OTRSP disabled</source><translation>OTRSP wyłączony</translation></message>
+    <message><source>unknown</source><translation>nieznane</translation></message>
+    <message><source>Radio %1</source><translation>Radio %1</translation></message>
+    <message><source>A</source><translation>A</translation></message>
+    <message><source>B</source><translation>B</translation></message>
+    <message><source>OTRSP connected — TX: %1 — RX: %2</source><translation>OTRSP połączony — TX: %1 — RX: %2</translation></message>
+    <message><source>connecting</source><translation>łączenie</translation></message>
+    <message><source>error</source><translation>błąd</translation></message>
+    <message><source>disconnected</source><translation>rozłączony</translation></message>
+    <message><source>OTRSP %1%2</source><translation>OTRSP %1%2</translation></message>
     <message><source>TX permission lost; pending CW messages cancelled.</source><translation>Utracono zgodę na TX; oczekujące komunikaty CW anulowano.</translation></message>
     <message><source>Select a band before requesting TX permission.</source><translation>Wybierz pasmo przed żądaniem zgody na TX.</translation></message>
     <message><source>A TX permission request is already in progress.</source><translation>Żądanie zgody na TX jest już przetwarzane.</translation></message>

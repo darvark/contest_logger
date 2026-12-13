@@ -51,6 +51,7 @@ add_library(logger_core
     include/logger/network/n1mm_udp_broadcaster.h
     include/logger/network/online_scoreboard.h
     include/logger/network/online_score_publisher.h
+    include/logger/radio/otrsp_service.h
     include/logger/radio/radio_service.h
     include/logger/radio/band_plan.h
     include/logger/ui/operator_dialog.h
@@ -71,6 +72,7 @@ add_library(logger_core
     src/network/online_scoreboard.cpp
     src/network/online_score_publisher.cpp
     src/cluster/dx_cluster_service.cpp
+    src/radio/otrsp_service.cpp
     src/data/sqlite_repository.cpp
     src/radio/radio_service.cpp
     src/radio/band_plan.cpp
@@ -102,8 +104,10 @@ add_library(logger_ui STATIC
     include/logger/ui/appearance_settings.h
     include/logger/ui/appearance_style.h
     include/logger/ui/main_window.h
+    include/logger/ui/otrsp_config_dialog.h
     include/logger/ui/qtc_dialog.h
     src/ui/main_window.cpp
+    src/ui/otrsp_config_dialog.cpp
     src/ui/appearance_dialog.cpp
     src/ui/appearance_panel.cpp
     src/ui/appearance_settings.cpp
@@ -128,10 +132,12 @@ qt_add_translations(contest_logger
             src/ui/appearance_dialog.cpp src/ui/appearance_panel.cpp src/ui/appearance_settings.cpp
             src/network/online_scoreboard.cpp src/network/online_score_publisher.cpp
             src/ui/new_log_dialog.cpp src/ui/operator_dialog.cpp
+            src/ui/otrsp_config_dialog.cpp
             include/logger/ui/appearance_dialog.h include/logger/ui/appearance_panel.h
             include/logger/ui/appearance_settings.h
             include/logger/ui/main_window.h include/logger/ui/qtc_dialog.h
             include/logger/ui/new_log_dialog.h include/logger/ui/operator_dialog.h
+            include/logger/ui/otrsp_config_dialog.h
 )
 
 add_executable(contest_logger_server
@@ -270,6 +276,14 @@ if(BUILD_TESTING)
     add_executable(radio_tests
         tests/test_radio_service.cpp
     )
+    add_executable(otrsp_tests
+        tests/test_otrsp_service.cpp
+    )
+    target_link_libraries(otrsp_tests PRIVATE logger_core Qt6::Test)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_link_libraries(otrsp_tests PRIVATE util)
+    endif()
+    add_test(NAME otrsp_tests COMMAND otrsp_tests)
     add_executable(band_plan_tests
         tests/test_band_plan.cpp
     )

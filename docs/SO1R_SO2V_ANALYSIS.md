@@ -25,7 +25,7 @@ każda funkcja pasuje do wszystkich zawodów.
 | Spoty, cluster i decyzje o zmianie pasma/VFO | Bandmapy, wiele źródeł spotów, filtrowanie i nawigacja spotami | Wielopołączeniowy cluster/skimmer, bandmapa, filtry, nawigacja oraz Needed QSO / Mult per pasmo i emisja | Główne funkcje zaimplementowane; brak ręcznej kolejki S&P przechowującej znak i częstotliwość |
 | Tempo i wynik w trakcie zawodów | Bieżące tempo, statystyki per Run/S&P i możliwość porównania z celem | Rate, wykres QSO, podsumowanie pasm, punktów i mnożników | Częściowo: brak celu tempa/wyniku i porównania z logiem docelowym |
 | RTTY i inne emisje cyfrowe | DXLog i N1MM opisują integrację z dekoderami, okna RX i przechwytywanie znaku/wymiany | Definicje contestów mogą zawierać RTTY, ale brak dekodera/modulatora i integracji z modemem | Brak |
-| Keyer i urządzenia stacji | DXLog/N1MM opisują m.in. WinKeyer; rozbudowane sterowanie audio/PTT jest zależne od sprzętu | Keyer Hamlib, cwdaemon/UDP i Mock; brak WinKeyer, DVK, sterowania subodbiornikiem, nagrywania contestu i rotatora | Częściowo; większość integracji sprzętowych niezaimplementowana |
+| Keyer i urządzenia stacji | DXLog/N1MM opisują m.in. WinKeyer; rozbudowane sterowanie audio/PTT jest zależne od sprzętu | Keyer Hamlib, cwdaemon/UDP i Mock; OTRSP steruje TX/RX, pasmem, emisją i AUX; brak WinKeyer, DVK, sterowania subodbiornikiem, nagrywania contestu i rotatora | Częściowo; OTRSP wymaga testów sprzętowych, pozostałe integracje niezaimplementowane |
 | Widmo jako pomoc w wyborze częstotliwości | DXLog opisuje widmo nakładane na bandmapę dla wspieranego radia/SDR | Brak źródła widma i widma w bandmapie | Brak, funkcja opcjonalna |
 
 ## Wnioski
