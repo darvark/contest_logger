@@ -156,7 +156,7 @@ Elementy okna (od lewej, od góry):
 | Okno logu (środek) | Kolumny `Nr, UTC, Band, Mode, kHz, Call, Snt, Rcv, Mult, Pts`. Nowe mnożniki oznaczone na czerwono. Dwuklik otwiera edycję QSO. |
 | Panel wprowadzania QSO | Nagłówek z VFO/radiem, częstotliwością, pasmem, emisją i znacznikiem `◀ TX`; pola Band, Mode, Call, wymiana nadawana (Snt) i odbierana; znacznik `DUPE`/`NEW MULT`/`NEW`; przycisk **Log ↵**; przycisk **RX focus**. Aktywny panel ma czerwoną ramkę. |
 | Linia komunikatów | Komunikaty dla operatora (dublety, błędy walidacji) — zamiast okien modalnych. |
-| Pasek F1–F8 | Przyciski komunikatów CW; prawy klik — edycja. |
+| Pasek F1–F8 | Komunikaty CW lub makra GTTY w RTTY; edycja CW prawym klikiem. |
 | Pasek stanu | Stacja, stan radia A/B (częstotliwości VFO), stan DX clustera. |
 
 Okna narzędziowe (docki; można je przesuwać, odłączać i ukrywać w menu
@@ -609,8 +609,139 @@ Makra:
 | `{SENT}` | Pełna wymiana nadawana (np. `599 013`). |
 | `{NAZWA_POLA}` | Wartość pola wymiany nadawanej, np. `{SERIAL}`, `{REPORT}`, `{ZONE}`. |
 
-Komunikaty F1–F8 są wysyłane tylko w emisji CW, z kontekstu aktywnego panelu.
+Powyższe komunikaty F1–F8 są wysyłane w emisji CW, z kontekstu aktywnego panelu.
 `Esc` przerywa nadawanie natychmiast i czyści kolejkę.
+
+### GTTY — RTTY
+
+Contest Logger może sterować zewnętrznym [GTTY](https://github.com/gjyoung1974/GTTY)
+przez jego interfejs XML-RPC; GTTY osobno obsługuje odbiór, audio/FSK i PTT.
+
+1. Zbuduj i uruchom zmodyfikowaną wersję GTTY z interfejsem zdarzeń
+   `gtty.get_contest_clicks`, np. [fork darvark/GTTY w wersji a84ea0c](https://github.com/darvark/GTTY/tree/a84ea0cbd613adf83b054cd99180c6865fedcd2b)
+   (standardowe wydanie GTTY go nie zawiera).
+   Skonfiguruj audio, radio i PTT, ustaw emisję RTTY oraz włącz
+   **Preferences → Integration → Enable XML-RPC server**. Domyślny adres to
+   `127.0.0.1:7362`. Ustaw w GTTY taki sam znak stacji jak w loggerze.
+2. W loggerze wybierz **Radio → GTTY RTTY interface…**, włącz interfejs i podaj
+   host oraz port. Status połączenia i stan RX/TX są widoczne na pasku stanu.
+   XML-RPC nie ma uwierzytelniania: używaj lokalnego komputera albo zaufanej,
+   odizolowanej sieci. Nie wystawiaj portu do Internetu.
+3. Otwórz log RTTY w panelu A. Dwuklik znaku w oknie odbioru GTTY wpisuje go
+   w Call, zastępując poprzednią wartość. Dwuklik słowa wymiany po `599` lub
+   `5NN` wpisuje je kolejno do pierwszego pustego pola wymiany w kolejności
+   definicji zawodów, z pominięciem RST. Gdy wszystkie pola są zajęte,
+   zastępowane jest ostatnie. Kliknij ponownie, aby ponownie wpisać tę samą
+   wartość. Pojedyncze kliknięcie działa tylko w GTTY. Logger odczytuje
+   kolejkę zdarzeń co około sekundę, nie stan pól GTTY.
+4. W RTTY **F1–F8** uruchamiają odpowiednie makra skonfigurowane **w GTTY**,
+   nie komunikaty CW loggera. Przed wywołaniem logger przekazuje znak, raport
+   nadawany oraz numer seryjny, gdy występuje w definicji zawodów. Akceptacja
+   polecenia przez GTTY nie potwierdza faktycznego nadania.
+5. Makra GTTY nie powinny zawierać `<LOG>`, `<INCR>` ani `<DECR>`: QSO zapisuje
+   tylko logger i on prowadzi numerację. Dla każdej wymiany innej niż numer
+   seryjny trzeba ręcznie ustawić właściwy tekst makra w GTTY; logger nie
+   ustawia makra `<XCHG>`. Numer `<CNTR>` w GTTY ma co najmniej trzy cyfry,
+   zakres 1–9999; niezgodny numer w loggerze blokuje wywołanie.
+
+#### Połączenie z radiem i kluczowanie
+
+**Oba programy nie muszą być połączone przez CAT.** Logger wysyła do GTTY
+polecenie uruchomienia makra przez XML-RPC; to GTTY generuje sygnał RTTY
+i steruje PTT. Logger nie przekazuje GTTY swojego połączenia CAT, częstotliwości
+ani poleceń PTT. Osobne połączenie CAT loggera służy m.in. do odczytu
+częstotliwości i pasma. Możliwe są trzy warianty:
+
+| CAT loggera | CAT GTTY | Konfiguracja |
+|---|---|---|
+| Tak | Nie | Logger zajmuje port CAT. GTTY nadaje AFSK lub FSK; PTT zapewnia osobny interfejs DTR/RTS albo poprawnie skonfigurowany VOX. Tryb radia ustaw ręcznie. |
+| Nie | Tak | GTTY zajmuje port CAT i może sterować PTT przez CAT. W loggerze ręcznie pilnuj pasma i emisji; nie otrzymuje on częstotliwości z GTTY. |
+| Tak | Tak | Oba programy łączą się z jednym `rigctld`, który jako jedyny otwiera fizyczny port CAT. |
+
+Bez CAT w żadnym programie też można pracować przez osobny PTT lub VOX,
+ale pasmo i tryb trzeba kontrolować ręcznie. GTTY bez CAT nie przestawia
+automatycznie trybu radia; jego **Dial frequency without rig** ustaw zgodnie
+z radiem. Logger bez CAT nie zapisuje rzeczywistej częstotliwości z GTTY:
+przy eksporcie Cabrillo QSO bez częstotliwości otrzymuje dolną granicę pasma.
+
+Przykład współdzielenia CAT i PTT przez CAT na Linuksie:
+
+```text
+Contest Logger -- XML-RPC :7362 --> GTTY -- audio/FSK --> TRX
+       |                              |
+       +------ CAT przez rigctld -----+------ port CAT --> TRX
+                                      +------ PTT przez rigctld --> TRX
+```
+
+1. Zamknij bezpośrednie połączenia CAT obu programów. Uruchom `rigctld`
+   z modelem Hamlib, portem i prędkością właściwymi dla radia. Przykład
+   dla IC-7300, PTT komendą CAT i portu `/dev/ttyUSB0`:
+
+   ```sh
+   rigctld -m 3073 -r /dev/ttyUSB0 -s 19200 -P RIG -T 127.0.0.1 -t 4532
+   ```
+
+   Model, urządzenie, prędkość i metoda PTT muszą odpowiadać rzeczywistemu
+   radiu i ustawieniom Hamlib; nie każde radio obsługuje PTT przez CAT.
+   `rigctld` musi działać podczas pracy. Nie wystawiaj jego portu do Internetu.
+2. W loggerze w **Radio → Radio A CAT settings…** ustaw backend `Hamlib`,
+   model `2`, transport `TCP / rigctld`, host `127.0.0.1`, port `4532`
+   i wybierz **Save & connect**. Potwierdź odczyt częstotliwości.
+3. W GTTY w **Preferences → Rig** włącz **Enable rig control**, wybierz
+   `Hamlib NET rigctl (2)`, **Device** `127.0.0.1:4532`, **PTT method**
+   `CAT command` i pozostaw **PTT serial device** puste. W
+   **Preferences → Transmit** włącz **Key PTT through the rig**.
+   Przy NET rigctl rzeczywistą metodę PTT ustala konfiguracja `rigctld`,
+   nie samo ustawienie w kliencie GTTY.
+4. Podłącz audio odbiorcze TRX do wejścia wybranego w **Preferences → Audio**
+   GTTY. Dla AFSK podłącz też wyjście audio do wejścia DATA/USB radia, wybierz
+   **AFSK (audio)** oraz właściwy dla radia tryb DATA lub SSB, a nie jego
+   sprzętowy tryb FSK/RTTY. Zacznij od niskiego **AFSK level**.
+   Dla prawdziwego FSK wybierz odpowiednią metodę **FSK via serial UART TXD**,
+   **DTR** lub **RTS**, ustaw **FSK serial device**, podłącz właściwy interfejs
+   do wejścia FSK i ustaw radio w tryb FSK/RTTY. FSK i PTT są odrębnymi
+   sygnałami; dobierz okablowanie, polaryzację i porty do radia.
+   Port UART FSK nie może jednocześnie być portem CAT.
+5. W GTTY ustaw modem `RTTY`. W loggerze wybierz `RTTY` w polu **Mode**
+   panelu A, nawet jeśli radio dla AFSK pracuje w DATA/SSB. Zmiana trybu radia
+   odczytana przez CAT może ponownie zmienić pole **Mode** loggera.
+   Aby uniknąć zbędnego przełączania, można ustawić w GTTY **Rig mode on TX**
+   na `(leave)` i ręcznie utrzymywać właściwy tryb radia dla RX i TX.
+   Sprawdzaj **Mode** przed nadawaniem i zapisem.
+6. W GTTY skonfiguruj makra F1–F8 z `<TX>` na początku i `<RX>` na końcu,
+   np. `<TX><CALL> <RST> <CNTR><RX>`. Bez `<TX>` samo wywołanie makra
+   nie rozpoczyna nadawania; `<RX>` po wysłaniu kolejki zwalnia PTT.
+   Najpierw sprawdź odbiór, a potem PTT i nadawany sygnał na sztucznym
+   obciążeniu przy małej mocy. Sprawdź również powrót do RX i abort.
+
+Alternatywnie osobny port PTT można podać w GTTY jako **PTT serial device**
+i wybrać **Serial DTR** lub **Serial RTS**. GTTY steruje wtedy tą linią
+bezpośrednio, również bez CAT i niezależnie od **Key PTT through the rig**;
+nie przypisuj tej samej linii jednocześnie do FSK i PTT. Otwarcie portu może
+chwilowo aktywować DTR/RTS i PTT. Dla VOX wybierz `None (VOX)`, wyłącz
+**Key PTT through the rig** i skonfiguruj VOX w radiu. Więcej szczegółów:
+[GTTY: Rig control](https://github.com/darvark/GTTY/blob/a84ea0cbd613adf83b054cd99180c6865fedcd2b/docs/rig-control.md)
+i [Transmitting](https://github.com/darvark/GTTY/blob/a84ea0cbd613adf83b054cd99180c6865fedcd2b/docs/transmitting.md).
+
+**Ograniczenia:** klasyfikacja jest heurystyczna: do trzech słów po `599` lub
+`5NN` w tym samym wierszu jest traktowanych jako wymiana, również gdy tekst
+może przypominać znak. W razie pomyłki popraw wpis ręcznie; raport odbierany
+nie jest przekazywany. Stan sprzed połączenia nie jest kopiowany. GTTY zachowuje
+256 zdarzeń; restart, przepełnienie lub utrata połączenia powoduje pominięcie
+niepewnych zdarzeń i ostrzeżenie. Sprawdź formularz po ostrzeżeniu oraz przed
+zapisem QSO. Dwukliki poza lokalnym RTTY w panelu A są ignorowane. Zwykła wersja
+GTTY nie obsługuje tego interfejsu; w takim przypadku logger zgłasza brak
+interfejsu kliknięć i nie uruchamia makr.
+
+Sterowanie TX jest ograniczone do lokalnej pracy SO1R na radiu A, bez OTRSP,
+logu sieciowego i numerów rezerwowanych przez serwer. Nie ma koordynacji pasma
+dla RTTY; nie uruchamiaj niezależnie GTTY ani innego nadajnika na tym samym
+torze. `Esc` w RTTY lub **Radio → Abort GTTY transmission** wysyła żądanie
+przerwania. Błąd lub timeout oznacza nieznany stan TX — zatrzymaj nadajnik
+bezpośrednio w GTTY i sprawdź PTT. Zmiana ustawień, zamknięcie loggera ani
+utrata sieci nie gwarantuje wyłączenia nadajnika. Najpierw sprawdź konfigurację
+bez podłączonego toru RF. Integrację sprawdzono automatycznie z symulatorem
+XML-RPC, nie z fizycznym radiem ani działającą instalacją GTTY.
 
 ### Run/S&P, ESM i Auto CQ
 
@@ -851,6 +982,7 @@ wymianę nadaną i odebraną.
 | | Reconnect / Disconnect Radio A CAT, Radio B CAT | |
 | | DX cluster… / Disconnect DX cluster | |
 | | CW keyer… / Reconnect CW keyer / Disconnect CW keyer | |
+| | GTTY RTTY interface… / Abort GTTY transmission | |
 | | Abort CW transmission | `Ctrl+Esc` (także `Esc` podczas nadawania) |
 | **Options** | Operator and station… | |
 | | N1MM UDP broadcast settings… | |
@@ -965,11 +1097,11 @@ i zgodność wybranego pasma z częstotliwością nadajnika.
 | `Ctrl+O` | Otwórz log |
 | `Alt+O` | Ustaw znak bieżącego operatora, niezależnie od znaku stacji |
 | `Ctrl+Q` | Zakończ program |
-| `F1`–`F8` | Wyślij komunikat CW Fn (tylko emisja CW) |
+| `F1`–`F8` | Komunikat CW albo odpowiednie makro GTTY w RTTY |
 | `Ctrl+K` | Otwórz okno nadawania CW na bieżąco |
 | `PageUp` / `PageDown` | Zwiększ / zmniejsz prędkość CW o 1 WPM (5–80) |
-| `Esc` | Przerwij CW i wyczyść kolejkę; w bezczynnym oknie CW schowaj je |
-| `Ctrl+Esc` | Zawsze przerwij CW i wyczyść kolejkę |
+| `Esc` | Przerwij GTTY w RTTY albo CW; w bezczynnym oknie CW schowaj je |
+| `Ctrl+Esc` | Przerwij CW oraz wyślij żądanie przerwania do włączonego GTTY |
 | `Ctrl+W` | Wyczyść aktywny panel QSO |
 | `Ctrl+Tab` | Przełącz panel QSO A/B (SO2V/SO2R) |
 | `Ctrl+Up` / `Ctrl+Down` | Poprzedni / następny spot w bandmapie |
@@ -996,7 +1128,7 @@ i zgodność wybranego pasma z częstotliwością nadajnika.
 |---|---|---|
 | Okno CW, pole tekstu | `Enter` | Wyślij tekst |
 | Log | Dwuklik | Edycja QSO |
-| Pasek F1–F8 | Prawy klik | Edycja etykiety i tekstu komunikatu |
+| Pasek F1–F8 | Prawy klik | Edycja komunikatu CW; makra RTTY edytuje się w GTTY |
 
 **Options → Operator callsign…** (`Alt+O`) pozwala szybko ustawić znak operatora,
 np. przy pracy pod znakiem klubowym. Znak jest zapamiętywany na tej instancji
@@ -1051,6 +1183,11 @@ Starsze ustawienia bez grupy `A` (`radio/backend` itd.) są czytane dla Radio A.
 | `cw/wpm` | `25` | Prędkość |
 | `cw/hamlib/modelId`, `transport`, `devicePath`, `baudRate`, `rtsState`, `dtrState`, `host`, `port` | jak radio | Połączenie Hamlib dla CW |
 | `cw/functionKeys/F1..F8/label`, `…/text` | tabela w rozdziale 9 | Komunikaty F1–F8 |
+
+### GTTY — `gtty/*`
+
+`enabled` (domyślnie `false`), `host` (`127.0.0.1`) i `port` (`7362`)
+przechowują lokalną konfigurację XML-RPC.
 
 ### DX cluster — `dxCluster/*`
 
@@ -1301,7 +1438,9 @@ END-OF-LOG:
 - SO2R: opcjonalny sterownik OTRSP obsługuje wybór TX/RX, pasmo, emisję i
   wyjścia AUX; działanie wymaga weryfikacji z konkretnym kontrolerem. Nie ma
   bezpośredniego sterowania PTT, przełączaniem audio ani rotatorem.
-- Brak sterowania PTT, DVK (komunikaty głosowe) oraz komunikatów RTTY/FT8.
+- Brak własnego sterowania PTT, DVK (komunikaty głosowe) oraz komunikatów FT8.
+  Komunikaty RTTY mogą być nadawane przez zewnętrzne GTTY z ograniczeniami
+  opisanymi w [sekcji GTTY](#gtty--rtty).
 - Profile zawodów mogą dopuszczać RTTY, ale logger nie dekoduje ani nie nadaje RTTY
   i nie komunikuje się obecnie z MMTTY.
 
@@ -1372,7 +1511,7 @@ pozostają w Contest Loggerze.
 | `TCP / rigctld transport requires Hamlib model 2 (NET rigctl).` | Przy transporcie TCP ustaw model `2`. |
 | `Baud rate … is outside this radio's supported range` | Wybierz prędkość obsługiwaną przez model. |
 | Nagłówek panelu pokazuje **CAT STALE** | Brak odpowiedzi radia > 5 s — sprawdź kabel/port lub `rigctld`. |
-| F1–F8 nic nie wysyłają | Emisja panelu nie jest CW albo keyer nie jest skonfigurowany dla wybranego radia CW (**Radio → CW keyer…**). |
+| F1–F8 nic nie wysyłają | Sprawdź emisję i keyer CW albo status/ustawienia GTTY dla RTTY; sprawdź komunikat operatora. |
 | `SO2V requires one connected radio with two accessible VFOs…` | Radio niepodłączone, ma jeden VFO lub włączone jest SO2R. |
 | `DX cluster settings required` | Podaj host i znak. |
 | Eksport odrzucony | Komunikat wskazuje QSO i pole; popraw je dwuklikiem w logu. |

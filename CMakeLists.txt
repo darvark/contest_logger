@@ -49,6 +49,7 @@ add_library(logger_core
     include/logger/network/sync_consistency.h
     include/logger/network/secret_store.h
     include/logger/network/n1mm_udp_broadcaster.h
+    include/logger/network/gtty_client.h
     include/logger/network/online_scoreboard.h
     include/logger/network/online_score_publisher.h
     include/logger/radio/otrsp_service.h
@@ -69,6 +70,7 @@ add_library(logger_core
     src/network/sync_client.cpp
     src/network/secret_store.cpp
     src/network/n1mm_udp_broadcaster.cpp
+    src/network/gtty_client.cpp
     src/network/online_scoreboard.cpp
     src/network/online_score_publisher.cpp
     src/cluster/dx_cluster_service.cpp
@@ -131,6 +133,7 @@ qt_add_translations(contest_logger
     SOURCES src/main.cpp src/ui/main_window.cpp src/ui/qtc_dialog.cpp
             src/ui/appearance_dialog.cpp src/ui/appearance_panel.cpp src/ui/appearance_settings.cpp
             src/network/online_scoreboard.cpp src/network/online_score_publisher.cpp
+            src/network/gtty_client.cpp
             src/ui/new_log_dialog.cpp src/ui/operator_dialog.cpp
             src/ui/otrsp_config_dialog.cpp
             include/logger/ui/appearance_dialog.h include/logger/ui/appearance_panel.h
@@ -138,6 +141,7 @@ qt_add_translations(contest_logger
             include/logger/ui/main_window.h include/logger/ui/qtc_dialog.h
             include/logger/ui/new_log_dialog.h include/logger/ui/operator_dialog.h
             include/logger/ui/otrsp_config_dialog.h
+            include/logger/network/gtty_client.h
 )
 
 add_executable(contest_logger_server

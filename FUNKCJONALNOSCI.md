@@ -39,7 +39,7 @@ Spis funkcji dostępnych w obecnej wersji Contest Logger. Funkcje wymagające fi
 ## CW i obsługa operatorska
 
 - Keyer Hamlib, cwdaemon/UDP i Mock; kolejka wiadomości, ustawianie WPM oraz przerwanie/anulowanie kolejki.
-- Integracja modemów RTTY, w tym MMTTY Engine, nie jest zaimplementowana. Ocena dostępnych interfejsów i proponowany prototyp są opisane w [instrukcji użytkownika](docs/USER_GUIDE.md).
+- Integracja ze zmodyfikowanym GTTY przez XML-RPC: dwuklik znaku i kolejnych pól wymiany oraz makra F1–F8. Ograniczenia klasyfikacji, RST i TX opisuje [instrukcja użytkownika](docs/USER_GUIDE.md#gtty--rtty). Integracja MMTTY Engine nie jest zaimplementowana.
 - Koniec nadawania potwierdzają cwdaemon, Mock i Hamlib przez nieblokujące odczyty PTT dla backendów z ogólnym `wait_morse`. Niestandardowe callbacki Hamlib korzystają z estymowanego czasu.
 - Run i Search & Pounce, zapamiętywanie trybu i przełączenie na S&P po zmianie częstotliwości w Run.
 - ESM w CW: osobne, edytowalne sekwencje wiadomości dla Enter w polu Call i poprawnego zapisu QSO; konfiguracja jest zapamiętywana per contest. Domyślne treści odpowiadają F5 i F3.

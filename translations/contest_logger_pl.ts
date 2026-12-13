@@ -432,6 +432,60 @@ Autor: %3</translation></message>
     <message><source>Cabrillo log exported to:</source><translation>Wyeksportowano log Cabrillo:</translation></message>
     <message><source>To submit this file, attach the .log directly to an email to logs@supercheckpartial.com. Do not zip it.</source><translation>Aby zgłosić log, dołącz plik .log bezpośrednio do wiadomości e-mail na adres logs@supercheckpartial.com. Nie pakuj go do archiwum ZIP.</translation></message>
     <message><source>No data has been transmitted by Contest Logger.</source><translation>Contest Logger nie wysłał żadnych danych.</translation></message>
+    <message><source>GTTY RTTY interface...</source><translation>Interfejs GTTY RTTY...</translation></message>
+    <message><source>Abort GTTY transmission</source><translation>Przerwij nadawanie GTTY</translation></message>
+    <message><source>GTTY RTTY interface</source><translation>Interfejs GTTY RTTY</translation></message>
+    <message><source>Enable GTTY XML-RPC</source><translation>Włącz XML-RPC GTTY</translation></message>
+    <message><source>The modified GTTY click interface and its XML-RPC server are required. Use a trusted network. RTTY TX is limited to local SO1R without OTRSP or network logging. Configure GTTY macros without &lt;LOG&gt;, &lt;INCR&gt; or &lt;DECR&gt;.</source><translation>Wymagany jest zmodyfikowany interfejs kliknięć GTTY i włączony serwer XML-RPC. Używaj zaufanej sieci. TX RTTY jest ograniczony do lokalnego SO1R bez OTRSP i logu sieciowego. Skonfiguruj makra GTTY bez &lt;LOG&gt;, &lt;INCR&gt; i &lt;DECR&gt;.</translation></message>
+    <message><source>GTTY settings</source><translation>Ustawienia GTTY</translation></message>
+    <message><source>Enter a host name.</source><translation>Podaj nazwę hosta.</translation></message>
+    <message><source>Could not save GTTY settings.</source><translation>Nie można zapisać ustawień GTTY.</translation></message>
+    <message><source>GTTY: disabled</source><translation>GTTY: wyłączony</translation></message>
+    <message><source>GTTY: connecting</source><translation>GTTY: łączenie</translation></message>
+    <message><source>GTTY: unexpected server</source><translation>GTTY: nieoczekiwany serwer</translation></message>
+    <message><source>GTTY: invalid TX state</source><translation>GTTY: nieprawidłowy stan TX</translation></message>
+    <message><source>GTTY: invalid click events</source><translation>GTTY: nieprawidłowe zdarzenia kliknięć</translation></message>
+    <message><source>GTTY: click interface unavailable</source><translation>GTTY: interfejs kliknięć niedostępny</translation></message>
+    <message><source>Invalid GTTY click events; check the entry manually.</source><translation>Nieprawidłowe zdarzenia kliknięć GTTY; sprawdź wpis ręcznie.</translation></message>
+    <message><source>GTTY connection interrupted; clicks may have been lost. Check the entry manually.</source><translation>Połączenie z GTTY zostało przerwane; kliknięcia mogły zostać utracone. Sprawdź wpis ręcznie.</translation></message>
+    <message><source>GTTY restarted or click events were lost; check the entry manually.</source><translation>GTTY uruchomiono ponownie lub utracono zdarzenia kliknięć; sprawdź wpis ręcznie.</translation></message>
+    <message><source>GTTY clicks ignored outside local RTTY on Radio A.</source><translation>Kliknięcia GTTY zignorowano poza lokalnym RTTY na radiu A.</translation></message>
+    <message><source>GTTY exchange has no destination field; enter it manually.</source><translation>Wymiana GTTY nie ma pola docelowego; wpisz ją ręcznie.</translation></message>
+    <message><source>GTTY: %1</source><translation>GTTY: %1</translation></message>
+    <message><source>GTTY: disconnected</source><translation>GTTY: rozłączony</translation></message>
+    <message><source>GTTY: invalid endpoint</source><translation>GTTY: nieprawidłowy adres</translation></message>
+    <message><source>call</source><translation>znak</translation></message>
+    <message><source>exchange</source><translation>wymiana</translation></message>
+    <message><source>GTTY %1 is too long; enter it manually.</source><translation>GTTY: %1 jest za długi; wpisz ręcznie.</translation></message>
+    <message><source>GTTY %1 differs from the entry; check it manually.</source><translation>GTTY: %1 różni się od wpisu; sprawdź ręcznie.</translation></message>
+    <message><source>GTTY exchange needs manual field selection.</source><translation>Wymiana GTTY wymaga ręcznego wyboru pola.</translation></message>
+    <message><source>GTTY is disconnected or busy; macro not sent.</source><translation>GTTY jest rozłączony lub zajęty; nie wysłano makra.</translation></message>
+    <message><source>Select an RTTY log on entry A before using GTTY.</source><translation>Przed użyciem GTTY wybierz log RTTY w panelu A.</translation></message>
+    <message><source>GTTY TX does not support server-reserved serials.</source><translation>TX GTTY nie obsługuje numerów rezerwowanych przez serwer.</translation></message>
+    <message><source>GTTY serial must be between 1 and 9999; macro not sent.</source><translation>Numer GTTY musi być z zakresu 1–9999; nie wysłano makra.</translation></message>
+    <message><source>GTTY formats serial numbers with at least three digits; the displayed serial does not match.</source><translation>GTTY formatuje numer z co najmniej trzema cyframi; wyświetlony numer jest niezgodny.</translation></message>
+    <message><source>GTTY TX requires local SO1R on Radio A, without OTRSP.</source><translation>TX GTTY wymaga lokalnej pracy SO1R na radiu A bez OTRSP.</translation></message>
+    <message><source>GTTY context changed; macro not sent.</source><translation>Kontekst GTTY zmienił się; nie wysłano makra.</translation></message>
+    <message><source>GTTY accepted F%1; check TX status.</source><translation>GTTY przyjął F%1; sprawdź stan TX.</translation></message>
+    <message><source>GTTY command failed: %1. TX state may be unknown.</source><translation>Polecenie GTTY nie powiodło się: %1. Stan TX może być nieznany.</translation></message>
+    <message><source>GTTY is not in RTTY mode; macro not sent.</source><translation>GTTY nie pracuje w RTTY; nie wysłano makra.</translation></message>
+    <message><source>GTTY command could not be started.</source><translation>Nie można uruchomić polecenia GTTY.</translation></message>
+    <message><source>GTTY abort failed: %1. Stop TX in GTTY.</source><translation>Nie udało się przerwać GTTY: %1. Zatrzymaj TX w GTTY.</translation></message>
+    <message><source>GTTY abort requested.</source><translation>Zażądano przerwania GTTY.</translation></message>
+    <message><source>GTTY abort could not be requested. Stop TX in GTTY.</source><translation>Nie można zażądać przerwania GTTY. Zatrzymaj TX w GTTY.</translation></message>
+    <message><source>Wait for the GTTY command to finish before changing settings.</source><translation>Przed zmianą ustawień poczekaj na zakończenie polecenia GTTY.</translation></message>
+    <message><source>Waiting for GTTY command before abort; check TX in GTTY.</source><translation>Oczekiwanie na polecenie GTTY przed przerwaniem; sprawdź TX w GTTY.</translation></message>
+    <message><source>GTTY command timed out; TX state is uncertain. Check GTTY.</source><translation>Przekroczono czas polecenia GTTY; stan TX jest niepewny. Sprawdź GTTY.</translation></message>
+    <message><source>Edit RTTY macros in GTTY.</source><translation>Edytuj makra RTTY w GTTY.</translation></message>
+    <message><source>Runs the corresponding macro configured in GTTY.</source><translation>Uruchamia odpowiednie makro skonfigurowane w GTTY.</translation></message>
+    <message><source>Run GTTY F%1</source><translation>Uruchom GTTY F%1</translation></message>
+</context>
+<context>
+    <name>logger::GttyClient</name>
+    <message><source>Unexpected HTTP response from GTTY.</source><translation>Nieoczekiwana odpowiedź HTTP od GTTY.</translation></message>
+    <message><source>GTTY response is too large.</source><translation>Odpowiedź GTTY jest za duża.</translation></message>
+    <message><source>Invalid XML-RPC response from GTTY.</source><translation>Nieprawidłowa odpowiedź XML-RPC od GTTY.</translation></message>
+    <message><source>GTTY XML-RPC fault: %1</source><translation>Błąd XML-RPC GTTY: %1</translation></message>
 </context>
 <context>
     <name>logger::OnlineScorePublisher</name>

@@ -58,6 +58,7 @@ namespace logger {
 
 struct NewLogContestOption;
 class OnlineScorePublisher;
+class GttyClient;
 class AppearanceDialog;
 class OtrspConfigDialog;
 
@@ -107,6 +108,7 @@ private slots:
     void disconnectDxClusters();
     void sendDxClusterCommand();
     void configureCwKeyer();
+    void configureGtty();
     void selectContest(int index);
     void createNewLog();
     void openLog();
@@ -249,6 +251,14 @@ private:
     QString esmSequenceForContest(const QString &stage,
                                   int fallbackFunctionKey) const;
     bool sendFunctionKeyForContext(int index, int context);
+    void startGtty();
+    void pollGtty();
+    void pollGttyStep(int step);
+    bool applyGttyClicks(const QString &response);
+    bool sendGttyMacro(int index, int context);
+    void sendGttyStep(int step);
+    void abortGtty();
+    bool gttyContextValid() const;
     void sendFunctionKey(int index);
     void editFunctionKey(int index);
     void updateFunctionKeyButtons();
@@ -267,6 +277,23 @@ private:
     std::function<void()> m_retranslateUi;
     N1mmUdpBroadcaster m_n1mmBroadcaster;
     OnlineScorePublisher *m_onlineScorePublisher = nullptr;
+    GttyClient *m_gtty = nullptr;
+    QTimer *m_gttyTimer = nullptr;
+    QLabel *m_gttyStatus = nullptr;
+    QStringList m_gttySnapshot;
+    QString m_gttySession;
+    quint64 m_gttySequence = 0;
+    bool m_gttyCursorSet = false;
+    bool m_gttyIdentified = false;
+    bool m_gttySending = false;
+    bool m_gttyAbortPending = false;
+    bool m_gttyAborting = false;
+    int m_gttyKey = 0;
+    int m_gttySerial = 0;
+    qint64 m_gttyContest = 0;
+    QString m_gttyBand;
+    QString m_gttyCall;
+    QString m_gttyRst;
     QTimer *m_onlineScoreTimer = nullptr;
     QLabel *m_onlineScoreStatus = nullptr;
     QString m_onlineScoreUsername;

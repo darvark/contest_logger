@@ -51,6 +51,7 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QPlainTextEdit>
+#include <QRegularExpression>
 #include <QPalette>
 #include <QPushButton>
 #include <QSpinBox>
@@ -68,18 +69,133 @@
 #include <QTextBrowser>
 #include <QTemporaryDir>
 #include <QTcpServer>
+#include <QTcpSocket>
 #include <QTest>
 #include <QTimer>
 #include <QTranslator>
 #include <QUuid>
 #include <QWheelEvent>
+#include <QXmlStreamReader>
 
 #include <functional>
 #include <algorithm>
 #include <memory>
 #include <cstring>
+#include <utility>
 
 using namespace logger;
+
+class FakeGtty final : public QTcpServer {
+public:
+    QString call;
+    QString exchange;
+    QStringList requests;
+    QStringList arguments;
+    QString mode = QStringLiteral("RTTY");
+    bool faultMacro = false;
+    bool holdMacro = false;
+    bool noClickInterface = false;
+    bool overflow = false;
+    QString nextClickResponse;
+    QString session = QStringLiteral("a1");
+    QVector<QPair<QString, QString>> clicks;
+    QPointer<QTcpSocket> pending;
+    QByteArray pendingResponse;
+
+    void click(const QString &kind, const QString &word)
+    {
+        clicks.append({kind, word});
+    }
+
+    QString clickResponse(const QString &cursor)
+    {
+        if (!nextClickResponse.isEmpty()) return std::exchange(nextClickResponse, QString());
+        QString state = QStringLiteral("ok");
+        int since = 0;
+        if (cursor.isEmpty()) state = QStringLiteral("initial");
+        else if (!cursor.startsWith(session + QLatin1Char(':'))) state = QStringLiteral("reset");
+        else if (overflow) { state = QStringLiteral("overflow"); overflow = false; }
+        else since = cursor.mid(session.size() + 1).toInt();
+        QString result = QStringLiteral("v1|%1|%2|%3").arg(session).arg(clicks.size()).arg(state);
+        if (state == QLatin1String("ok")) {
+            for (int i = since; i < clicks.size(); ++i)
+                result += QStringLiteral("\n%1|%2|%3")
+                              .arg(i + 1).arg(clicks.at(i).first, clicks.at(i).second);
+        }
+        return result;
+    }
+
+    void releaseMacro()
+    {
+        if (pending) {
+            pending->write(pendingResponse);
+            pending->disconnectFromHost();
+            pending.clear();
+        }
+    }
+
+    FakeGtty()
+    {
+        connect(this, &QTcpServer::newConnection, this, [this] {
+            while (QTcpSocket *socket = nextPendingConnection()) {
+                auto data = std::make_shared<QByteArray>();
+                connect(socket, &QTcpSocket::readyRead, socket, [this, socket, data] {
+                    data->append(socket->readAll());
+                    const int end = data->indexOf("\r\n\r\n");
+                    if (end < 0) return;
+                    const QRegularExpression lengthExpression(
+                        QStringLiteral("Content-Length:\\s*(\\d+)"),
+                        QRegularExpression::CaseInsensitiveOption);
+                    const auto match = lengthExpression.match(QString::fromLatin1(data->left(end)));
+                    if (!match.hasMatch() || data->size() < end + 4 + match.captured(1).toInt()) return;
+                    QXmlStreamReader xml(data->mid(end + 4));
+                    QString method;
+                    QString argument;
+                    while (!xml.atEnd()) {
+                        xml.readNext();
+                        if (xml.isStartElement() && xml.name() == QLatin1String("methodName")) {
+                            method = xml.readElementText();
+                        } else if (xml.isStartElement() && xml.name() == QLatin1String("value")) {
+                            argument = xml.readElementText(QXmlStreamReader::IncludeChildElements);
+                        }
+                    }
+                    requests.append(method);
+                    arguments.append(argument);
+                    QString result;
+                    if (method == QLatin1String("fldigi.name")) result = QStringLiteral("gtty");
+                    if (method == QLatin1String("modem.get_mode")) result = mode;
+                    if (method == QLatin1String("log.get_call")) result = call;
+                    if (method == QLatin1String("log.get_exchange")) result = exchange;
+                    if (method == QLatin1String("main.get_trx_state")) result = QStringLiteral("RX");
+                    if (method == QLatin1String("gtty.get_contest_clicks")) result = clickResponse(argument);
+                    if (method == QLatin1String("log.set_call")) call = argument;
+                    const bool mutating = method.startsWith(QLatin1String("log.set_"))
+                        || method == QLatin1String("main.run_macro")
+                        || method == QLatin1String("main.abort");
+                    QByteArray response = QByteArrayLiteral("<methodResponse><params><param><value>")
+                        + (mutating ? QByteArrayLiteral("<nil/>") : result.toHtmlEscaped().toUtf8())
+                        + QByteArrayLiteral("</value></param></params></methodResponse>");
+                    if ((faultMacro && method == QLatin1String("main.run_macro"))
+                        || (noClickInterface && method == QLatin1String("gtty.get_contest_clicks"))) {
+                        response = QByteArrayLiteral("<methodResponse><fault><value><struct>"
+                                                     "<member><name>faultString</name><value>failure</value></member>"
+                                                     "</struct></value></fault></methodResponse>");
+                    }
+                    const QByteArray http = "HTTP/1.1 200 OK\r\nContent-Type: text/xml\r\nConnection: close\r\nContent-Length: "
+                        + QByteArray::number(response.size()) + "\r\n\r\n" + response;
+                    if (holdMacro && method == QLatin1String("main.run_macro")) {
+                        pending = socket;
+                        pendingResponse = http;
+                        return;
+                    }
+                    socket->write(http);
+                    socket->disconnectFromHost();
+                });
+                connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+            }
+        });
+    }
+};
 
 static int countColorPixels(const QImage &image, const QColor &color, const QRect &area)
 {
@@ -181,6 +297,8 @@ private slots:
     void otrspConfigDialogPersistsTcpFocusAndAuxiliaryMappings();
     void cwKeyerDialogPersistsSerialDeviceAndOutputLine();
     void functionKeyMessagesAreManuallyConfigurable();
+    void gttyClicksAndRunsMacros();
+    void gttyClickMultipleExchangeFields();
     void esmSendsCallAndLogsOnExchangeEnter();
     void esmMessagesAreConfiguredPerContest();
     void autoCqRequiresRunAndStopsWhenEnteringCallsign();
@@ -1606,6 +1724,165 @@ void MainWindowUiTest::cwKeyerDialogPersistsSerialDeviceAndOutputLine()
              static_cast<int>(CwKeyerSerialLine::Rts));
     QCOMPARE(settings.value(QStringLiteral("cw/type")).toInt(),
              static_cast<int>(CwKeyerType::Serial));
+}
+
+void MainWindowUiTest::gttyClicksAndRunsMacros()
+{
+    FakeGtty server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    auto *selector = m_window->findChild<QComboBox *>(QStringLiteral("contestSelector"));
+    const int contest = selector->findText(QStringLiteral("Worked All Europe DX Contest (RTTY)"));
+    QVERIFY(contest >= 0);
+    selector->setCurrentIndex(contest);
+    QCoreApplication::processEvents();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QVERIFY(exchangeEdit(QStringLiteral("serial")));
+    QCOMPARE(m_window->findChild<QComboBox *>(QStringLiteral("modeSelectorA"))->currentText(),
+             QStringLiteral("RTTY"));
+    runWhenModalAppears([&](QDialog *dialog) {
+        dialog->findChild<QCheckBox *>(QStringLiteral("gttyEnabled"))->setChecked(true);
+        dialog->findChild<QSpinBox *>(QStringLiteral("gttyPort"))->setValue(server.serverPort());
+        dialog->accept();
+    });
+    m_window->findChild<QAction *>(QStringLiteral("configureGttyAction"))->trigger();
+    auto *status = m_window->findChild<QLabel *>(QStringLiteral("gttyStatus"));
+    QTRY_COMPARE(status->text(), QStringLiteral("GTTY: RX"));
+    server.call = QStringLiteral("SP6ABC");
+    server.exchange = QStringLiteral("123");
+    QTest::qWait(1200);
+    QVERIFY(callEdit()->text().isEmpty());
+    QVERIFY(exchangeEdit(QStringLiteral("serial"))->text().isEmpty());
+    server.click(QStringLiteral("call"), QStringLiteral("SP6ABC"));
+    server.click(QStringLiteral("exchange"), QStringLiteral("123"));
+    QTRY_COMPARE(callEdit()->text(), QStringLiteral("SP6ABC"));
+    QCOMPARE(exchangeEdit(QStringLiteral("serial"))->text(), QStringLiteral("123"));
+
+    callEdit()->setText(QStringLiteral("SP9MAN"));
+    server.click(QStringLiteral("call"), QStringLiteral("SP6ABC"));
+    QTRY_COMPARE(callEdit()->text(), QStringLiteral("SP6ABC"));
+    server.click(QStringLiteral("call"), QStringLiteral("SP9MAN"));
+    server.click(QStringLiteral("exchange"), QStringLiteral("456"));
+    QTRY_COMPARE(callEdit()->text(), QStringLiteral("SP9MAN"));
+    QCOMPARE(exchangeEdit(QStringLiteral("serial"))->text(), QStringLiteral("456"));
+    server.click(QStringLiteral("call"), QStringLiteral("SP1OLD"));
+    server.session = QStringLiteral("b2");
+    server.clicks.clear();
+    server.click(QStringLiteral("call"), QStringLiteral("SP2OLD"));
+    QTRY_VERIFY(message().contains(QStringLiteral("events were lost")));
+    QCOMPARE(callEdit()->text(), QStringLiteral("SP9MAN"));
+    server.click(QStringLiteral("call"), QStringLiteral("SP3NEW"));
+    QTRY_COMPARE(callEdit()->text(), QStringLiteral("SP3NEW"));
+    server.overflow = true;
+    server.click(QStringLiteral("call"), QStringLiteral("SP4OLD"));
+    QTRY_VERIFY(!server.overflow);
+    QTRY_VERIFY(message().contains(QStringLiteral("events were lost")));
+    QCOMPARE(callEdit()->text(), QStringLiteral("SP3NEW"));
+    server.click(QStringLiteral("call"), QStringLiteral("SP5OLD"));
+    server.nextClickResponse = QStringLiteral("v1|b2|999|ok\n999|call|SP5OLD");
+    QTRY_COMPARE(status->text(), QStringLiteral("GTTY: invalid click events"));
+    QCOMPARE(callEdit()->text(), QStringLiteral("SP3NEW"));
+    QTRY_COMPARE(status->text(), QStringLiteral("GTTY: RX"));
+    QCOMPARE(callEdit()->text(), QStringLiteral("SP3NEW"));
+    callEdit()->setText(QStringLiteral("SP9MAN"));
+    server.requests.clear();
+    server.arguments.clear();
+    m_window->findChild<QPushButton *>(QStringLiteral("functionKey2"))->click();
+    QTRY_VERIFY(server.requests.contains(QStringLiteral("main.run_macro")));
+    const int macroIndex = server.requests.indexOf(QStringLiteral("main.run_macro"));
+    QVERIFY(macroIndex >= 3);
+    QCOMPARE(server.requests.mid(macroIndex - 4, 5),
+             QStringList({QStringLiteral("modem.get_mode"), QStringLiteral("log.set_call"),
+                          QStringLiteral("log.set_rst_out"), QStringLiteral("log.set_serial_number"),
+                          QStringLiteral("main.run_macro")}));
+    QCOMPARE(server.arguments.at(macroIndex - 3), QStringLiteral("SP9MAN"));
+    QCOMPARE(server.arguments.at(macroIndex - 1), QStringLiteral("1"));
+    QCOMPARE(server.arguments.at(macroIndex), QStringLiteral("1"));
+    QTRY_VERIFY(m_window->statusBar()->currentMessage().contains(QStringLiteral("accepted")));
+
+    QSettings().setValue(QStringLiteral("otrsp/enabled"), true);
+    const int before = server.requests.count(QStringLiteral("main.run_macro"));
+    m_window->findChild<QPushButton *>(QStringLiteral("functionKey1"))->click();
+    QVERIFY(message().contains(QStringLiteral("without OTRSP")));
+    QTest::qWait(100);
+    QCOMPARE(server.requests.count(QStringLiteral("main.run_macro")), before);
+    QSettings().setValue(QStringLiteral("otrsp/enabled"), false);
+    server.mode = QStringLiteral("PSK31");
+    m_window->findChild<QPushButton *>(QStringLiteral("functionKey1"))->click();
+    QTRY_VERIFY(message().contains(QStringLiteral("not in RTTY mode")));
+    QCOMPARE(server.requests.count(QStringLiteral("main.run_macro")), before);
+    server.mode = QStringLiteral("RTTY");
+    server.holdMacro = true;
+    m_window->findChild<QPushButton *>(QStringLiteral("functionKey1"))->click();
+    QTRY_VERIFY(!server.pending.isNull());
+    const int pendingCount = server.requests.count(QStringLiteral("main.run_macro"));
+    const int abortCount = server.requests.count(QStringLiteral("main.abort"));
+    m_window->findChild<QAction *>(QStringLiteral("abortGttyAction"))->trigger();
+    m_window->findChild<QPushButton *>(QStringLiteral("functionKey2"))->click();
+    QCOMPARE(server.requests.count(QStringLiteral("main.run_macro")), pendingCount);
+    QCOMPARE(server.requests.count(QStringLiteral("main.abort")), abortCount);
+    server.holdMacro = false;
+    server.releaseMacro();
+    QTRY_COMPARE(server.requests.count(QStringLiteral("main.abort")), abortCount + 1);
+    QTRY_VERIFY(m_window->statusBar()->currentMessage().contains(QStringLiteral("abort requested")));
+    server.faultMacro = true;
+    m_window->findChild<QPushButton *>(QStringLiteral("functionKey1"))->click();
+    QTRY_VERIFY(message().contains(QStringLiteral("XML-RPC fault")));
+    server.faultMacro = false;
+    m_window->findChild<QAction *>(QStringLiteral("abortGttyAction"))->trigger();
+    QTRY_VERIFY(server.requests.contains(QStringLiteral("main.abort")));
+    server.noClickInterface = true;
+    QTRY_COMPARE(status->text(), QStringLiteral("GTTY: click interface unavailable"));
+    server.click(QStringLiteral("call"), QStringLiteral("SP8OLD"));
+    server.noClickInterface = false;
+    QTRY_COMPARE(status->text(), QStringLiteral("GTTY: RX"));
+    QCOMPARE(callEdit()->text(), QStringLiteral("SP9MAN"));
+}
+
+void MainWindowUiTest::gttyClickMultipleExchangeFields()
+{
+    QFile source(QStringLiteral(":/contests/wae-rtty.yaml"));
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    QString yaml = QString::fromUtf8(source.readAll());
+    yaml.replace(QStringLiteral("id: wae-rtty"), QStringLiteral("id: gtty-multiple"));
+    yaml.replace(QStringLiteral("name: Worked All Europe DX Contest (RTTY)"),
+                 QStringLiteral("name: GTTY multiple fields"));
+    yaml.replace(QStringLiteral("    - {name: serial, label: Serial, type: integer, min: 1, max: 999999}"),
+                 QStringLiteral("    - {name: report, label: RST, type: rst}\n"
+                                "    - {name: zfirst, label: First, type: text, width: 4}\n"
+                                "    - {name: asecond, label: Second, type: text, width: 4}"));
+    ContestDefinition definition;
+    QString error;
+    QVERIFY2(ContestDefinitionLoader().loadText(yaml, QStringLiteral("gtty-multiple.yaml"),
+                                                definition, &error), qPrintable(error));
+    QVERIFY2(m_repository->saveContestDefinition(definition, yaml, &error), qPrintable(error));
+    m_window.reset();
+    m_window = std::make_unique<MainWindow>(*m_repository);
+    m_window->show();
+    auto *selector = m_window->findChild<QComboBox *>(QStringLiteral("contestSelector"));
+    selector->setCurrentIndex(selector->findText(QStringLiteral("GTTY multiple fields")));
+    QCoreApplication::processEvents();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QVERIFY(exchangeEdit(QStringLiteral("zfirst")));
+    QVERIFY(exchangeEdit(QStringLiteral("asecond")));
+    FakeGtty server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    runWhenModalAppears([&](QDialog *dialog) {
+        dialog->findChild<QCheckBox *>(QStringLiteral("gttyEnabled"))->setChecked(true);
+        dialog->findChild<QSpinBox *>(QStringLiteral("gttyPort"))->setValue(server.serverPort());
+        dialog->accept();
+    });
+    m_window->findChild<QAction *>(QStringLiteral("configureGttyAction"))->trigger();
+    auto *status = m_window->findChild<QLabel *>(QStringLiteral("gttyStatus"));
+    QTRY_COMPARE(status->text(), QStringLiteral("GTTY: RX"));
+    server.click(QStringLiteral("exchange"), QStringLiteral("ABC"));
+    server.click(QStringLiteral("exchange"), QStringLiteral("123"));
+    QTRY_COMPARE(exchangeEdit(QStringLiteral("zfirst"))->text(), QStringLiteral("ABC"));
+    QCOMPARE(exchangeEdit(QStringLiteral("asecond"))->text(), QStringLiteral("123"));
+    server.click(QStringLiteral("exchange"), QStringLiteral("DEF"));
+    QTRY_COMPARE(exchangeEdit(QStringLiteral("asecond"))->text(), QStringLiteral("DEF"));
+    server.click(QStringLiteral("exchange"), QStringLiteral("TOOLONG"));
+    QTRY_VERIFY(message().contains(QStringLiteral("too long")));
+    QCOMPARE(exchangeEdit(QStringLiteral("asecond"))->text(), QStringLiteral("DEF"));
 }
 
 void MainWindowUiTest::functionKeyMessagesAreManuallyConfigurable()

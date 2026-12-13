@@ -10,6 +10,7 @@
 #include "logger/data/log_importer.h"
 #include "logger/network/online_score_publisher.h"
 #include "logger/network/online_scoreboard.h"
+#include "logger/network/gtty_client.h"
 #include "logger/network/secret_store.h"
 #include "logger/network/station_presence.h"
 #include "logger/radio/band_plan.h"
@@ -2493,6 +2494,9 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
             this, &MainWindow::updateOtrspStatus);
     connect(&m_otrspController, &OtrspController::abortRequested, this, [this] {
         abortCwTransmission();
+        if (m_gtty && QSettings().value(QStringLiteral("gtty/enabled"), false).toBool()) {
+            abortGtty();
+        }
         showOperatorMessage(
             tr("OTRSP controller requested an immediate transmit abort."), true);
     });
@@ -2513,6 +2517,12 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
     auto *cwKeyerAction = radioMenu->addAction(tr("CW keyer..."));
     connect(cwKeyerAction, &QAction::triggered,
             this, &MainWindow::configureCwKeyer);
+    auto *gttyAction = radioMenu->addAction(tr("GTTY RTTY interface..."));
+    gttyAction->setObjectName(QStringLiteral("configureGttyAction"));
+    connect(gttyAction, &QAction::triggered, this, &MainWindow::configureGtty);
+    auto *abortGttyAction = radioMenu->addAction(tr("Abort GTTY transmission"));
+    abortGttyAction->setObjectName(QStringLiteral("abortGttyAction"));
+    connect(abortGttyAction, &QAction::triggered, this, &MainWindow::abortGtty);
         auto *reconnectCwAction = radioMenu->addAction(tr("Reconnect CW keyer"));
         reconnectCwAction->setObjectName(QStringLiteral("reconnectCwKeyerAction"));
         connect(reconnectCwAction, &QAction::triggered, this, [this] {
@@ -2533,11 +2543,22 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
     abortCwAction->setObjectName(QStringLiteral("abortCwAction"));
     abortCwAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Escape));
     abortCwAction->setShortcutContext(Qt::WindowShortcut);
-    connect(abortCwAction, &QAction::triggered, this, &MainWindow::abortCwTransmission);
+    connect(abortCwAction, &QAction::triggered, this, [this] {
+        abortCwTransmission();
+        if (m_gtty && QSettings().value(QStringLiteral("gtty/enabled"), false).toBool()) {
+            abortGtty();
+        }
+    });
     auto *escapeCwAction = new QAction(this);
     escapeCwAction->setShortcut(QKeySequence(Qt::Key_Escape));
     addAction(escapeCwAction);
     connect(escapeCwAction, &QAction::triggered, this, [this] {
+        if (m_gtty && QSettings().value(QStringLiteral("gtty/enabled"), false).toBool()
+            && m_modeSelectors[currentEntryContext()]->currentText().compare(
+                   QStringLiteral("RTTY"), Qt::CaseInsensitive) == 0) {
+            abortGtty();
+            return;
+        }
         if (m_cwInputWindow->isVisible()
             && m_cwStatus.processedEnqueues == m_cwEnqueuedRequests
             && !m_cwStatus.transmitting && m_cwStatus.queuedMessages == 0
@@ -2999,6 +3020,13 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
     statusBar()->addPermanentWidget(m_radioLabel);
     statusBar()->addPermanentWidget(m_otrspLabel);
     statusBar()->addPermanentWidget(m_clusterLabel);
+    m_gttyStatus = new QLabel(tr("GTTY: disabled"), this);
+    m_gttyStatus->setObjectName(QStringLiteral("gttyStatus"));
+    statusBar()->addPermanentWidget(m_gttyStatus);
+    m_gtty = new GttyClient(this);
+    m_gttyTimer = new QTimer(this);
+    m_gttyTimer->setInterval(1000);
+    connect(m_gttyTimer, &QTimer::timeout, this, &MainWindow::pollGtty);
 
     // Central "log window": yellow status line, log grid, entry lines,
     // information line and function-key strip, following the DXLog layout.
@@ -3250,6 +3278,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
                 });
         connect(m_modeSelectors[vfo], &QComboBox::currentTextChanged,
                 this, [this, vfo] {
+                    if (m_functionKeyButtons[0]) updateFunctionKeyButtons();
                     if (m_modeSelectors[vfo]->currentText().compare(
                             QStringLiteral("CW"), Qt::CaseInsensitive) != 0) {
                         stopAutoCq();
@@ -4016,6 +4045,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
     }
     updateTopStatus();
     refreshRate();
+    startGtty();
     m_callsignEdits[0]->setFocus();
     QTimer::singleShot(0, this, [this] {
         autoStartHostServer();
@@ -4026,6 +4056,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
                        radioMenu, settingsMenu, languageMenu, englishAction,
                        polishAction, operatorAction, operatorCallsignAction, radioAction,
                        radioBAction, clusterAction, undoQsoAction,
+                       gttyAction, abortGttyAction,
                        allowDupeLoggingAction, configureEsmAction,
                        onlineScoreAction, appearanceAction,
                        exportCabrilloAction, exportAdifAction,
@@ -4050,6 +4081,8 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
         operatorCallsignAction->setText(tr("Operator callsign..."));
         radioAction->setText(tr("Radio A CAT settings..."));
         radioBAction->setText(tr("Radio B CAT settings..."));
+        gttyAction->setText(tr("GTTY RTTY interface..."));
+        abortGttyAction->setText(tr("Abort GTTY transmission"));
         clusterAction->setText(tr("&DX cluster..."));
         undoQsoAction->setText(tr("Undo last QSO change"));
         allowDupeLoggingAction->setText(tr("Allow logging duplicate QSOs"));
@@ -9317,6 +9350,381 @@ void MainWindow::sendFunctionKey(int index)
     sendFunctionKeyForContext(index, currentEntryContext());
 }
 
+void MainWindow::configureGtty()
+{
+    if (m_gttySending || m_gttyAbortPending || m_gttyAborting) {
+        showOperatorMessage(tr("Wait for the GTTY command to finish before changing settings."), true);
+        return;
+    }
+    QSettings settings;
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("GTTY RTTY interface"));
+    auto *layout = new QVBoxLayout(&dialog);
+    auto *form = new QFormLayout;
+    auto *enabled = new QCheckBox(tr("Enable GTTY XML-RPC"), &dialog);
+    enabled->setObjectName(QStringLiteral("gttyEnabled"));
+    enabled->setChecked(settings.value(QStringLiteral("gtty/enabled"), false).toBool());
+    auto *host = new QLineEdit(settings.value(QStringLiteral("gtty/host"),
+                                               QStringLiteral("127.0.0.1")).toString(), &dialog);
+    host->setObjectName(QStringLiteral("gttyHost"));
+    auto *port = new QSpinBox(&dialog);
+    port->setObjectName(QStringLiteral("gttyPort"));
+    port->setRange(1, 65535);
+    port->setValue(settings.value(QStringLiteral("gtty/port"), 7362).toInt());
+    form->addRow(enabled);
+    form->addRow(tr("Host:"), host);
+    form->addRow(tr("Port:"), port);
+    layout->addLayout(form);
+    auto *notice = new QLabel(
+        tr("The modified GTTY click interface and its XML-RPC server are required. Use a trusted network. "
+           "RTTY TX is limited to local SO1R without OTRSP or network logging. "
+           "Configure GTTY macros without <LOG>, <INCR> or <DECR>."), &dialog);
+    notice->setWordWrap(true);
+    notice->setTextFormat(Qt::PlainText);
+    layout->addWidget(notice);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
+                                         &dialog);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+    if (dialog.exec() != QDialog::Accepted) return;
+    if (host->text().trimmed().isEmpty()) {
+        QMessageBox::warning(this, tr("GTTY settings"), tr("Enter a host name."));
+        return;
+    }
+    settings.setValue(QStringLiteral("gtty/enabled"), enabled->isChecked());
+    settings.setValue(QStringLiteral("gtty/host"), host->text().trimmed());
+    settings.setValue(QStringLiteral("gtty/port"), port->value());
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        QMessageBox::warning(this, tr("GTTY settings"), tr("Could not save GTTY settings."));
+        return;
+    }
+    startGtty();
+}
+
+void MainWindow::startGtty()
+{
+    m_gttyTimer->stop();
+    m_gtty->cancel();
+    m_gttySending = false;
+    m_gttyAbortPending = false;
+    m_gttyAborting = false;
+    m_gttyIdentified = false;
+    m_gttySnapshot.clear();
+    m_gttySession.clear();
+    m_gttySequence = 0;
+    m_gttyCursorSet = false;
+    QSettings settings;
+    if (!settings.value(QStringLiteral("gtty/enabled"), false).toBool()) {
+        m_gttyStatus->setText(tr("GTTY: disabled"));
+        return;
+    }
+    QUrl endpoint;
+    endpoint.setScheme(QStringLiteral("http"));
+    endpoint.setHost(settings.value(QStringLiteral("gtty/host"),
+                                    QStringLiteral("127.0.0.1")).toString().trimmed());
+    endpoint.setPort(settings.value(QStringLiteral("gtty/port"), 7362).toInt());
+    endpoint.setPath(QStringLiteral("/RPC2"));
+    m_gtty->setEndpoint(endpoint);
+    m_gttyStatus->setText(tr("GTTY: connecting"));
+    m_gttyTimer->start();
+    pollGtty();
+}
+
+void MainWindow::pollGtty()
+{
+    if (m_gtty->busy() || m_gttySending) return;
+    m_gttySnapshot.clear();
+    pollGttyStep(0);
+}
+
+void MainWindow::pollGttyStep(int step)
+{
+    static const QStringList methods{
+        QStringLiteral("fldigi.name"), QStringLiteral("main.get_trx_state"),
+        QStringLiteral("gtty.get_contest_clicks")
+    };
+    if (step == methods.size()) {
+        if (m_gttySnapshot.at(0).compare(QStringLiteral("gtty"), Qt::CaseInsensitive) != 0) {
+            m_gttyIdentified = false;
+            m_gttyStatus->setText(tr("GTTY: unexpected server"));
+            m_gttyCursorSet = false;
+            return;
+        }
+        if (m_gttySnapshot.at(1) != QLatin1String("RX")
+            && m_gttySnapshot.at(1) != QLatin1String("TX")) {
+            m_gttyIdentified = false;
+            m_gttyStatus->setText(tr("GTTY: invalid TX state"));
+            m_gttyCursorSet = false;
+            return;
+        }
+        if (!applyGttyClicks(m_gttySnapshot.at(2))) {
+            m_gttyIdentified = false;
+            m_gttyCursorSet = false;
+            m_gttyStatus->setText(tr("GTTY: invalid click events"));
+            showOperatorMessage(tr("Invalid GTTY click events; check the entry manually."), true);
+            return;
+        }
+        m_gttyIdentified = true;
+        m_gttyStatus->setText(tr("GTTY: %1").arg(m_gttySnapshot.at(1)));
+        m_gttyStatus->setToolTip(QString());
+        return;
+    }
+    const QVariantList arguments = step == 2
+        ? QVariantList{m_gttyCursorSet ? m_gttySession + QLatin1Char(':')
+                                             + QString::number(m_gttySequence) : QString()}
+        : QVariantList{};
+    if (!m_gtty->call(methods.at(step), arguments, [this, step](const QVariant &value,
+                                                         const QString &error) {
+        if (!error.isEmpty()) {
+            m_gttyIdentified = false;
+            if (m_gttyCursorSet) {
+                showOperatorMessage(tr("GTTY connection interrupted; clicks may have been lost. "
+                                       "Check the entry manually."), true);
+            }
+            m_gttyCursorSet = false;
+            m_gttyStatus->setText(step == 2 ? tr("GTTY: click interface unavailable")
+                                             : tr("GTTY: disconnected"));
+            m_gttyStatus->setToolTip(error);
+            return;
+        }
+        m_gttySnapshot.append(value.toString().trimmed());
+        pollGttyStep(step + 1);
+    })) {
+        m_gttyStatus->setText(tr("GTTY: invalid endpoint"));
+    }
+}
+
+bool MainWindow::applyGttyClicks(const QString &response)
+{
+    const QStringList lines = response.split(QLatin1Char('\n'));
+    static const QRegularExpression headerExpression(
+        QStringLiteral("^v1\\|([a-f0-9]+)\\|(\\d+)\\|(initial|ok|reset|overflow)$"));
+    static const QRegularExpression eventExpression(
+        QStringLiteral("^(\\d+)\\|(call|exchange)\\|([A-Z0-9/]{1,32})$"));
+    const auto header = headerExpression.match(lines.first());
+    if (!header.hasMatch()) return false;
+    const QString session = header.captured(1);
+    const QString status = header.captured(3);
+    bool numberOk = false;
+    const quint64 head = header.captured(2).toULongLong(&numberOk);
+    if (!numberOk) return false;
+    if (status == QLatin1String("ok")) {
+        if (!m_gttyCursorSet || session != m_gttySession || head < m_gttySequence)
+            return false;
+    } else if (lines.size() != 1
+               || (status == QLatin1String("initial") && m_gttyCursorSet)
+               || (status != QLatin1String("initial") && !m_gttyCursorSet)) {
+        return false;
+    }
+
+    QVector<QPair<QString, QString>> events;
+    quint64 sequence = m_gttySequence;
+    for (int i = 1; i < lines.size(); ++i) {
+        const auto event = eventExpression.match(lines.at(i));
+        if (!event.hasMatch() || status != QLatin1String("ok") || sequence == head)
+            return false;
+        const quint64 id = event.captured(1).toULongLong(&numberOk);
+        if (!numberOk || id != sequence + 1 || id > head) return false;
+        sequence = id;
+        events.append({event.captured(2), event.captured(3)});
+    }
+    if (status == QLatin1String("ok") && sequence != head) return false;
+    m_gttySession = session;
+    m_gttySequence = head;
+    m_gttyCursorSet = true;
+    if (status == QLatin1String("reset") || status == QLatin1String("overflow")) {
+        showOperatorMessage(tr("GTTY restarted or click events were lost; check the entry manually."), true);
+        return true;
+    }
+    if (events.isEmpty()) return true;
+    const bool eligible = !m_so2rToggle->isChecked() && !m_so2vToggle->isChecked()
+        && currentEntryContext() == 0
+        && m_modeSelectors[0]->currentText().compare(
+               QStringLiteral("RTTY"), Qt::CaseInsensitive) == 0;
+    if (!eligible) {
+        showOperatorMessage(tr("GTTY clicks ignored outside local RTTY on Radio A."), true);
+        return true;
+    }
+    for (const auto &event : events) {
+        QLineEdit *edit = nullptr;
+        const bool call = event.first == QLatin1String("call");
+        if (call) {
+            edit = m_callsignEdits[0];
+        } else if (const ContestDefinition *definition = activeDefinition()) {
+            for (const ExchangeFieldDefinition &field : definition->receivedExchange) {
+                if (field.type == ExchangeFieldType::Rst) continue;
+                QLineEdit *candidate = m_exchangeEdits[0].value(field.name, nullptr);
+                if (!candidate) continue;
+                edit = candidate;
+                if (candidate->text().trimmed().isEmpty()) break;
+            }
+        }
+        if (!edit) {
+            showOperatorMessage(tr("GTTY exchange has no destination field; enter it manually."), true);
+        } else if (event.second.size() > edit->maxLength()) {
+            showOperatorMessage(tr("GTTY %1 is too long; enter it manually.")
+                                    .arg(call ? tr("call") : tr("exchange")), true);
+        } else {
+            edit->setText(event.second);
+        }
+    }
+    return true;
+}
+
+bool MainWindow::gttyContextValid() const
+{
+    const Contest *contest = activeContest();
+    const ContestDefinition *definition = activeDefinition();
+    if (!definition) return false;
+    for (const ExchangeFieldDefinition &field : definition->sentExchange) {
+        const QLineEdit *edit = m_sentExchangeEdits[0].value(field.name, nullptr);
+        const QString value = edit ? edit->text().trimmed() : field.defaultValue;
+        if (field.type == ExchangeFieldType::Serial && value.toInt() != m_gttySerial) return false;
+        if (field.type == ExchangeFieldType::Rst
+            && (value.isEmpty() ? QStringLiteral("599") : value) != m_gttyRst) return false;
+    }
+    return QSettings().value(QStringLiteral("gtty/enabled"), false).toBool()
+        && contest && contest->id == m_gttyContest
+        && m_networkLogId == 0 && !m_so2rToggle->isChecked() && !m_so2vToggle->isChecked()
+        && !otrspConfigFromSettings().enabled
+        && currentEntryContext() == 0 && m_activeRadioSelector->currentData().toInt() == 0
+        && m_modeSelectors[0]->currentText().compare(QStringLiteral("RTTY"), Qt::CaseInsensitive) == 0
+        && m_bandSelectors[0]->currentText() == m_gttyBand
+        && m_callsignEdits[0]->text().trimmed().toUpper() == m_gttyCall;
+}
+
+bool MainWindow::sendGttyMacro(int index, int context)
+{
+    if (!m_gttyIdentified || m_gttySending || m_gttyAbortPending || m_gttyAborting) {
+        showOperatorMessage(tr("GTTY is disconnected or busy; macro not sent."), true);
+        return false;
+    }
+    if (m_gtty->busy()) m_gtty->cancel();
+    const Contest *contest = activeContest();
+    const ContestDefinition *definition = activeDefinition();
+    if (!contest || !definition || context != 0) {
+        showOperatorMessage(tr("Select an RTTY log on entry A before using GTTY."), true);
+        return false;
+    }
+    if (definition->serialServerRequired) {
+        showOperatorMessage(tr("GTTY TX does not support server-reserved serials."), true);
+        return false;
+    }
+    m_gttyContest = contest->id;
+    m_gttyBand = m_bandSelectors[0]->currentText();
+    m_gttyCall = m_callsignEdits[0]->text().trimmed().toUpper();
+    m_gttyRst = QStringLiteral("599");
+    m_gttySerial = 0;
+    for (const ExchangeFieldDefinition &field : definition->sentExchange) {
+        const QLineEdit *edit = m_sentExchangeEdits[0].value(field.name, nullptr);
+        const QString value = edit ? edit->text().trimmed() : field.defaultValue;
+        if (field.type == ExchangeFieldType::Rst && !value.isEmpty()) m_gttyRst = value;
+        if (field.type == ExchangeFieldType::Serial) {
+            bool ok = false;
+            const int serial = value.toInt(&ok);
+            if (!ok || serial < 1 || serial > 9999) {
+                showOperatorMessage(tr("GTTY serial must be between 1 and 9999; macro not sent."), true);
+                return false;
+            }
+            if (value != QString::number(serial).rightJustified(3, QLatin1Char('0'))) {
+                showOperatorMessage(tr("GTTY formats serial numbers with at least three digits; "
+                                       "the displayed serial does not match."), true);
+                return false;
+            }
+            m_gttySerial = serial;
+        }
+    }
+    if (!gttyContextValid()) {
+        showOperatorMessage(tr("GTTY TX requires local SO1R on Radio A, without OTRSP."), true);
+        return false;
+    }
+    m_gttyKey = index;
+    m_gttySending = true;
+    sendGttyStep(0);
+    return true;
+}
+
+void MainWindow::sendGttyStep(int step)
+{
+    if (!m_gttySending) return;
+    if (step == 5) {
+        m_gttySending = false;
+        statusBar()->showMessage(tr("GTTY accepted F%1; check TX status.").arg(m_gttyKey + 1), 3000);
+        return;
+    }
+    if (!gttyContextValid()) {
+        m_gttySending = false;
+        showOperatorMessage(tr("GTTY context changed; macro not sent."), true);
+        return;
+    }
+    if (step == 3 && m_gttySerial == 0) {
+        sendGttyStep(4);
+        return;
+    }
+    QString method;
+    QVariantList args;
+    switch (step) {
+    case 0: method = QStringLiteral("modem.get_mode"); break;
+    case 1: method = QStringLiteral("log.set_call"); args = {m_gttyCall}; break;
+    case 2: method = QStringLiteral("log.set_rst_out"); args = {m_gttyRst}; break;
+    case 3: method = QStringLiteral("log.set_serial_number"); args = {m_gttySerial}; break;
+    case 4: method = QStringLiteral("main.run_macro"); args = {m_gttyKey}; break;
+    default: return;
+    }
+    if (!m_gtty->call(method, args, [this, step](const QVariant &result, const QString &error) {
+        if (m_gttyAbortPending) {
+            m_gttyAbortPending = false;
+            m_gttySending = false;
+            abortGtty();
+            if (!error.isEmpty()) {
+                showOperatorMessage(tr("GTTY command timed out; TX state is uncertain. Check GTTY."), true);
+            }
+            return;
+        }
+        if (!error.isEmpty()) {
+            m_gttySending = false;
+            m_gttyIdentified = false;
+            showOperatorMessage(tr("GTTY command failed: %1. TX state may be unknown.").arg(error), true);
+            return;
+        }
+        if (step == 0 && result.toString().compare(QStringLiteral("RTTY"), Qt::CaseInsensitive) != 0) {
+            m_gttySending = false;
+            showOperatorMessage(tr("GTTY is not in RTTY mode; macro not sent."), true);
+            return;
+        }
+        sendGttyStep(step + 1);
+    })) {
+        m_gttySending = false;
+        showOperatorMessage(tr("GTTY command could not be started."), true);
+    }
+}
+
+void MainWindow::abortGtty()
+{
+    if (m_gttyAborting) return;
+    if (m_gttySending && m_gtty->busy()) {
+        m_gttyAbortPending = true;
+        showOperatorMessage(tr("Waiting for GTTY command before abort; check TX in GTTY."), true);
+        return;
+    }
+    m_gttySending = false;
+    m_gtty->cancel();
+    m_gttyAborting = true;
+    if (!m_gtty->call(QStringLiteral("main.abort"), {}, [this](const QVariant &, const QString &error) {
+        m_gttyAborting = false;
+        if (!error.isEmpty()) {
+            showOperatorMessage(tr("GTTY abort failed: %1. Stop TX in GTTY.").arg(error), true);
+        } else {
+            statusBar()->showMessage(tr("GTTY abort requested."), 3000);
+        }
+    })) {
+        m_gttyAborting = false;
+        showOperatorMessage(tr("GTTY abort could not be requested. Stop TX in GTTY."), true);
+    }
+}
+
 bool MainWindow::sendFunctionKeyForContext(int index, int context)
 {
     if (index < 0 || index >= 8) {
@@ -9324,6 +9732,9 @@ bool MainWindow::sendFunctionKeyForContext(int index, int context)
     }
     context = qBound(0, context, 1);
     const QString mode = m_modeSelectors[context]->currentText().trimmed().toUpper();
+    if (mode == QStringLiteral("RTTY")) {
+        return sendGttyMacro(index, context);
+    }
     const QString label = functionKeyLabel(m_repository, index);
     if (mode != QStringLiteral("CW")) {
         showOperatorMessage(
@@ -9454,6 +9865,11 @@ void MainWindow::stopAutoCq()
 
 void MainWindow::editFunctionKey(int index)
 {
+    if (m_modeSelectors[currentEntryContext()]->currentText().compare(
+            QStringLiteral("RTTY"), Qt::CaseInsensitive) == 0) {
+        showOperatorMessage(tr("Edit RTTY macros in GTTY."), false);
+        return;
+    }
     if (index < 0 || index >= 8) {
         return;
     }
@@ -9611,7 +10027,15 @@ void MainWindow::configureEsmMessages()
 
 void MainWindow::updateFunctionKeyButtons()
 {
+    const bool rtty = m_modeSelectors[currentEntryContext()]->currentText().compare(
+                          QStringLiteral("RTTY"), Qt::CaseInsensitive) == 0;
     for (int key = 0; key < 8; ++key) {
+        if (rtty) {
+            m_functionKeyButtons[key]->setText(QStringLiteral("F%1  GTTY").arg(key + 1));
+            m_functionKeyButtons[key]->setToolTip(tr("Runs the corresponding macro configured in GTTY."));
+            m_functionKeyActions[key]->setText(tr("Run GTTY F%1").arg(key + 1));
+            continue;
+        }
         const QString label = functionKeyLabel(m_repository, key);
         const QString text = functionKeyText(m_repository, key);
         m_functionKeyButtons[key]->setText(QStringLiteral("F%1  %2").arg(key + 1).arg(label));
@@ -11998,6 +12422,7 @@ void MainWindow::setActiveEntryContext(int context)
     context = qBound(0, context, 1);
     const bool contextChanged = context != m_activeEntryContext;
     m_activeEntryContext = context;
+    if (m_functionKeyButtons[0]) updateFunctionKeyButtons();
     if (contextChanged && m_so2vToggle->isChecked()
         && !m_so2rToggle->isChecked()) {
         const int radio = m_activeRadioSelector->currentData().toInt();
