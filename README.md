@@ -10,6 +10,8 @@ Podczas zwykłego dopisywania chronologicznych QSO wynik i tabela logu są
 aktualizowane przyrostowo; edycje i operacje wymagające ponownego przeliczenia
 odświeżają stan logu.
 
+English: [README](README.en.md) · [implemented features](FUNKCJONALNOSCI.en.md).
+
 ![Contest logger](contest_logger.png)
 
 **[Instrukcja użytkownika](docs/USER_GUIDE.md)** zawiera zrzuty ekranu, opis

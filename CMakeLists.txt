@@ -208,11 +208,15 @@ endif()
 install(DIRECTORY contests/examples/
     DESTINATION share/contest-logger/contests
 )
-install(FILES README.md TODO.md FUNKCJONALNOSCI.md LICENSE
+install(FILES README.md README.en.md TODO.md
+    FUNKCJONALNOSCI.md FUNKCJONALNOSCI.en.md LICENSE
     DESTINATION share/doc/contest-logger
 )
 install(DIRECTORY docs/
     DESTINATION share/doc/contest-logger/docs
+)
+install(DIRECTORY docs_en/
+    DESTINATION share/doc/contest-logger/docs_en
 )
 
 set(CPACK_PACKAGE_NAME "ContestLogger")

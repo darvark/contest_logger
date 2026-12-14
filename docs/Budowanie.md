@@ -1,5 +1,20 @@
 # Budowanie, eksport i odzyskiwanie logów
 
+## Eksport dokumentacji do PDF
+
+Skrypt `tools/build-docs-pdf.sh` konwertuje pliki Markdown z katalogu `docs/`
+przy użyciu Pandoc i dostępnego silnika LaTeX:
+
+```sh
+sudo apt install pandoc texlive-xetex
+bash tools/build-docs-pdf.sh
+```
+
+Domyślnie tworzy osobne PDF-y oraz jeden połączony plik
+`build/docs-pdf/documentation.pdf`. Katalog i nazwę dokumentu połączonego
+można zmienić opcjami `--output-dir` i `--combined`; pełna lista opcji jest
+dostępna przez `bash tools/build-docs-pdf.sh --help`.
+
 ## Budowanie w systemie Linux
 
 W systemie Ubuntu zainstaluj zależności i zbuduj aplikację:

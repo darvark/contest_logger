@@ -2,6 +2,8 @@
 
 Spis funkcji dostępnych w obecnej wersji Contest Logger. Funkcje wymagające fizycznego radia lub zewnętrznego kontrolera nie są tu traktowane jako zweryfikowane sprzętowo. Ograniczenia i prace do wykonania są zebrane w [TODO.md](TODO.md).
 
+English version: [Program features](FUNKCJONALNOSCI.en.md).
+
 ## Logowanie i contesty
 
 - Definicje contestów w YAML z walidacją schematu, pól wymiany, zakresów, wzorców i reguł.
