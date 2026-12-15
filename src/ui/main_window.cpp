@@ -3931,7 +3931,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
             }
             auto *item = new QListWidgetItem(title, documents);
             item->setData(Qt::UserRole, fileName);
-            if (fileName == QLatin1String("USER_GUIDE.md")) {
+            if (fileName == QLatin1String("Instrukcja_obslugi.md")) {
                 userGuide = item;
             }
         }

@@ -72,11 +72,11 @@ w tym zgodność znaczników `%1`, `%2` itd.
 Instrukcja, plan wyglądu i powiązane listy funkcji/TODO są osadzone
 w zasobach aplikacji, więc Pomoc działa bez drzewa źródeł. Instalacja CMake
 dołącza również pliki do `share/doc/contest-logger/`, w tym
-`docs/APPEARANCE_IMPLEMENTATION_PLAN.md`. Nie zawiera ustawień użytkownika
+`docs/Plan_implementacji.md`. Nie zawiera ustawień użytkownika
 `ui/appearance/` ani jego logów.
 
 Przed wydaniem pozostaje ręczna macierz Windows/Linux z
-[planu odbioru wyglądu](APPEARANCE_IMPLEMENTATION_PLAN.md#pozostały-odbiór-ręczny).
+[planu odbioru wyglądu](Plan_implementacji.md#pozostały-odbiór-ręczny).
 Udany build, instalacja testowa i testy offscreen jej nie zastępują.
 
 Testy integracyjne radia używają Hamlib Dummy (model 1), w tym lokalnego
@@ -235,7 +235,7 @@ DXCC/kraju. Bez niego warunki zależne od lokalizacji mogą nie pasować,
 a wartość mnożnika CTY może pozostać nierozpoznana. Reguły
 `qso_point_rules` są sprawdzane po kolei; pierwsza pasująca reguła określa
 punkty QSO, a gdy żadna nie pasuje, używana jest wartość `qso_points`.
-Składnię warunków opisuje [CONTEST_DEFINITIONS.md](./CONTEST_DEFINITIONS.md).
+Składnię warunków opisuje [Definicje_zawodow.md](./Definicje_zawodow.md).
 Po zmianie reguł uruchom `ctest --test-dir build --output-on-failure`.
 
 Dołączone profile startowe obejmują CQ WW CW/SSB, CQ WPX CW/SSB, IARU HF,
@@ -333,7 +333,7 @@ Serwer zachowuje poprzednią bazę przed instalacją kopii. Automatyczne kopie
 przed migracją nie zastępują harmonogramu backupów. Procedura instalacji,
 trusted TCP/firewall, kopii i odzyskiwania, aktualizacji oraz utraty hosta
 jest opisana w
-[NETWORKING_OPERATIONS.md](./NETWORKING_OPERATIONS.md).
+[Praca_sieciowa.md](./Praca_sieciowa.md).
 
 Aktualne GUI/CLI nie konfiguruje tokenów ani certyfikatów: połączenia
 wykorzystują nieszyfrowany trusted TCP, bez uwierzytelniania klientów.
@@ -349,7 +349,7 @@ nieprawidłowe opisy i przepływy synchronizacji. Testy uprawnień read-only
 dotyczą zachowanego wariantu TLS/token, a nie bieżącego trusted TCP, w którym
 każdy połączony klient ma odczyt i zapis.
 Testy automatyczne nie zastępują testów awarii i pilotażu wielostacyjnego;
-szczegóły opisuje [NETWORKING.md](../NETWORKING.md).
+szczegóły opisuje [Siec.md](../Siec.md).
 
 ## Macierz testów sprzętowych
 

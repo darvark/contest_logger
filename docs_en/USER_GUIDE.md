@@ -2,7 +2,7 @@
 
 > **Incomplete English translation:** Some sections still contain untranslated
 > Polish text. For reliable instructions, use the
-> [Polish user guide](../docs/USER_GUIDE.md).
+> [Polish user guide](../docs/Instrukcja_obslugi.md).
 
 Document version: 0.2.0 (matches `project(VERSION 0.2.0)` in `CMakeLists.txt`).
 
@@ -43,7 +43,7 @@ Related documents:
 - [NETWORKING_OPERATIONS.md](./NETWORKING_OPERATIONS.md) — installation and operation
   of the synchronization server on a trusted network, including firewall,
   backup, and recovery,
-- [../NETWORKING.md](../NETWORKING.md) — protocol, implementation status
+- [../Siec.md](../Siec.md) — protocol, implementation status
   and synchronization limitations,
 - [../TODO.md](../TODO.md) — project task list.
 
@@ -1423,7 +1423,7 @@ END-OF-LOG:
 - Synchronizacja central log is wdrozona, ale niezatwierdzona to
   operation in contest: remain full tests awaryjne, proba odzyskiwania
   in srodowisku docelowym i pilotaz 2–3 station. Szczegoly in
-  [NETWORKING.md](../NETWORKING.md) i [TODO.md](../TODO.md).
+  [Siec.md](../Siec.md) i [TODO.md](../TODO.md).
 - ESM has celowo podstawowa regule: CW Call/Enter sends F5 i przechodzi to
   exchange, a Enter after wymianie saves QSO i after sukcesie uruchamia sekwencje
   messages skonfigurowana per contest. Same sekwencje ESM not are warunkowane

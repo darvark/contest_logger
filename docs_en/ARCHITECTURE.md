@@ -455,5 +455,5 @@ an acknowledged reservation may be used offline.
 
 - [User guide](USER_GUIDE.md)
 - [Contest definition format](CONTEST_DEFINITIONS.md)
-- [Synchronization state and limitations](../NETWORKING.md) (Polish)
+- [Synchronization state and limitations](../Siec.md) (Polish)
 - [Building and release](BUILD_AND_RELEASE.md)

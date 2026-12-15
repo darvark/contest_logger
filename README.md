@@ -10,13 +10,13 @@ Podczas zwykłego dopisywania chronologicznych QSO wynik i tabela logu są
 aktualizowane przyrostowo; edycje i operacje wymagające ponownego przeliczenia
 odświeżają stan logu.
 
-English: [README](README.en.md) · [implemented features](FUNKCJONALNOSCI.en.md).
+English: [README](README.en.md) · [implemented features](FEATURES.md).
 
 ![Contest logger](contest_logger.png)
 
-**[Instrukcja użytkownika](docs/USER_GUIDE.md)** zawiera zrzuty ekranu, opis
+**[Instrukcja użytkownika](docs/Instrukcja_obslugi.md)** zawiera zrzuty ekranu, opis
 konfiguracji, skróty klawiszowe i znane ograniczenia. **[Architektura
-aplikacji](docs/ARCHITECTURE.md)** opisuje moduły i ich zależności. Przegląd
+aplikacji](docs/Architektura.md)** opisuje moduły i ich zależności. Przegląd
 zaimplementowanych funkcji znajduje się w [FUNKCJONALNOSCI.md](FUNKCJONALNOSCI.md).
 
 ## Wymagania
@@ -71,7 +71,7 @@ wersji można wyeksportować do ADIF/Cabrillo i zaimportować do nowych plików.
 Jeśli Hamlib znajduje się w niestandardowym katalogu, podczas konfiguracji
 CMake podaj `HAMLIB_INCLUDE_DIR` i `HAMLIB_LIBRARY`. Szczegółowe instrukcje
 budowania i pakowania dla Linuxa i Windows znajdują się w
-[docs/BUILD_AND_RELEASE.md](docs/BUILD_AND_RELEASE.md).
+[docs/Budowanie.md](docs/Budowanie.md).
 
 ## Definicje zawodów YAML
 
@@ -131,7 +131,7 @@ z wartości:
 Dołączone definicje są profilami startowymi, a nie certyfikowanymi
 implementacjami wszystkich regulaminów. Przed użyciem należy sprawdzić
 punktację, warunki i aktualne zasady organizatora. Pełny opis składni znajduje
-się w [docs/CONTEST_DEFINITIONS.md](docs/CONTEST_DEFINITIONS.md).
+się w [docs/Definicje_zawodow.md](docs/Definicje_zawodow.md).
 
 ## Dane pomocnicze
 
@@ -153,8 +153,8 @@ kontynentu i stref CQ/ITU.
   pasma, emisji i AUX, keyer CW Hamlib/cwdaemon/Mock oraz klient DX Cluster.
 - Niezależny wygląd 16 paneli: kolory, fonty 8–32 pkt, podgląd, zapis
   i reset w **Opcje → Wygląd okien...**, osobno dla A/B. Preferencje
-  pozostają lokalne. [Instrukcja](docs/USER_GUIDE.md#indywidualny-wygląd-paneli--stan-wdrożenia)
-  opisuje obsługę, a [plan odbioru](docs/APPEARANCE_IMPLEMENTATION_PLAN.md)
+  pozostają lokalne. [Instrukcja](docs/Instrukcja_obslugi.md#indywidualny-wygląd-paneli--stan-wdrożenia)
+  opisuje obsługę, a [plan odbioru](docs/Plan_implementacji.md)
   wskazuje pozostałą ręczną weryfikację Windows/Linux.
 - Eksport Cabrillo 3.0 i ADIF, kopie zapasowe SQLite oraz import logów.
 - **Opcje → Praca w sieci...**: wybór roli serwer/klient i unikalnej nazwy
@@ -169,7 +169,7 @@ kontynentu i stref CQ/ITU.
   może się dokończyć, ale kolejka jest anulowana. Jest to koordynacja
   programowa, nie sprzętowy interlock: ręczne PTT, inne programy i starsi
   klienci mogą ją ominąć. Szczegóły i ograniczenia:
-  [koordynacja nadawania CW](docs/USER_GUIDE.md#koordynacja-nadawania-cw).
+  [koordynacja nadawania CW](docs/Instrukcja_obslugi.md#koordynacja-nadawania-cw).
 
 Trusted TCP nie szyfruje ruchu i nie uwierzytelnia klientów. Każda stacja,
 która może połączyć się z serwerem, otrzymuje dostęp do odczytu i zapisu;
@@ -178,23 +178,23 @@ Nie wystawiaj portu serwera do Internetu. Synchronizacja sieciowa nie jest
 zatwierdzona do pracy w zawodach. Przed wdrożeniem potrzebne są pełne testy
 awarii, próba odtworzenia kopii w środowisku docelowym i pilotaż wielostacyjny.
 Szczegóły opisują
-[NETWORKING.md](NETWORKING.md) i
-[docs/NETWORKING_OPERATIONS.md](docs/NETWORKING_OPERATIONS.md).
+[Siec.md](Siec.md) i
+[docs/Praca_sieciowa.md](docs/Praca_sieciowa.md).
 
 ## Dokumentacja
 
-- [Instrukcja użytkownika](docs/USER_GUIDE.md) — konfiguracja, praca z logiem,
+- [Instrukcja użytkownika](docs/Instrukcja_obslugi.md) — konfiguracja, praca z logiem,
   radiem, CW, DX Clusterem, eksportem i kopiami zapasowymi.
-- [Architektura aplikacji](docs/ARCHITECTURE.md) — diagramy architektury
+- [Architektura aplikacji](docs/Architektura.md) — diagramy architektury
   i zależności modułów.
-- [Budowanie i wydawanie](docs/BUILD_AND_RELEASE.md) — kompilacja, pakiety,
+- [Budowanie i wydawanie](docs/Budowanie.md) — kompilacja, pakiety,
   Hamlib, eksport, odzyskiwanie danych i testy sprzętowe.
-- [Definicje zawodów](docs/CONTEST_DEFINITIONS.md) — składnia YAML.
-- [Audyt regulaminów contestów](docs/CONTEST_RULE_AUDIT.md) — zakres profili,
+- [Definicje zawodów](docs/Definicje_zawodow.md) — składnia YAML.
+- [Audyt regulaminów contestów](docs/Walidacja_definicji_zawodow.md) — zakres profili,
   potwierdzone reguły i pozostałe ograniczenia.
-- [Stan synchronizacji](NETWORKING.md) — aktualny tryb sieciowy, ograniczenia
+- [Stan synchronizacji](Siec.md) — aktualny tryb sieciowy, ograniczenia
   bezpieczeństwa i status implementacji.
-- [Operacje serwera synchronizacji](docs/NETWORKING_OPERATIONS.md) — trusted
+- [Operacje serwera synchronizacji](docs/Praca_sieciowa.md) — trusted
   TCP, ograniczenia sieci/firewall, backup i odzyskiwanie serwera.
 - [Funkcje programu](FUNKCJONALNOSCI.md) — zestawienie zaimplementowanych
   możliwości.

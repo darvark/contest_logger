@@ -565,8 +565,8 @@ macierzy na obu platformach:
 - `main_window.h/.cpp`: rejestr, integracja ustawień, odświeżanie i geometria.
 - `CMakeLists.txt`: nowe źródła w `logger_ui`, ekstrakcja tłumaczeń.
 - `translations/contest_logger_pl.ts`: nowe polskie teksty.
-- [USER_GUIDE.md](USER_GUIDE.md): obsługa, zapis i reset.
-- [ARCHITECTURE.md](ARCHITECTURE.md): model i lokalne przechowywanie.
+- [Instrukcja_obslugi.md](Instrukcja_obslugi.md): obsługa, zapis i reset.
+- [Architektura.md](Architektura.md): model i lokalne przechowywanie.
 - [FUNKCJONALNOSCI.md](../FUNKCJONALNOSCI.md): tylko ukończone możliwości.
 - [TODO.md](../TODO.md): faktyczny postęp i pozostałe rozszerzenia.
 

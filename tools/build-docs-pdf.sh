@@ -17,7 +17,7 @@ Convert Markdown documentation to PDF using Pandoc.
 Examples:
   bash tools/build-docs-pdf.sh
   bash tools/build-docs-pdf.sh --combined contest-logger.pdf
-  bash tools/build-docs-pdf.sh docs/USER_GUIDE.md README.md
+  bash tools/build-docs-pdf.sh docs/Instrukcja_obslugi.md README.md
 EOF
 }
 

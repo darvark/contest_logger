@@ -3436,7 +3436,7 @@ void MainWindowUiTest::userGuideActionRendersMarkdown()
     QCOMPARE(documents->count(), 7);
     QVERIFY(documents->currentItem() != nullptr);
     QCOMPARE(documents->currentItem()->data(Qt::UserRole).toString(),
-             QStringLiteral("USER_GUIDE.md"));
+             QStringLiteral("Instrukcja_obslugi.md"));
     QVERIFY(browser->toPlainText().contains(QStringLiteral("Contest Logger")));
     const int userGuideRow = documents->currentRow();
     QListWidgetItem *appearancePlan = nullptr;
@@ -3445,21 +3445,21 @@ void MainWindowUiTest::userGuideActionRendersMarkdown()
         QVERIFY2(browser->toHtml().contains(QStringLiteral("<h1")),
                  qPrintable(documents->currentItem()->text()));
         if (documents->currentItem()->data(Qt::UserRole).toString()
-            == QLatin1String("APPEARANCE_IMPLEMENTATION_PLAN.md")) {
+            == QLatin1String("Plan_implementacji.md")) {
             appearancePlan = documents->currentItem();
         }
     }
     QVERIFY(appearancePlan != nullptr);
     documents->setCurrentItem(appearancePlan);
     const QUrl planUrl = browser->source();
-    QCOMPARE(planUrl, QUrl(QStringLiteral("qrc:/docs/APPEARANCE_IMPLEMENTATION_PLAN.md")));
+    QCOMPARE(planUrl, QUrl(QStringLiteral("qrc:/docs/Plan_implementacji.md")));
     QVERIFY(browser->toPlainText().startsWith(QStringLiteral("Plan implementacji wyglądu okien")));
     browser->setSource(planUrl.resolved(QUrl(QStringLiteral("../TODO.md"))));
     QVERIFY(browser->toPlainText().startsWith(QStringLiteral("TODO")));
     browser->setSource(planUrl.resolved(QUrl(QStringLiteral("../FUNKCJONALNOSCI.md"))));
     QVERIFY(browser->toPlainText().startsWith(QStringLiteral("Funkcjonalności programu")));
     documents->setCurrentRow(userGuideRow);
-    QCOMPARE(browser->source(), QUrl(QStringLiteral("qrc:/docs/USER_GUIDE.md")));
+    QCOMPARE(browser->source(), QUrl(QStringLiteral("qrc:/docs/Instrukcja_obslugi.md")));
     QVERIFY(browser->toPlainText().contains(QStringLiteral("Contest Logger")));
     dialog->close();
 }

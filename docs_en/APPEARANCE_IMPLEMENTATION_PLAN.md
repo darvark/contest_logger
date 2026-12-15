@@ -575,7 +575,7 @@ matrix on both platforms:
 - `translations/contest_logger_pl.ts`: new Polish text.
 - [USER_GUIDE.md](./USER_GUIDE.md): operation, save, and reset.
 - [ARCHITECTURE.md](./ARCHITECTURE.md): model and local storage.
-- [FUNKCJONALNOSCI.en.md](../FUNKCJONALNOSCI.en.md): implemented features only.
+- [FEATURES.md](../FEATURES.md): implemented features only.
 - [TODO.md](../TODO.md): actual progress and remaining extensions.
 
 ### Stage VIII Implementation Status

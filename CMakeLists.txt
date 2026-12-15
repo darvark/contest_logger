@@ -209,7 +209,7 @@ install(DIRECTORY contests/examples/
     DESTINATION share/contest-logger/contests
 )
 install(FILES README.md README.en.md TODO.md
-    FUNKCJONALNOSCI.md FUNKCJONALNOSCI.en.md LICENSE
+    FUNKCJONALNOSCI.md FEATURES.md LICENSE
     DESTINATION share/doc/contest-logger
 )
 install(DIRECTORY docs/

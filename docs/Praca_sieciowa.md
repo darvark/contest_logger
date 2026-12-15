@@ -3,7 +3,7 @@
 > Ten dokument dotyczy osobnego, starszego serwera CLI. W aktualnej pracy
 > sieciowej GUI wybierz **Opcje → Praca w sieci...**: serwer udostępnia
 > obecnie otwarty log, bez osobnej bazy centralnej. Instrukcja:
-> [praca w sieci](./USER_GUIDE.md#praca-w-sieci--serwer-i-klienci).
+> [praca w sieci](./Instrukcja_obslugi.md#praca-w-sieci--serwer-i-klienci).
 
 **Tryb sieciowy:** aktualne GUI Client/Host i `contest_logger_server --listen`
 korzystają z trusted TCP. Połączenie jest nieszyfrowane i nie uwierzytelnia
@@ -25,7 +25,7 @@ katalogu.
 ## Instalacja i pierwsze uruchomienie
 
 1. Zainstaluj pakiet Contest Logger dla docelowego systemu zgodnie z
-   [instrukcją budowania i pakowania](./BUILD_AND_RELEASE.md). Pakiet nie
+   [instrukcją budowania i pakowania](./Budowanie.md). Pakiet nie
    tworzy usługi ani użytkownika systemowego.
 2. Zainicjuj centralną bazę i sprawdź, czy katalog danych jest dostępny dla
    konta serwera:

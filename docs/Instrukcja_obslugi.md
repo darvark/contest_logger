@@ -32,19 +32,19 @@ wyniku. Dane przechowywane są w bazie SQLite, a reguły zawodów — w plikach 
 
 Powiązane dokumenty:
 
-- [CONTEST_DEFINITIONS.md](./CONTEST_DEFINITIONS.md) — pełny opis formatu
+- [Definicje_zawodow.md](./Definicje_zawodow.md) — pełny opis formatu
   definicji zawodów YAML,
-- [BUILD_AND_RELEASE.md](./BUILD_AND_RELEASE.md) — budowanie, pakowanie, Hamlib,
+- [Budowanie.md](./Budowanie.md) — budowanie, pakowanie, Hamlib,
   macierz testów sprzętowych,
-- [NETWORKING_OPERATIONS.md](./NETWORKING_OPERATIONS.md) — instalacja i obsługa
+- [Praca_sieciowa.md](./Praca_sieciowa.md) — instalacja i obsługa
   serwera synchronizacji w zaufanej sieci, firewall, backup i odzyskiwanie,
-- [../NETWORKING.md](../NETWORKING.md) — protokół, stan implementacji
+- [../Siec.md](../Siec.md) — protokół, stan implementacji
   i ograniczenia synchronizacji,
 - [../TODO.md](../TODO.md) — lista zadań projektu.
 
 **Pomoc → Podręcznik użytkownika** (**Help → User Guide**) otwiera tę
 instrukcję bez połączenia z Internetem. Lista dokumentów zawiera również
-[plan wyglądu paneli i macierz odbioru](APPEARANCE_IMPLEMENTATION_PLAN.md).
+[plan wyglądu paneli i macierz odbioru](Plan_implementacji.md).
 Plan, lista funkcji i TODO są dołączone do aplikacji; odnośniki między nimi
 działają także bez katalogu źródłowego.
 
@@ -78,7 +78,7 @@ ctest --test-dir build/debug --output-on-failure
 ```
 
 Budowanie bez Hamlib: `-DLOGGER_ENABLE_HAMLIB=OFF`. Instrukcja dla Windows
-(vcpkg, `windeployqt`) znajduje się w [BUILD_AND_RELEASE.md](./BUILD_AND_RELEASE.md).
+(vcpkg, `windeployqt`) znajduje się w [Budowanie.md](./Budowanie.md).
 
 ### Opcje wiersza poleceń
 
@@ -277,7 +277,7 @@ mnożników CQ WW/IARU.
 Pełny odbiór na rzeczywistych ekranach Windows/Linux, także przy
 przenoszeniu między monitorami o różnym DPI, nadal pozostaje do wykonania.
 Integracja, tłumaczenia modułu i dokumentacja są ukończone. Wyniki testów
-oraz pozostały ręczny odbiór opisuje [plan wyglądu okien](APPEARANCE_IMPLEMENTATION_PLAN.md).
+oraz pozostały ręczny odbiór opisuje [plan wyglądu okien](Plan_implementacji.md).
 
 ## 5. Nowy log i właściwości logu
 
@@ -317,7 +317,7 @@ historii audytu ani stanu synchronizacji starej bazy.
 - Lista zainstalowanych definicji zawodów; pod listą opis wybranej definicji
   (pasma, emisje, wymiana nadawana i odbierana).
 - **Import YAML…** — import nowej definicji z pliku (patrz
-  [CONTEST_DEFINITIONS.md](./CONTEST_DEFINITIONS.md)). Zaimportowana definicja
+  [Definicje_zawodow.md](./Definicje_zawodow.md)). Zaimportowana definicja
   pojawia się na liście i zostaje zaznaczona.
 
 ### Grupa *Station*
@@ -1265,7 +1265,7 @@ dupe_key: [callsign, band]
 ```
 
 Import: **Contest → Import YAML definition…** lub przycisk **Import YAML…**
-w oknie *New log*. Pełny opis kluczy: [CONTEST_DEFINITIONS.md](./CONTEST_DEFINITIONS.md).
+w oknie *New log*. Pełny opis kluczy: [Definicje_zawodow.md](./Definicje_zawodow.md).
 
 ### 16.2 Radio przez port szeregowy (Hamlib)
 
@@ -1418,7 +1418,7 @@ END-OF-LOG:
 - Synchronizacja centralnego logu jest wdrożona, ale niezatwierdzona do
   pracy w zawodach: pozostają pełne testy awaryjne, próba odzyskiwania
   w środowisku docelowym i pilotaż 2–3 stacji. Szczegóły w
-  [NETWORKING.md](../NETWORKING.md) i [TODO.md](../TODO.md).
+  [Siec.md](../Siec.md) i [TODO.md](../TODO.md).
 - ESM ma celowo podstawową regułę: CW Call/Enter wysyła F5 i przechodzi do
   wymiany, a Enter po wymianie zapisuje QSO i po sukcesie uruchamia sekwencję
   wiadomości skonfigurowaną per contest. Same sekwencje ESM nie są warunkowane

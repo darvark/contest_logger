@@ -115,5 +115,5 @@ on version and hardware configuration.
   Check Partial/N+1, S&P, rate, band map, and digital windows.
 - [DXLog — Radios and Peripherals](https://dxlog.net/docs/index.php?title=Radios_and_Peripherals) —
   radio-model and controller capability differences.
-- [Contest Logger — implemented features](../FUNKCJONALNOSCI.en.md) and
+- [Contest Logger — implemented features](../FEATURES.md) and
   [current TODO](../TODO.md).

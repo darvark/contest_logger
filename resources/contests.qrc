@@ -1,12 +1,12 @@
 <RCC>
     <qresource prefix="/docs">
-        <file alias="APPEARANCE_IMPLEMENTATION_PLAN.md">../docs/APPEARANCE_IMPLEMENTATION_PLAN.md</file>
-        <file alias="ARCHITECTURE.md">../docs/ARCHITECTURE.md</file>
-        <file alias="BUILD_AND_RELEASE.md">../docs/BUILD_AND_RELEASE.md</file>
-        <file alias="CONTEST_DEFINITIONS.md">../docs/CONTEST_DEFINITIONS.md</file>
-        <file alias="CONTEST_RULE_AUDIT.md">../docs/CONTEST_RULE_AUDIT.md</file>
-        <file alias="NETWORKING_OPERATIONS.md">../docs/NETWORKING_OPERATIONS.md</file>
-        <file alias="USER_GUIDE.md">../docs/USER_GUIDE.md</file>
+        <file alias="Plan_implementacji.md">../docs/Plan_implementacji.md</file>
+        <file alias="Architektura.md">../docs/Architektura.md</file>
+        <file alias="Budowanie.md">../docs/Budowanie.md</file>
+        <file alias="Definicje_zawodow.md">../docs/Definicje_zawodow.md</file>
+        <file alias="Walidacja_definicji_zawodow.md">../docs/Walidacja_definicji_zawodow.md</file>
+        <file alias="Praca_sieciowa.md">../docs/Praca_sieciowa.md</file>
+        <file alias="Instrukcja_obslugi.md">../docs/Instrukcja_obslugi.md</file>
         <file alias="images/cw-keyer.png">../docs/images/cw-keyer.png</file>
         <file alias="images/dx-cluster.png">../docs/images/dx-cluster.png</file>
         <file alias="images/edit-qso.png">../docs/images/edit-qso.png</file>

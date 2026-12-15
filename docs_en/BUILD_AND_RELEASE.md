@@ -342,7 +342,7 @@ connected-station table, description updates, older clients, invalid description
 and synchronization flows. Read-only permission tests concern the retained
 TLS/token variant, not current trusted TCP, in which every connected client has
 read/write access. Automated tests do not replace failure testing and multi-
-station pilot testing; details are described in [NETWORKING.md](../NETWORKING.md) (Polish).
+station pilot testing; details are described in [NETWORKING.md](../Siec.md) (Polish).
 
 ## Hardware test matrix
 

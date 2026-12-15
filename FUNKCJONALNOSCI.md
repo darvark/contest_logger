@@ -2,7 +2,7 @@
 
 Spis funkcji dostępnych w obecnej wersji Contest Logger. Funkcje wymagające fizycznego radia lub zewnętrznego kontrolera nie są tu traktowane jako zweryfikowane sprzętowo. Ograniczenia i prace do wykonania są zebrane w [TODO.md](TODO.md).
 
-English version: [Program features](FUNKCJONALNOSCI.en.md).
+English version: [Program features](FEATURES.md).
 
 ## Logowanie i contesty
 
@@ -41,7 +41,7 @@ English version: [Program features](FUNKCJONALNOSCI.en.md).
 ## CW i obsługa operatorska
 
 - Keyer Hamlib, cwdaemon/UDP i Mock; kolejka wiadomości, ustawianie WPM oraz przerwanie/anulowanie kolejki.
-- Integracja ze zmodyfikowanym GTTY przez XML-RPC: dwuklik znaku i kolejnych pól wymiany oraz makra F1–F8. Ograniczenia klasyfikacji, RST i TX opisuje [instrukcja użytkownika](docs/USER_GUIDE.md#gtty--rtty). Integracja MMTTY Engine nie jest zaimplementowana.
+- Integracja ze zmodyfikowanym GTTY przez XML-RPC: dwuklik znaku i kolejnych pól wymiany oraz makra F1–F8. Ograniczenia klasyfikacji, RST i TX opisuje [instrukcja użytkownika](docs/Instrukcja_obslugi.md#gtty--rtty). Integracja MMTTY Engine nie jest zaimplementowana.
 - Koniec nadawania potwierdzają cwdaemon, Mock i Hamlib przez nieblokujące odczyty PTT dla backendów z ogólnym `wait_morse`. Niestandardowe callbacki Hamlib korzystają z estymowanego czasu.
 - Run i Search & Pounce, zapamiętywanie trybu i przełączenie na S&P po zmianie częstotliwości w Run.
 - ESM w CW: osobne, edytowalne sekwencje wiadomości dla Enter w polu Call i poprawnego zapisu QSO; konfiguracja jest zapamiętywana per contest. Domyślne treści odpowiadają F5 i F3.
@@ -61,10 +61,10 @@ English version: [Program features](FUNKCJONALNOSCI.en.md).
 - Eksport logu do ADIF i Cabrillo z walidacją przed zapisem atomowym.
 - Opcjonalna publikacja wyniku CQ WW i CQ WPX do Contest Online ScoreBoard przez HTTPS, z domyślnie wyłączoną wysyłką, statusem i ponawianiem; hasło przechowuje systemowy magazyn sekretów.
 - Kopie zapasowe SQLite, kontrola integralności oraz odtwarzanie zweryfikowanej kopii.
-- Lokalny audyt utworzenia, edycji, unieważnienia i usunięcia QSO. **Operating → Undo last QSO change** przywraca poprzedni stan jako nową wersję i wpis outboxa; ograniczenia opisuje [instrukcja użytkownika](docs/USER_GUIDE.md).
+- Lokalny audyt utworzenia, edycji, unieważnienia i usunięcia QSO. **Operating → Undo last QSO change** przywraca poprzedni stan jako nową wersję i wpis outboxa; ograniczenia opisuje [instrukcja użytkownika](docs/Instrukcja_obslugi.md).
 - Układ operatorski z formularzami QSO, tabelą logu i panelami bandmapy, CW oraz informacji contestu; panele można zarządzać z menu, a ich układ jest zapamiętywany.
 - Dwa panele wejściowe dla SO2V/SO2R, obsługa klawiatury i wskaźniki dupe/mult.
-- **Opcje → Wygląd okien...** i menu kontekstowe otwierają wspólny edytor 16 paneli, niezależnie dla A/B. Kolory (także alfa), fonty 8–32 pkt i role Zaawansowane mają podgląd na żywo, Zastosuj/OK/Anuluj i reset roli/panelu/wszystkich. Preferencje są lokalne w QSettings, nie zmieniają danych QSO ani dokowania i pozostają po odświeżeniu danych oraz zmianie zawodów. Zmiana pliku logu zachowuje także roboczy podgląd otwartego edytora; preferencje nie trafiają do pliku logu. Geometria uwzględnia fonty, duże panele/formularze/CW można przewijać, etykiety osi bandmapy mają wspólny układ z hit-testingiem, a podpis Rate nie nakłada się na słupki. Zmiany zachowują fokus, dane pól, zaznaczenie i przewinięcie, bez ponownego naliczania punktów. Błąd zapisu nie zamyka edytora. Fonty 8/32 pkt, skala 100/150/200%, niezależność A/B w SO1R/SO2V/SO2R i CQ WW/IARU mają testy offscreen; pozostaje ręczny odbiór na Windows/Linux. Szczegóły: [instrukcja użytkownika](docs/USER_GUIDE.md#indywidualny-wygląd-paneli--stan-wdrożenia).
+- **Opcje → Wygląd okien...** i menu kontekstowe otwierają wspólny edytor 16 paneli, niezależnie dla A/B. Kolory (także alfa), fonty 8–32 pkt i role Zaawansowane mają podgląd na żywo, Zastosuj/OK/Anuluj i reset roli/panelu/wszystkich. Preferencje są lokalne w QSettings, nie zmieniają danych QSO ani dokowania i pozostają po odświeżeniu danych oraz zmianie zawodów. Zmiana pliku logu zachowuje także roboczy podgląd otwartego edytora; preferencje nie trafiają do pliku logu. Geometria uwzględnia fonty, duże panele/formularze/CW można przewijać, etykiety osi bandmapy mają wspólny układ z hit-testingiem, a podpis Rate nie nakłada się na słupki. Zmiany zachowują fokus, dane pól, zaznaczenie i przewinięcie, bez ponownego naliczania punktów. Błąd zapisu nie zamyka edytora. Fonty 8/32 pkt, skala 100/150/200%, niezależność A/B w SO1R/SO2V/SO2R i CQ WW/IARU mają testy offscreen; pozostaje ręczny odbiór na Windows/Linux. Szczegóły: [instrukcja użytkownika](docs/Instrukcja_obslugi.md#indywidualny-wygląd-paneli--stan-wdrożenia).
 - Oddzielne role kolorów znaczeniowych zachowują oznaczenia DUPE/NEW MULT, przekreślenie nieważnych QSO i kursywę zaliczonych spotów. Zaznaczenie ma własne kolory, także bez fokusu. Dla zmienionych par zwykłego tekstu program ostrzega o kontraście poniżej 4,5:1 z uwzględnieniem alfa; ostrzeżenie nie blokuje zastosowania ani zapisu.
 - Wybór języka English/Polski zapamiętywany w ustawieniach; napisy objęte katalogiem są aktualizowane od razu, bez restartu i odtwarzania okna. Nieprzetłumaczone teksty pozostają po angielsku.
 - **Pomoc → Podręcznik użytkownika** otwiera osadzoną instrukcję, niezależnie od kolejności siedmiu dokumentów na liście. Plan wyglądu, lista funkcji i TODO są dostępne offline, a odnośniki między nimi działają bez drzewa źródeł. Własne teksty modułu wyglądu mają kompletne polskie tłumaczenia; ręczny odbiór natywnych dialogów pozostaje osobną weryfikacją.
@@ -83,11 +83,11 @@ English version: [Program features](FUNKCJONALNOSCI.en.md).
 - **Options → Network status and queue...** pokazuje stan połączenia, rewizje, ostatni kontakt, outbox, konflikty i rezerwacje oraz listę aktywnie podłączonych stacji wybranego logu.
 - Lista stacji prezentuje nazwę komputera, znak stacji, operatora i stan, z wyróżnieniem własnej stacji. Odświeżanie co 5 sekund i ręcznie; zmiana operatora bez ponownego łączenia. UUID pozostają identyfikatorami protokołu, a nie kolumnami tabeli. Brak opisów u starszych klientów/serwerów jest oznaczany jako **Not provided**.
 - Metryki diagnostyczne serwera (endpoint wymagający roli administratora w wariancie legacy TLS/token), stan klientów, lag, liczniki outboxa i czasy transakcji; eksport diagnostyczny może dołączyć metryki, jeśli są dostępne.
-- Backup przed migracją centralnej bazy i serwerowe `--restore-backup`; [procedura operacyjna](docs/NETWORKING_OPERATIONS.md) opisuje instalację, ograniczenia trusted TCP/firewall, backup/restore, aktualizacje i utratę hosta.
+- Backup przed migracją centralnej bazy i serwerowe `--restore-backup`; [procedura operacyjna](docs/Praca_sieciowa.md) opisuje instalację, ograniczenia trusted TCP/firewall, backup/restore, aktualizacje i utratę hosta.
 
 Synchronizacja nie jest jeszcze potwierdzona do pracy w zawodach. Pozostają
 pełne scenariusze awaryjne, próba odtworzenia w środowisku docelowym i pilotaż
-wielostacyjny; szczegóły w [NETWORKING.md](NETWORKING.md) i [TODO.md](TODO.md).
+wielostacyjny; szczegóły w [Siec.md](Siec.md) i [TODO.md](TODO.md).
 
 ## Zakres potwierdzony testami
 

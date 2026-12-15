@@ -5,9 +5,9 @@
 > bieżącym planem ani specyfikacją. Aktualne funkcje opisują
 > [FUNKCJONALNOSCI.md](FUNKCJONALNOSCI.md), a pozostałe prace —
 > [TODO.md](TODO.md); obowiązujący format YAML opisuje
-> [docs/CONTEST_DEFINITIONS.md](docs/CONTEST_DEFINITIONS.md).
+> [docs/Definicje_zawodow.md](docs/Definicje_zawodow.md).
 > Rozwój niezależnego wyglądu paneli i stan jego odbioru opisuje
-> [plan implementacji wyglądu](docs/APPEARANCE_IMPLEMENTATION_PLAN.md).
+> [plan implementacji wyglądu](docs/Plan_implementacji.md).
 
 ## Analiza i rekomendacje
 

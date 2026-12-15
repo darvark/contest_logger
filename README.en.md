@@ -15,10 +15,10 @@ the log state.
 **[User guide (incomplete English draft)](docs_en/USER_GUIDE.md)** contains
 screenshots, configuration instructions, keyboard shortcuts, and known
 limitations. For reliable instructions, use the
-[Polish user guide](docs/USER_GUIDE.md). **[Application
+[Polish user guide](docs/Instrukcja_obslugi.md). **[Application
 architecture](docs_en/ARCHITECTURE.md)** describes the modules and their
 dependencies. An overview of implemented features is available in
-[FUNKCJONALNOSCI.en.md](FUNKCJONALNOSCI.en.md).
+[FEATURES.md](FEATURES.md).
 
 ## Requirements
 
@@ -183,14 +183,14 @@ been approved for contest use. Full failure testing, restore testing in the
 target environment, and multi-station piloting are required before deployment.
 Details are described in
 [the synchronization server operations guide](docs_en/NETWORKING_OPERATIONS.md).
-The [networking implementation status](NETWORKING.md) is currently available
+The [networking implementation status](Siec.md) is currently available
 in Polish.
 
 ## Documentation
 
 - [User guide (incomplete English draft)](docs_en/USER_GUIDE.md) — configuration,
   log operation, radio, CW, DX Cluster, export, and backups. The complete guide
-  is available in [Polish](docs/USER_GUIDE.md).
+  is available in [Polish](docs/Instrukcja_obslugi.md).
 - [Application architecture](docs_en/ARCHITECTURE.md) — architecture diagrams
   and module dependencies.
 - [Building and releasing](docs_en/BUILD_AND_RELEASE.md) — compilation,
@@ -198,9 +198,9 @@ in Polish.
 - [Contest definitions](docs_en/CONTEST_DEFINITIONS.md) — YAML syntax.
 - [Contest-rule audit](docs_en/CONTEST_RULE_AUDIT.md) — profile scope,
   confirmed rules, and remaining limitations.
-- [Networking implementation status](NETWORKING.md) (Polish) — current network
+- [Networking implementation status](Siec.md) (Polish) — current network
   mode, security limitations, and implementation status.
 - [Synchronization server operations](docs_en/NETWORKING_OPERATIONS.md) —
   trusted TCP, network/firewall limitations, server backup and recovery.
-- [Program features](FUNKCJONALNOSCI.en.md) — an inventory of implemented
+- [Program features](FEATURES.md) — an inventory of implemented
   capabilities.

@@ -124,9 +124,9 @@ walidowane centralnie według obsługiwanych reguł definicji contestu.
 
 Opis protokołu i stanu kodu może obejmować interfejsy wewnętrzne lub
 legacy. Dla konfiguracji wdrożeniowej obowiązuje powyższe rozróżnienie trybów
-oraz [runbook serwera](docs/NETWORKING_OPERATIONS.md).
+oraz [runbook serwera](docs/Praca_sieciowa.md).
 
-Szczegółowa procedura instalacji i odzyskiwania: [Operacje serwera synchronizacji](docs/NETWORKING_OPERATIONS.md).
+Szczegółowa procedura instalacji i odzyskiwania: [Operacje serwera synchronizacji](docs/Praca_sieciowa.md).
 
 ## Wniosek
 Dla założenia jeden centralny log, wiele stacji nie kopiowałbym dokładnie modelu żadnego z trzech loggerów. N1MM dobrze synchronizuje peer-to-peer, ale każdy komputer ma własną kopię logu i ręczna resynchronizacja jest potrzebna m.in. po edycjach lub usunięciach przy rozłączonej stacji. DXLog wspiera komunikację UDP oraz client-server, ale jego dokumentacja ostrzega, że sieć UDP może gubić pakiety; osobny Number Server przydziela numery seryjne. TLF dystrybuuje między węzłami log, numery, dane packet/frequency i czas przez TCP/IP, a instrukcja opisuje też osobną komendę synchronizacji logu.N1MM: multi-computer · N1MM: Network Status · DXLog: Additional Information · DXLog: Menu Options · TLF: manual · TLF: man page
@@ -1020,7 +1020,7 @@ każdej z tych awarii.
   czas transakcji, rezerwacje seriali i rozmiar event logu.
 - [x] Udokumentować instalację, firewall/port, kopię zapasową, restore,
   aktualizację protokołu oraz zachowanie przy utracie hosta:
-  [procedura operacyjna](docs/NETWORKING_OPERATIONS.md). Dodać serwerowe
+  [procedura operacyjna](docs/Praca_sieciowa.md). Dodać serwerowe
   `--restore-backup`; kopia jest walidowana, a istniejąca baza zachowywana
   przed instalacją.
 - [x] Wdrożyć retencję i kompaktowanie eventów z odzyskiwaniem snapshotem;
@@ -1118,6 +1118,6 @@ Capabilities handshake serwera uwzględniają teraz `list_logs`,
 szczegóły opisują sekcje NET-007, NET-010, NET-012, NET-013 i NET-015.
 **Zalecana kolejność:** uzupełnić brakujące testy awaryjne NET-014 i sprawdzić
 dane CTY w centralnym wdrożeniu. Następnie wykonać próbę odtworzenia według
-[procedury operacyjnej](docs/NETWORKING_OPERATIONS.md) oraz pilotaż i pomiary
+[procedury operacyjnej](docs/Praca_sieciowa.md) oraz pilotaż i pomiary
 NET-016. Host, magazyn sekretów Clienta i scalanie pól konfliktów są już
 wdrożone; nie zastępuje to odbioru w docelowym środowisku.

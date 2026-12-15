@@ -81,7 +81,7 @@ anulowane, natomiast aktualnie wysyłany może się dokończyć. W trybie lokaln
 zgoda sieciowa nie jest wymagana. Koordynacja nie obejmuje ręcznego PTT,
 starszych klientów ani zewnętrznego oprogramowania; szacowany koniec TX
 i skończony czas wygasania nie gwarantują bezpieczeństwa toru RF. Ograniczenia
-opisuje [instrukcja użytkownika](USER_GUIDE.md#koordynacja-nadawania-cw).
+opisuje [instrukcja użytkownika](Instrukcja_obslugi.md#koordynacja-nadawania-cw).
 
 ## Metadane wyglądu paneli
 
@@ -99,7 +99,7 @@ kolory semantyczne z QSS, pędzli elementów i własnego rysowania są opisane
 oddzielnymi rolami. Rejestr jest wyłącznie inwentaryzacją: nie nakłada
 stylów, nie zapisuje preferencji i nie dodaje menu konfiguracji.
 Kontrakt mechanizmu i stan odbioru opisuje
-[plan wyglądu okien](APPEARANCE_IMPLEMENTATION_PLAN.md).
+[plan wyglądu okien](Plan_implementacji.md).
 
 ### Model nadpisań i lokalny zapis
 
@@ -281,7 +281,7 @@ pokrycia pozostałych, historycznych tekstów całej aplikacji.
 
 Zasób `resources/contests.qrc` osadza dokumenty pod `:/docs/`, w tym plan
 wyglądu, oraz listę funkcji i TODO pod ich ścieżkami głównymi. Pomoc wybiera
-`USER_GUIDE.md` według nazwy pliku, nie pozycji na posortowanej liście.
+`Instrukcja_obslugi.md` według nazwy pliku, nie pozycji na posortowanej liście.
 `QTextBrowser::setSource()` z `MarkdownResource` zachowuje adres dokumentu
 i poprawne rozwiązywanie odnośników względnych także po zmianie dokumentu.
 Brak podręcznika ma jawny komunikat. CMake instaluje kopie dokumentów
@@ -456,7 +456,7 @@ zostać użyta offline.
 
 ## Powiązane dokumenty
 
-- [Instrukcja użytkownika](USER_GUIDE.md)
-- [Format definicji contestów](CONTEST_DEFINITIONS.md)
-- [Stan i ograniczenia synchronizacji](../NETWORKING.md)
-- [Budowanie i wydawanie](BUILD_AND_RELEASE.md)
+- [Instrukcja użytkownika](Instrukcja_obslugi.md)
+- [Format definicji contestów](Definicje_zawodow.md)
+- [Stan i ograniczenia synchronizacji](../Siec.md)
+- [Budowanie i wydawanie](Budowanie.md)

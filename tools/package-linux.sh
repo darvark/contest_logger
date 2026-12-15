@@ -29,7 +29,7 @@ die() {
 
 require_command() {
     command -v "$1" >/dev/null 2>&1 ||
-        die "Missing tool: $1. Install the build dependencies (see --install-deps and docs/BUILD_AND_RELEASE.md)."
+        die "Missing tool: $1. Install the build dependencies         (see --install-deps and docs/Budowanie.md)."
 }
 
 format=auto
@@ -78,7 +78,7 @@ esac
 [[ $format == "$native_format" ]] ||
     die "Build $format packages on the matching distribution, not ${ID}."
 if ((install_deps)) && [[ $format == slackware ]]; then
-    die "Slackware pkgtools do not resolve dependencies. Install the dependencies listed in docs/BUILD_AND_RELEASE.md, then rerun without --install-deps."
+    die "Slackware pkgtools do not resolve dependencies. Install the dependencies listed in     docs/Budowanie.md, then rerun without --install-deps."
 fi
 
 if ((install_deps)); then

@@ -91,7 +91,7 @@ full failure scenarios, restore testing in the target environment, and
 multi-station piloting are listed; operational details are in the
 [synchronization server operations guide](docs_en/NETWORKING_OPERATIONS.md).
 The detailed implementation status and TODO list are currently available in
-Polish: [NETWORKING.md](NETWORKING.md) and [TODO.md](TODO.md).
+Polish: [Siec.md](Siec.md) and [TODO.md](TODO.md).
 
 ## Test-Confirmed Scope
 
