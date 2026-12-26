@@ -2461,7 +2461,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
     connect(operatorCallsignAction, &QAction::triggered,
             this, &MainWindow::configureOperatorCallsign);
     auto *functionKeysAction =
-        settingsMenu->addAction(tr("CW function key messages..."));
+        settingsMenu->addAction(tr("CW/RTTY function key messages..."));
     functionKeysAction->setObjectName(QStringLiteral("configureFunctionKeysAction"));
     connect(functionKeysAction, &QAction::triggered,
             this, &MainWindow::configureFunctionKeys);
@@ -9271,12 +9271,62 @@ bool MainWindow::sendCwTemplate(QString message, int context, QString *problem,
     }
     const int radio = cwRadioForContext(context);
     const int transmitVfo = qBound(0, m_radioSnapshots[radio].focusVfo, 1);
+    message = expandMessageTemplate(message, context, callsignOverride, problem);
+    if (message.isEmpty()) {
+        if (problem != nullptr && problem->isEmpty()) {
+            *problem = tr("The message is empty after substituting macros.");
+        }
+        return false;
+    }
+    ++m_cwEnqueuedRequests;
+    m_cwKeyerController.enqueueMessage(message, transmitVfo);
+    return true;
+}
+
+QString MainWindow::expandMessageTemplate(QString message, int context,
+                                          const QString &callsignOverride,
+                                          QString *problem) const
+{
+    Qso stationQso;
+    stationQso.callsign = m_station.callsign;
+    stationQso.stationCallsign = m_station.callsign;
+    const auto resolver = multiplierResolver();
+    const QMap<QString, QString> facts = resolver ? resolver(stationQso)
+                                                   : QMap<QString, QString>{};
+    QSet<QString> excludedFields;
+    if (const ContestDefinition *definition = activeDefinition()) {
+        for (const ExchangeFieldDefinition &field : definition->sentExchange) {
+            if (!field.hasWhen) continue;
+            bool resolved = true;
+            for (auto it = field.when.cbegin(); it != field.when.cend(); ++it) {
+                if (!facts.contains(it.key())) {
+                    resolved = false;
+                    break;
+                }
+            }
+            const bool referenced = message.contains(QStringLiteral("{SENT}"), Qt::CaseInsensitive)
+                || message.contains(QStringLiteral("{%1}").arg(field.name), Qt::CaseInsensitive)
+                || (field.type == ExchangeFieldType::Serial
+                    && message.contains(QStringLiteral("{NR}"), Qt::CaseInsensitive));
+            if (!resolved && referenced) {
+                if (problem) *problem = tr("Station CTY data is required to select the sent exchange.");
+                return {};
+            }
+            if (!resolved || !ContestEngine::sentFieldApplies(field, facts)) {
+                excludedFields.insert(field.name);
+            }
+        }
+    }
     QStringList sentValues;
     QString serialValue;
     if (const ContestDefinition *definition = activeDefinition()) {
         const int nextSerial = ContestEngine().nextSerialNumber(*definition, m_logQsos);
         serialValue = QString::number(nextSerial);
         for (const ExchangeFieldDefinition &field : definition->sentExchange) {
+            if (excludedFields.contains(field.name)) {
+                if (field.type == ExchangeFieldType::Serial) serialValue.clear();
+                continue;
+            }
             QString value;
             if (const QLineEdit *edit = m_sentExchangeEdits[context].value(field.name, nullptr)) {
                 value = edit->text().trimmed();
@@ -9312,6 +9362,10 @@ bool MainWindow::sendCwTemplate(QString message, int context, QString *problem,
     macros.insert(QStringLiteral("SENT"), sentValues.join(QLatin1Char(' ')));
     if (const ContestDefinition *definition = activeDefinition()) {
         for (const ExchangeFieldDefinition &field : definition->sentExchange) {
+            if (excludedFields.contains(field.name)) {
+                macros.insert(field.name, QString());
+                continue;
+            }
             const QLineEdit *edit = m_sentExchangeEdits[context].value(field.name, nullptr);
             QString value = edit == nullptr ? field.defaultValue : edit->text().trimmed();
             if (value.isEmpty()) {
@@ -9323,17 +9377,7 @@ bool MainWindow::sendCwTemplate(QString message, int context, QString *problem,
             macros.insert(field.name, value.toUpper());
         }
     }
-    message = expandCwMacros(message, macros);
-    message = message.simplified();
-    if (message.isEmpty()) {
-        if (problem != nullptr) {
-            *problem = tr("The message is empty after substituting macros.");
-        }
-        return false;
-    }
-    ++m_cwEnqueuedRequests;
-    m_cwKeyerController.enqueueMessage(message, transmitVfo);
-    return true;
+    return expandCwMacros(message, macros).simplified();
 }
 
 bool MainWindow::sendEsmSequence(const QString &sequence, int context,
@@ -9398,9 +9442,9 @@ void MainWindow::configureGtty()
     form->addRow(tr("Port:"), port);
     layout->addLayout(form);
     auto *notice = new QLabel(
-        tr("The modified GTTY click interface and its XML-RPC server are required. Use a trusted network. "
+        tr("The modified GTTY click and text transmission interfaces and its XML-RPC server are required. Use a trusted network. "
            "RTTY TX is limited to local SO1R without OTRSP or network logging. "
-           "Configure GTTY macros without <LOG>, <INCR> or <DECR>."), &dialog);
+           "Configure function-key messages in the logger."), &dialog);
     notice->setWordWrap(true);
     notice->setTextFormat(Qt::PlainText);
     layout->addWidget(notice);
@@ -9598,23 +9642,15 @@ bool MainWindow::applyGttyClicks(const QString &response)
 bool MainWindow::gttyContextValid() const
 {
     const Contest *contest = activeContest();
-    const ContestDefinition *definition = activeDefinition();
-    if (!definition) return false;
-    for (const ExchangeFieldDefinition &field : definition->sentExchange) {
-        const QLineEdit *edit = m_sentExchangeEdits[0].value(field.name, nullptr);
-        const QString value = edit ? edit->text().trimmed() : field.defaultValue;
-        if (field.type == ExchangeFieldType::Serial && value.toInt() != m_gttySerial) return false;
-        if (field.type == ExchangeFieldType::Rst
-            && (value.isEmpty() ? QStringLiteral("599") : value) != m_gttyRst) return false;
-    }
     return QSettings().value(QStringLiteral("gtty/enabled"), false).toBool()
-        && contest && contest->id == m_gttyContest
+        && contest && activeDefinition() && contest->id == m_gttyContest
         && m_networkLogId == 0 && !m_so2rToggle->isChecked() && !m_so2vToggle->isChecked()
         && !otrspConfigFromSettings().enabled
         && currentEntryContext() == 0 && m_activeRadioSelector->currentData().toInt() == 0
         && m_modeSelectors[0]->currentText().compare(QStringLiteral("RTTY"), Qt::CaseInsensitive) == 0
         && m_bandSelectors[0]->currentText() == m_gttyBand
-        && m_callsignEdits[0]->text().trimmed().toUpper() == m_gttyCall;
+        && m_callsignEdits[0]->text().trimmed().toUpper() == m_gttyCall
+        && expandMessageTemplate(functionKeyText(m_repository, m_gttyKey), 0) == m_gttyMessage;
 }
 
 bool MainWindow::sendGttyMacro(int index, int context)
@@ -9637,32 +9673,19 @@ bool MainWindow::sendGttyMacro(int index, int context)
     m_gttyContest = contest->id;
     m_gttyBand = m_bandSelectors[0]->currentText();
     m_gttyCall = m_callsignEdits[0]->text().trimmed().toUpper();
-    m_gttyRst = QStringLiteral("599");
-    m_gttySerial = 0;
-    for (const ExchangeFieldDefinition &field : definition->sentExchange) {
-        const QLineEdit *edit = m_sentExchangeEdits[0].value(field.name, nullptr);
-        const QString value = edit ? edit->text().trimmed() : field.defaultValue;
-        if (field.type == ExchangeFieldType::Rst && !value.isEmpty()) m_gttyRst = value;
-        if (field.type == ExchangeFieldType::Serial) {
-            bool ok = false;
-            const int serial = value.toInt(&ok);
-            if (!ok || serial < 1 || serial > 9999) {
-                showOperatorMessage(tr("GTTY serial must be between 1 and 9999; macro not sent."), true);
-                return false;
-            }
-            if (value != QString::number(serial).rightJustified(3, QLatin1Char('0'))) {
-                showOperatorMessage(tr("GTTY formats serial numbers with at least three digits; "
-                                       "the displayed serial does not match."), true);
-                return false;
-            }
-            m_gttySerial = serial;
-        }
+    m_gttyKey = index;
+    QString problem;
+    m_gttyMessage = expandMessageTemplate(functionKeyText(m_repository, index), context, {}, &problem);
+    if (m_gttyMessage.isEmpty()) {
+        showOperatorMessage(problem.isEmpty()
+                                ? tr("The message is empty after substituting macros.")
+                                : problem, true);
+        return false;
     }
     if (!gttyContextValid()) {
         showOperatorMessage(tr("GTTY TX requires local SO1R on Radio A, without OTRSP."), true);
         return false;
     }
-    m_gttyKey = index;
     m_gttySending = true;
     sendGttyStep(0);
     return true;
@@ -9671,7 +9694,7 @@ bool MainWindow::sendGttyMacro(int index, int context)
 void MainWindow::sendGttyStep(int step)
 {
     if (!m_gttySending) return;
-    if (step == 5) {
+    if (step == 2) {
         m_gttySending = false;
         statusBar()->showMessage(tr("GTTY accepted F%1; check TX status.").arg(m_gttyKey + 1), 3000);
         return;
@@ -9681,18 +9704,11 @@ void MainWindow::sendGttyStep(int step)
         showOperatorMessage(tr("GTTY context changed; macro not sent."), true);
         return;
     }
-    if (step == 3 && m_gttySerial == 0) {
-        sendGttyStep(4);
-        return;
-    }
     QString method;
     QVariantList args;
     switch (step) {
     case 0: method = QStringLiteral("modem.get_mode"); break;
-    case 1: method = QStringLiteral("log.set_call"); args = {m_gttyCall}; break;
-    case 2: method = QStringLiteral("log.set_rst_out"); args = {m_gttyRst}; break;
-    case 3: method = QStringLiteral("log.set_serial_number"); args = {m_gttySerial}; break;
-    case 4: method = QStringLiteral("main.run_macro"); args = {m_gttyKey}; break;
+    case 1: method = QStringLiteral("gtty.transmit_text"); args = {m_gttyMessage}; break;
     default: return;
     }
     if (!m_gtty->call(method, args, [this, step](const QVariant &result, const QString &error) {
@@ -9760,7 +9776,7 @@ bool MainWindow::sendFunctionKeyForContext(int index, int context)
     const QString label = functionKeyLabel(m_repository, index);
     if (mode != QStringLiteral("CW")) {
         showOperatorMessage(
-            tr("F%1 %2: function-key messages are sent in CW only (entry mode is %3)")
+            tr("F%1 %2: function-key messages are sent in CW or RTTY only (entry mode is %3)")
                 .arg(index + 1).arg(label, mode.isEmpty() ? tr("unset") : mode),
             true);
         return false;
@@ -9887,11 +9903,6 @@ void MainWindow::stopAutoCq()
 
 void MainWindow::editFunctionKey(int index)
 {
-    if (m_modeSelectors[currentEntryContext()]->currentText().compare(
-            QStringLiteral("RTTY"), Qt::CaseInsensitive) == 0) {
-        showOperatorMessage(tr("Edit RTTY macros in GTTY."), false);
-        return;
-    }
     if (index < 0 || index >= 8) {
         return;
     }
@@ -9904,7 +9915,7 @@ void MainWindow::editFunctionKey(int index)
     }
     const QString text = QInputDialog::getText(
         this, tr("F%1 message").arg(index + 1),
-        tr("CW text ({CALL}, {MYCALL}, {OPERATOR}, {WPM}, {SERIAL}, {NR}, "
+        tr("CW/RTTY text ({CALL}, {MYCALL}, {OPERATOR}, {WPM}, {SERIAL}, {NR}, "
            "{SENT} and sent-field macros are supported):"),
         QLineEdit::Normal, functionKeyText(m_repository, index), &ok);
     if (!ok) {
@@ -9921,12 +9932,12 @@ void MainWindow::editFunctionKey(int index)
 void MainWindow::configureFunctionKeys()
 {
     QDialog dialog(this);
-    dialog.setWindowTitle(tr("CW function key messages"));
+    dialog.setWindowTitle(tr("CW/RTTY function key messages"));
     dialog.setMinimumWidth(760);
 
     auto *layout = new QVBoxLayout(&dialog);
     auto *help = new QLabel(
-        tr("Define the label and CW message for each key. Supported macros: "
+        tr("Define the label and CW/RTTY message for each key. Supported macros: "
            "{CALL}, {MYCALL}, {OPERATOR}, {WPM}, {SERIAL}, {NR}, {SENT}, "
            "and sent exchange fields."),
         &dialog);
@@ -9936,7 +9947,7 @@ void MainWindow::configureFunctionKeys()
     auto *grid = new QGridLayout;
     grid->addWidget(new QLabel(tr("Key"), &dialog), 0, 0);
     grid->addWidget(new QLabel(tr("Button label"), &dialog), 0, 1);
-    grid->addWidget(new QLabel(tr("CW message"), &dialog), 0, 2);
+    grid->addWidget(new QLabel(tr("CW/RTTY message"), &dialog), 0, 2);
 
     QLineEdit *labels[8]{};
     QPlainTextEdit *messages[8]{};
@@ -9972,7 +9983,7 @@ void MainWindow::configureFunctionKeys()
                 || messages[key]->toPlainText().trimmed().isEmpty()) {
                 QMessageBox::warning(
                     &dialog, tr("Invalid function key message"),
-                    tr("F%1 needs both a button label and a non-empty CW message.")
+                    tr("F%1 needs both a button label and a non-empty CW/RTTY message.")
                         .arg(key + 1));
                 return;
             }
@@ -10049,15 +10060,7 @@ void MainWindow::configureEsmMessages()
 
 void MainWindow::updateFunctionKeyButtons()
 {
-    const bool rtty = m_modeSelectors[currentEntryContext()]->currentText().compare(
-                          QStringLiteral("RTTY"), Qt::CaseInsensitive) == 0;
     for (int key = 0; key < 8; ++key) {
-        if (rtty) {
-            m_functionKeyButtons[key]->setText(QStringLiteral("F%1  GTTY").arg(key + 1));
-            m_functionKeyButtons[key]->setToolTip(tr("Runs the corresponding macro configured in GTTY."));
-            m_functionKeyActions[key]->setText(tr("Run GTTY F%1").arg(key + 1));
-            continue;
-        }
         const QString label = functionKeyLabel(m_repository, key);
         const QString text = functionKeyText(m_repository, key);
         m_functionKeyButtons[key]->setText(QStringLiteral("F%1  %2").arg(key + 1).arg(label));

@@ -161,7 +161,7 @@ Elements window (from left, from top):
 | Okno log (srodek) | Columns `Nr, UTC, Band, Mode, kHz, Call, Snt, Rcv, Mult, Pts`. Nowe multipliers marked on red. Double-click opens editing QSO. |
 | Panel entry QSO | Header with VFO/radiem, frequency, band, mode i indicator `◀ TX`; fields Band, Mode, Call, exchange sent (Snt) i received; indicator `DUPE`/`NEW MULT`/`NEW`; button **Log ↵**; button **RX focus**. Active panel has czerwona border. |
 | Line messages | Messages for operator (duplicates, errors validation) — instead okien modal. |
-| Bar F1–F8 | Messages CW or macros GTTY in RTTY; edit CW right click. |
+| F1–F8 bar | Shared CW and RTTY messages; right-click to edit. |
 | Bar state | Station, state radio A/B (frequency VFO), state DX cluster. |
 
 Windows tool (docki; can je move, detach i hide in menu
@@ -597,8 +597,8 @@ chowa window. Rozpoczecie recznego wpisywania disables Auto CQ.
 
 Editing pojedynczego klawisza: **Operating → Edit function key message → Fn**
 or right klik on button Fn. Aby configure all keys in jednym
-miejscu, select **Options → CW function key messages...**. You can change
-etykiete i manually wpisac text CW for each Fn; obslugiwane are also macros
+miejscu, select **Options → CW/RTTY function key messages...**. You can change
+the label and shared CW/RTTY text for each Fn; supported macros are listed
 ponizej. Przywrocenie domyslnych tekstow is available in window configuration.
 Wiadomosci are saved in ustawieniach application.
 
@@ -614,7 +614,10 @@ Makra:
 | `{SENT}` | Pelna exchange sent (np. `599 013`). |
 | `{NAZWA_POLA}` | Wartosc fields exchange nadawanej, np. `{SERIAL}`, `{REPORT}`, `{ZONE}`. |
 
-Powyzsze messages F1–F8 are sent in mode CW, with kontekstu aktywnego panelu.
+Conditional fields follow the contest definition. If station CTY data is
+required but unavailable, messages using those fields are not sent.
+
+These F1–F8 messages are sent in CW or RTTY using the active entry context.
 `Esc` przerywa nadawanie natychmiast i czysci queue.
 
 ### GTTY — RTTY
@@ -622,9 +625,8 @@ Powyzsze messages F1–F8 are sent in mode CW, with kontekstu aktywnego panelu.
 Contest Logger can sterowac zewnetrznym [GTTY](https://github.com/gjyoung1974/GTTY)
 through its interfejs XML-RPC; GTTY separately obsluguje odbior, audio/FSK i PTT.
 
-1. Zbuduj i uruchom zmodyfikowana version GTTY with interfejsem zdarzen
-   `gtty.get_contest_clicks`, np. [fork darvark/GTTY in version a84ea0c](https://github.com/darvark/GTTY/tree/a84ea0cbd613adf83b054cd99180c6865fedcd2b)
-   (standardowe wydanie GTTY go not contains).
+1. Build and run the modified GTTY with both `gtty.get_contest_clicks` and
+   `gtty.transmit_text`. Older builds with only the click interface cannot transmit.
    Skonfiguruj audio, radio i PTT, ustaw emisje RTTY and enable
    **Preferences → Integration → Enable XML-RPC server**. Domyslny address to
    `127.0.0.1:7362`. Ustaw in GTTY taki itself callsign station as in loggerze.
@@ -639,20 +641,16 @@ through its interfejs XML-RPC; GTTY separately obsluguje odbior, audio/FSK i PTT
    zastepowane is last. Kliknij again, aby again wpisac this sama
    wartosc. Pojedyncze klikniecie works only in GTTY. Logger reads
    queue zdarzen co okolo sekunde, not state fields GTTY.
-4. W RTTY **F1–F8** uruchamiaja odpowiednie macros configured **in GTTY**,
-   not messages CW loggera. Przed wywolaniem logger passes callsign, report
-   nadawany and number serial, when wystepuje in definition contest. Akceptacja
-   polecenia through GTTY not confirms faktycznego nadania.
-5. Makra GTTY not powinny zawierac `<LOG>`, `<INCR>` nor `<DECR>`: QSO saves
-   only logger i on prowadzi numeracje. For each exchange different niz number
-   serial must manually ustawic appropriate text macros in GTTY; logger not
-   sets macros `<XCHG>`. Numer `<CNTR>` in GTTY has co najmniej trzy cyfry,
-   zakres 1–9999; niezgodny number in loggerze blokuje wywolanie.
+4. In RTTY, **F1–F8** expand the same messages as CW and send the resulting
+   text to GTTY. GTTY starts transmission and returns to RX after sending.
+   GTTY macros are not invoked; logging and serial numbers remain in the logger.
+   GTTY rejects the request if TX or its buffer is busy. Acceptance does not
+   confirm that the text was actually transmitted.
 
 #### Radio connection and keying
 
 **Oba programy not musza be polaczone through CAT.** Logger sends to GTTY
-polecenie uruchomienia macros through XML-RPC; to GTTY generuje sygnal RTTY
+expanded text through XML-RPC; GTTY generuje sygnal RTTY
 i steruje PTT. Logger not passes GTTY swojego connections CAT, frequency
 nor polecen PTT. Osobne connection CAT loggera sluzy m.in. to odczytu
 frequency i band. Mozliwe are trzy warianty:
@@ -713,10 +711,8 @@ Contest Logger -- XML-RPC :7362 --> GTTY -- audio/FSK --> TRX
    Aby uniknac zbednego przelaczania, can ustawic in GTTY **Rig mode on TX**
    on `(leave)` i manually utrzymywac appropriate mode radio for RX i TX.
    Sprawdzaj **Mode** przed nadawaniem i zapisem.
-6. W GTTY configure macros F1–F8 with `<TX>` on poczatku i `<RX>` on end,
-   np. `<TX><CALL> <RST> <CNTR><RX>`. Bez `<TX>` samo wywolanie macros
-   not rozpoczyna nadawania; `<RX>` after wyslaniu queue zwalnia PTT.
-   Najpierw check odbior, a potem PTT i nadawany sygnal on sztucznym
+6. Configure F1–F8 messages in the logger. Najpierw check odbior,
+   a potem PTT i nadawany sygnal on sztucznym
    obciazeniu at malej mocy. Sprawdz also powrot to RX i abort.
 
 Alternatywnie osobny port PTT can podac in GTTY jako **PTT serial device**
@@ -999,7 +995,7 @@ exchange nadana i odebrana.
 | | Start/stop network server… | |
 | | Disconnect network | |
 | | Network status and queue… | |
-| | CW function key messages… | |
+| | CW/RTTY function key messages… | |
 | **Window** | Pokaz/hide kazde window tool; Restore default layout | |
 
 ### Network operation — server and clients
@@ -1105,7 +1101,7 @@ i zgodnosc wybranego band with frequency nadajnika.
 | `Ctrl+O` | Otworz log |
 | `Alt+O` | Ustaw callsign current operator, independently from callsign station |
 | `Ctrl+Q` | Zakoncz application |
-| `F1`–`F8` | Komunikat CW or odpowiednie makro GTTY in RTTY |
+| `F1`–`F8` | Shared CW or RTTY message via GTTY |
 | `Ctrl+K` | Otworz window nadawania CW on biezaco |
 | `PageUp` / `PageDown` | Zwieksz / zmniejsz speed CW o 1 WPM (5–80) |
 | `Esc` | Przerwij GTTY in RTTY or CW; in bezczynnym window CW schowaj je |
@@ -1136,7 +1132,7 @@ i zgodnosc wybranego band with frequency nadajnika.
 |---|---|---|
 | Okno CW, field tekstu | `Enter` | Wyslij text |
 | Log | Double-click | Editing a QSO |
-| Bar F1–F8 | Prawy klik | Editing komunikatu CW; macros RTTY edytuje itself in GTTY |
+| Bar F1–F8 | Right click | Edit the shared CW/RTTY message |
 
 **Options → Operator callsign…** (`Alt+O`) pozwala szybko ustawic callsign operator,
 np. at operation below znakiem klubowym. Znak is remembered on this instancji

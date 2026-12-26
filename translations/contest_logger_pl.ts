@@ -210,6 +210,15 @@
 </context>
 <context>
     <name>logger::MainWindow</name>
+    <message><source>CW/RTTY function key messages...</source><translation>Komunikaty klawiszy funkcyjnych CW/RTTY...</translation></message>
+    <message><source>CW/RTTY function key messages</source><translation>Komunikaty klawiszy funkcyjnych CW/RTTY</translation></message>
+    <message><source>Define the label and CW/RTTY message for each key. Supported macros: {CALL}, {MYCALL}, {OPERATOR}, {WPM}, {SERIAL}, {NR}, {SENT}, and sent exchange fields.</source><translation>Określ etykietę i komunikat CW/RTTY dla każdego klawisza. Obsługiwane makra: {CALL}, {MYCALL}, {OPERATOR}, {WPM}, {SERIAL}, {NR}, {SENT} oraz pola nadawanej wymiany.</translation></message>
+    <message><source>CW/RTTY message</source><translation>Komunikat CW/RTTY</translation></message>
+    <message><source>F%1 needs both a button label and a non-empty CW/RTTY message.</source><translation>F%1 wymaga etykiety przycisku i niepustego komunikatu CW/RTTY.</translation></message>
+    <message><source>CW/RTTY text ({CALL}, {MYCALL}, {OPERATOR}, {WPM}, {SERIAL}, {NR}, {SENT} and sent-field macros are supported):</source><translation>Tekst CW/RTTY (obsługiwane są {CALL}, {MYCALL}, {OPERATOR}, {WPM}, {SERIAL}, {NR}, {SENT} oraz makra nadawanych pól):</translation></message>
+    <message><source>F%1 %2: function-key messages are sent in CW or RTTY only (entry mode is %3)</source><translation>F%1 %2: komunikaty klawiszy funkcyjnych są nadawane tylko w CW lub RTTY (emisja panelu: %3)</translation></message>
+    <message><source>Station CTY data is required to select the sent exchange.</source><translation>Dane CTY stacji są wymagane do wyboru nadawanej wymiany.</translation></message>
+    <message><source>The modified GTTY click and text transmission interfaces and its XML-RPC server are required. Use a trusted network. RTTY TX is limited to local SO1R without OTRSP or network logging. Configure function-key messages in the logger.</source><translation>Wymagane są zmodyfikowane interfejsy kliknięć i nadawania tekstu GTTY oraz serwer XML-RPC. Używaj zaufanej sieci. Nadawanie RTTY jest ograniczone do lokalnej pracy SO1R bez OTRSP i logu sieciowego. Skonfiguruj komunikaty klawiszy funkcyjnych w loggerze.</translation></message>
     <message><source>OTRSP SO2R controller...</source><translation>Kontroler SO2R OTRSP...</translation></message>
     <message><source>OTRSP controller requested an immediate transmit abort.</source><translation>Kontroler OTRSP zażądał natychmiastowego przerwania nadawania.</translation></message>
     <message><source>OTRSP disconnected</source><translation>OTRSP rozłączony</translation></message>

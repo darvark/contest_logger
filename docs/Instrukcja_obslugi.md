@@ -156,7 +156,7 @@ Elementy okna (od lewej, od góry):
 | Okno logu (środek) | Kolumny `Nr, UTC, Band, Mode, kHz, Call, Snt, Rcv, Mult, Pts`. Nowe mnożniki oznaczone na czerwono. Dwuklik otwiera edycję QSO. |
 | Panel wprowadzania QSO | Nagłówek z VFO/radiem, częstotliwością, pasmem, emisją i znacznikiem `◀ TX`; pola Band, Mode, Call, wymiana nadawana (Snt) i odbierana; znacznik `DUPE`/`NEW MULT`/`NEW`; przycisk **Log ↵**; przycisk **RX focus**. Aktywny panel ma czerwoną ramkę. |
 | Linia komunikatów | Komunikaty dla operatora (dublety, błędy walidacji) — zamiast okien modalnych. |
-| Pasek F1–F8 | Komunikaty CW lub makra GTTY w RTTY; edycja CW prawym klikiem. |
+| Pasek F1–F8 | Wspólne komunikaty CW i RTTY; edycja prawym klikiem. |
 | Pasek stanu | Stacja, stan radia A/B (częstotliwości VFO), stan DX clustera. |
 
 Okna narzędziowe (docki; można je przesuwać, odłączać i ukrywać w menu
@@ -592,8 +592,8 @@ chowa okno. Rozpoczęcie ręcznego wpisywania wyłącza Auto CQ.
 
 Edycja pojedynczego klawisza: **Operating → Edit function key message → Fn**
 lub prawy klik na przycisku Fn. Aby skonfigurować wszystkie klawisze w jednym
-miejscu, wybierz **Options → CW function key messages...**. Można zmienić
-etykietę i ręcznie wpisać treść CW dla każdego Fn; obsługiwane są też makra
+miejscu, wybierz **Options → CW/RTTY function key messages...**. Można zmienić
+etykietę i ręcznie wpisać wspólną treść CW i RTTY dla każdego Fn; obsługiwane są też makra
 poniżej. Przywrócenie domyślnych tekstów jest dostępne w oknie konfiguracji.
 Wiadomości są zapisywane w ustawieniach aplikacji.
 
@@ -609,7 +609,10 @@ Makra:
 | `{SENT}` | Pełna wymiana nadawana (np. `599 013`). |
 | `{NAZWA_POLA}` | Wartość pola wymiany nadawanej, np. `{SERIAL}`, `{REPORT}`, `{ZONE}`. |
 
-Powyższe komunikaty F1–F8 są wysyłane w emisji CW, z kontekstu aktywnego panelu.
+Pola warunkowe są wybierane zgodnie z definicją zawodów. Gdy wybór wymaga
+danych CTY stacji, ich brak blokuje wysłanie komunikatu używającego tych pól.
+
+Powyższe komunikaty F1–F8 są wysyłane w emisji CW lub RTTY, z kontekstu aktywnego panelu.
 `Esc` przerywa nadawanie natychmiast i czyści kolejkę.
 
 ### GTTY — RTTY
@@ -617,9 +620,9 @@ Powyższe komunikaty F1–F8 są wysyłane w emisji CW, z kontekstu aktywnego pa
 Contest Logger może sterować zewnętrznym [GTTY](https://github.com/gjyoung1974/GTTY)
 przez jego interfejs XML-RPC; GTTY osobno obsługuje odbiór, audio/FSK i PTT.
 
-1. Zbuduj i uruchom zmodyfikowaną wersję GTTY z interfejsem zdarzeń
-   `gtty.get_contest_clicks`, np. [fork darvark/GTTY w wersji a84ea0c](https://github.com/darvark/GTTY/tree/a84ea0cbd613adf83b054cd99180c6865fedcd2b)
-   (standardowe wydanie GTTY go nie zawiera).
+1. Zbuduj i uruchom zmodyfikowaną wersję GTTY z metodami
+   `gtty.get_contest_clicks` i `gtty.transmit_text`. Wcześniejsza wersja
+   z samą obsługą kliknięć nie wystarcza do nadawania.
    Skonfiguruj audio, radio i PTT, ustaw emisję RTTY oraz włącz
    **Preferences → Integration → Enable XML-RPC server**. Domyślny adres to
    `127.0.0.1:7362`. Ustaw w GTTY taki sam znak stacji jak w loggerze.
@@ -634,20 +637,16 @@ przez jego interfejs XML-RPC; GTTY osobno obsługuje odbiór, audio/FSK i PTT.
    zastępowane jest ostatnie. Kliknij ponownie, aby ponownie wpisać tę samą
    wartość. Pojedyncze kliknięcie działa tylko w GTTY. Logger odczytuje
    kolejkę zdarzeń co około sekundę, nie stan pól GTTY.
-4. W RTTY **F1–F8** uruchamiają odpowiednie makra skonfigurowane **w GTTY**,
-   nie komunikaty CW loggera. Przed wywołaniem logger przekazuje znak, raport
-   nadawany oraz numer seryjny, gdy występuje w definicji zawodów. Akceptacja
-   polecenia przez GTTY nie potwierdza faktycznego nadania.
-5. Makra GTTY nie powinny zawierać `<LOG>`, `<INCR>` ani `<DECR>`: QSO zapisuje
-   tylko logger i on prowadzi numerację. Dla każdej wymiany innej niż numer
-   seryjny trzeba ręcznie ustawić właściwy tekst makra w GTTY; logger nie
-   ustawia makra `<XCHG>`. Numer `<CNTR>` w GTTY ma co najmniej trzy cyfry,
-   zakres 1–9999; niezgodny numer w loggerze blokuje wywołanie.
+4. W RTTY **F1–F8** rozwijają te same komunikaty co w CW i przesyłają
+   gotowy tekst do GTTY. GTTY rozpoczyna nadawanie i wraca do RX po wysłaniu.
+   Makra GTTY nie są wywoływane; QSO i numerację prowadzi logger.
+   GTTY odrzuca polecenie, gdy nadajnik lub bufor TX jest zajęty.
+   Akceptacja polecenia nie potwierdza faktycznego nadania.
 
 #### Połączenie z radiem i kluczowanie
 
 **Oba programy nie muszą być połączone przez CAT.** Logger wysyła do GTTY
-polecenie uruchomienia makra przez XML-RPC; to GTTY generuje sygnał RTTY
+gotowy tekst przez XML-RPC; to GTTY generuje sygnał RTTY
 i steruje PTT. Logger nie przekazuje GTTY swojego połączenia CAT, częstotliwości
 ani poleceń PTT. Osobne połączenie CAT loggera służy m.in. do odczytu
 częstotliwości i pasma. Możliwe są trzy warianty:
@@ -708,10 +707,8 @@ Contest Logger -- XML-RPC :7362 --> GTTY -- audio/FSK --> TRX
    Aby uniknąć zbędnego przełączania, można ustawić w GTTY **Rig mode on TX**
    na `(leave)` i ręcznie utrzymywać właściwy tryb radia dla RX i TX.
    Sprawdzaj **Mode** przed nadawaniem i zapisem.
-6. W GTTY skonfiguruj makra F1–F8 z `<TX>` na początku i `<RX>` na końcu,
-   np. `<TX><CALL> <RST> <CNTR><RX>`. Bez `<TX>` samo wywołanie makra
-   nie rozpoczyna nadawania; `<RX>` po wysłaniu kolejki zwalnia PTT.
-   Najpierw sprawdź odbiór, a potem PTT i nadawany sygnał na sztucznym
+6. Skonfiguruj komunikaty F1–F8 w loggerze. Najpierw sprawdź odbiór,
+   a potem PTT i nadawany sygnał na sztucznym
    obciążeniu przy małej mocy. Sprawdź również powrót do RX i abort.
 
 Alternatywnie osobny port PTT można podać w GTTY jako **PTT serial device**
@@ -994,7 +991,7 @@ wymianę nadaną i odebraną.
 | | Start/stop network server… | |
 | | Disconnect network | |
 | | Network status and queue… | |
-| | CW function key messages… | |
+| | CW/RTTY function key messages… | |
 | **Window** | Pokaż/ukryj każde okno narzędziowe; Restore default layout | |
 
 ### Praca w sieci — serwer i klienci
@@ -1100,7 +1097,7 @@ i zgodność wybranego pasma z częstotliwością nadajnika.
 | `Ctrl+O` | Otwórz log |
 | `Alt+O` | Ustaw znak bieżącego operatora, niezależnie od znaku stacji |
 | `Ctrl+Q` | Zakończ program |
-| `F1`–`F8` | Komunikat CW albo odpowiednie makro GTTY w RTTY |
+| `F1`–`F8` | Wspólny komunikat CW lub RTTY przez GTTY |
 | `Ctrl+K` | Otwórz okno nadawania CW na bieżąco |
 | `PageUp` / `PageDown` | Zwiększ / zmniejsz prędkość CW o 1 WPM (5–80) |
 | `Esc` | Przerwij GTTY w RTTY albo CW; w bezczynnym oknie CW schowaj je |
@@ -1131,7 +1128,7 @@ i zgodność wybranego pasma z częstotliwością nadajnika.
 |---|---|---|
 | Okno CW, pole tekstu | `Enter` | Wyślij tekst |
 | Log | Dwuklik | Edycja QSO |
-| Pasek F1–F8 | Prawy klik | Edycja komunikatu CW; makra RTTY edytuje się w GTTY |
+| Pasek F1–F8 | Prawy klik | Edycja wspólnego komunikatu CW i RTTY |
 
 **Options → Operator callsign…** (`Alt+O`) pozwala szybko ustawić znak operatora,
 np. przy pracy pod znakiem klubowym. Znak jest zapamiętywany na tej instancji

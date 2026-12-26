@@ -94,6 +94,7 @@ public:
     QString mode = QStringLiteral("RTTY");
     bool faultMacro = false;
     bool holdMacro = false;
+    bool holdMode = false;
     bool noClickInterface = false;
     bool overflow = false;
     QString nextClickResponse;
@@ -170,12 +171,12 @@ public:
                     if (method == QLatin1String("gtty.get_contest_clicks")) result = clickResponse(argument);
                     if (method == QLatin1String("log.set_call")) call = argument;
                     const bool mutating = method.startsWith(QLatin1String("log.set_"))
-                        || method == QLatin1String("main.run_macro")
+                        || method == QLatin1String("gtty.transmit_text")
                         || method == QLatin1String("main.abort");
                     QByteArray response = QByteArrayLiteral("<methodResponse><params><param><value>")
                         + (mutating ? QByteArrayLiteral("<nil/>") : result.toHtmlEscaped().toUtf8())
                         + QByteArrayLiteral("</value></param></params></methodResponse>");
-                    if ((faultMacro && method == QLatin1String("main.run_macro"))
+                    if ((faultMacro && method == QLatin1String("gtty.transmit_text"))
                         || (noClickInterface && method == QLatin1String("gtty.get_contest_clicks"))) {
                         response = QByteArrayLiteral("<methodResponse><fault><value><struct>"
                                                      "<member><name>faultString</name><value>failure</value></member>"
@@ -183,7 +184,8 @@ public:
                     }
                     const QByteArray http = "HTTP/1.1 200 OK\r\nContent-Type: text/xml\r\nConnection: close\r\nContent-Length: "
                         + QByteArray::number(response.size()) + "\r\n\r\n" + response;
-                    if (holdMacro && method == QLatin1String("main.run_macro")) {
+                    if ((holdMacro && method == QLatin1String("gtty.transmit_text"))
+                        || (holdMode && method == QLatin1String("modem.get_mode"))) {
                         pending = socket;
                         pendingResponse = http;
                         return;
@@ -299,6 +301,8 @@ private slots:
     void functionKeyMessagesAreManuallyConfigurable();
     void gttyClicksAndRunsMacros();
     void gttyClickMultipleExchangeFields();
+    void gttyConditionalExchange_data();
+    void gttyConditionalExchange();
     void esmSendsCallAndLogsOnExchangeEnter();
     void esmMessagesAreConfiguredPerContest();
     void autoCqRequiresRunAndStopsWhenEnteringCallsign();
@@ -1788,41 +1792,48 @@ void MainWindowUiTest::gttyClicksAndRunsMacros()
     QTRY_COMPARE(status->text(), QStringLiteral("GTTY: RX"));
     QCOMPARE(callEdit()->text(), QStringLiteral("SP3NEW"));
     callEdit()->setText(QStringLiteral("SP9MAN"));
+    QSettings().setValue(QStringLiteral("cw/functionKeys/F2/text"),
+        QStringLiteral("{CALL} DE {MYCALL} {SENT} {SERIAL} {NR} {serial}"));
     server.requests.clear();
     server.arguments.clear();
     m_window->findChild<QPushButton *>(QStringLiteral("functionKey2"))->click();
-    QTRY_VERIFY(server.requests.contains(QStringLiteral("main.run_macro")));
-    const int macroIndex = server.requests.indexOf(QStringLiteral("main.run_macro"));
-    QVERIFY(macroIndex >= 3);
-    QCOMPARE(server.requests.mid(macroIndex - 4, 5),
-             QStringList({QStringLiteral("modem.get_mode"), QStringLiteral("log.set_call"),
-                          QStringLiteral("log.set_rst_out"), QStringLiteral("log.set_serial_number"),
-                          QStringLiteral("main.run_macro")}));
-    QCOMPARE(server.arguments.at(macroIndex - 3), QStringLiteral("SP9MAN"));
-    QCOMPARE(server.arguments.at(macroIndex - 1), QStringLiteral("1"));
-    QCOMPARE(server.arguments.at(macroIndex), QStringLiteral("1"));
+    QTRY_VERIFY(server.requests.contains(QStringLiteral("gtty.transmit_text")));
+    const int macroIndex = server.requests.indexOf(QStringLiteral("gtty.transmit_text"));
+    QVERIFY(macroIndex >= 1);
+    QCOMPARE(server.requests.at(macroIndex - 1), QStringLiteral("modem.get_mode"));
+    QCOMPARE(server.arguments.at(macroIndex), QStringLiteral("SP9MAN DE SP9TEST 001 001 001 001"));
     QTRY_VERIFY(m_window->statusBar()->currentMessage().contains(QStringLiteral("accepted")));
 
+    server.holdMode = true;
+    m_window->findChild<QPushButton *>(QStringLiteral("functionKey2"))->click();
+    QTRY_VERIFY(!server.pending.isNull());
+    callEdit()->setText(QStringLiteral("SP7NEW"));
+    server.holdMode = false;
+    server.releaseMacro();
+    QTRY_VERIFY(message().contains(QStringLiteral("context changed")));
+    QCOMPARE(server.requests.count(QStringLiteral("gtty.transmit_text")), 1);
+    callEdit()->setText(QStringLiteral("SP9MAN"));
+
     QSettings().setValue(QStringLiteral("otrsp/enabled"), true);
-    const int before = server.requests.count(QStringLiteral("main.run_macro"));
+    const int before = server.requests.count(QStringLiteral("gtty.transmit_text"));
     m_window->findChild<QPushButton *>(QStringLiteral("functionKey1"))->click();
     QVERIFY(message().contains(QStringLiteral("without OTRSP")));
     QTest::qWait(100);
-    QCOMPARE(server.requests.count(QStringLiteral("main.run_macro")), before);
+    QCOMPARE(server.requests.count(QStringLiteral("gtty.transmit_text")), before);
     QSettings().setValue(QStringLiteral("otrsp/enabled"), false);
     server.mode = QStringLiteral("PSK31");
     m_window->findChild<QPushButton *>(QStringLiteral("functionKey1"))->click();
     QTRY_VERIFY(message().contains(QStringLiteral("not in RTTY mode")));
-    QCOMPARE(server.requests.count(QStringLiteral("main.run_macro")), before);
+    QCOMPARE(server.requests.count(QStringLiteral("gtty.transmit_text")), before);
     server.mode = QStringLiteral("RTTY");
     server.holdMacro = true;
     m_window->findChild<QPushButton *>(QStringLiteral("functionKey1"))->click();
     QTRY_VERIFY(!server.pending.isNull());
-    const int pendingCount = server.requests.count(QStringLiteral("main.run_macro"));
+    const int pendingCount = server.requests.count(QStringLiteral("gtty.transmit_text"));
     const int abortCount = server.requests.count(QStringLiteral("main.abort"));
     m_window->findChild<QAction *>(QStringLiteral("abortGttyAction"))->trigger();
     m_window->findChild<QPushButton *>(QStringLiteral("functionKey2"))->click();
-    QCOMPARE(server.requests.count(QStringLiteral("main.run_macro")), pendingCount);
+    QCOMPARE(server.requests.count(QStringLiteral("gtty.transmit_text")), pendingCount);
     QCOMPARE(server.requests.count(QStringLiteral("main.abort")), abortCount);
     server.holdMacro = false;
     server.releaseMacro();
@@ -1887,6 +1898,70 @@ void MainWindowUiTest::gttyClickMultipleExchangeFields()
     server.click(QStringLiteral("exchange"), QStringLiteral("TOOLONG"));
     QTRY_VERIFY(message().contains(QStringLiteral("too long")));
     QCOMPARE(exchangeEdit(QStringLiteral("asecond"))->text(), QStringLiteral("DEF"));
+}
+
+void MainWindowUiTest::gttyConditionalExchange_data()
+{
+    QTest::addColumn<QString>("station");
+    QTest::addColumn<bool>("withCty");
+    QTest::addColumn<QString>("expected");
+    QTest::newRow("dx") << QStringLiteral("SP9TEST") << true << QStringLiteral("599 001 001 001");
+    QTest::newRow("state") << QStringLiteral("W1TEST") << true << QStringLiteral("599 CA CA");
+    QTest::newRow("missing-cty") << QStringLiteral("SP9TEST") << false << QString();
+}
+
+void MainWindowUiTest::gttyConditionalExchange()
+{
+    QFETCH(QString, station);
+    QFETCH(bool, withCty);
+    QFETCH(QString, expected);
+    QFile source(QStringLiteral(CONTEST_LOGGER_TEST_SOURCE_DIR "/contests/examples/arrl-rtty-roundup.yaml"));
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    const QString yaml = QString::fromUtf8(source.readAll());
+    ContestDefinition definition;
+    QString error;
+    QVERIFY2(ContestDefinitionLoader().loadText(yaml, source.fileName(), definition, &error), qPrintable(error));
+    QVERIFY2(m_repository->saveContestDefinition(definition, yaml, &error), qPrintable(error));
+    QSettings().setValue(QStringLiteral("station/callsign"), station);
+    QSettings().setValue(QStringLiteral("cw/functionKeys/F2/text"),
+                         QStringLiteral("{SENT} {SERIAL} {NR} {STATE}"));
+    if (withCty) {
+        const QString path = m_dataDir.filePath(QStringLiteral("gtty-cty.dat"));
+        QFile cty(path);
+        QVERIFY(cty.open(QIODevice::WriteOnly));
+        cty.write("Poland: 15: 28: EU: 52: -18: -1: SP:\n SP;\n"
+                  "United States: 5: 8: NA: 40: 75: 5: K:\n K,W;\n");
+        cty.close();
+        QSettings().setValue(QStringLiteral("supportData/ctyDat"), path);
+    }
+    m_window.reset();
+    m_window = std::make_unique<MainWindow>(*m_repository);
+    m_window->show();
+    auto *selector = m_window->findChild<QComboBox *>(QStringLiteral("contestSelector"));
+    const int contest = selector->findText(QStringLiteral("ARRL RTTY Roundup"));
+    QVERIFY(contest >= 0);
+    selector->setCurrentIndex(contest);
+    QCoreApplication::processEvents();
+    QVERIFY(sentEdit(QStringLiteral("state")));
+    sentEdit(QStringLiteral("state"))->setText(QStringLiteral("CA"));
+    FakeGtty server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    runWhenModalAppears([&](QDialog *dialog) {
+        dialog->findChild<QCheckBox *>(QStringLiteral("gttyEnabled"))->setChecked(true);
+        dialog->findChild<QSpinBox *>(QStringLiteral("gttyPort"))->setValue(server.serverPort());
+        dialog->accept();
+    });
+    m_window->findChild<QAction *>(QStringLiteral("configureGttyAction"))->trigger();
+    QTRY_COMPARE(m_window->findChild<QLabel *>(QStringLiteral("gttyStatus"))->text(),
+                 QStringLiteral("GTTY: RX"));
+    m_window->findChild<QPushButton *>(QStringLiteral("functionKey2"))->click();
+    if (!withCty) {
+        QVERIFY(message().contains(QStringLiteral("CTY")));
+        QVERIFY(!server.requests.contains(QStringLiteral("gtty.transmit_text")));
+        return;
+    }
+    QTRY_VERIFY(server.requests.contains(QStringLiteral("gtty.transmit_text")));
+    QCOMPARE(server.arguments.at(server.requests.indexOf(QStringLiteral("gtty.transmit_text"))), expected);
 }
 
 void MainWindowUiTest::functionKeyMessagesAreManuallyConfigurable()

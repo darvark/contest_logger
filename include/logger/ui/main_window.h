@@ -244,6 +244,9 @@ private:
     bool tuneFrequencyFromCallsign(int context);
     bool sendCwTemplate(QString message, int context, QString *problem,
                         QString callsignOverride = {});
+    QString expandMessageTemplate(QString message, int context,
+                                  const QString &callsignOverride = {},
+                                  QString *problem = nullptr) const;
     int cwRadioForContext(int context) const;
     bool prepareCwTransmission(int context, QString *problem);
     bool acquireCwPermission(const QString &band, QString *problem);
@@ -292,11 +295,10 @@ private:
     bool m_gttyAbortPending = false;
     bool m_gttyAborting = false;
     int m_gttyKey = 0;
-    int m_gttySerial = 0;
     qint64 m_gttyContest = 0;
     QString m_gttyBand;
     QString m_gttyCall;
-    QString m_gttyRst;
+    QString m_gttyMessage;
     QTimer *m_onlineScoreTimer = nullptr;
     QLabel *m_onlineScoreStatus = nullptr;
     QString m_onlineScoreUsername;
