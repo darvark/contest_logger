@@ -849,6 +849,9 @@ zaloguj zwykle QSO with korespondentem. W window QTC select kierunek (nadanie or
 odbior), number grupy i wpisz from 1 to 10 messages: time UTC `HHMM`, callsign and
 number serial. Numer grupy is podpowiadany separately for each korespondenta
 i kierunku; can save maximum 10 grup danego kierunku for partnera.
+Osobne opcje **Receive WAE QTC…** i **Send WAE QTC…** otwierają formularz w
+odpowiednim trybie. Podgląd makra tworzy tekst `QTC <grupa> <HHMM> <znak> <serial>`
+i można go skopiować przyciskiem **Copy macro**.
 Zapis updates partnerskie QSO in lokalnej database i trafia to queue
 synchronization.
 

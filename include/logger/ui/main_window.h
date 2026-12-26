@@ -102,6 +102,8 @@ private slots:
     void configureOnlineScoreboard();
     void broadcastFullLogToN1mm();
     void manageQtc();
+    void receiveQtc();
+    void sendQtc();
     void importLocalLogToHost();
     void disconnectNetworkConnection();
     void showNetworkStatus();
@@ -156,6 +158,7 @@ private slots:
     void updateRadioSnapshotForRadio(int radio, const logger::RadioSnapshot &snapshot);
 
 private:
+    void manageQtcForDirection(std::optional<logger::QtcDirection> direction);
     void configureHostModeStart();
     void recordNetworkContact();
     void autoStartNetworkClient();

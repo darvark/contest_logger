@@ -7,24 +7,37 @@
 
 #include "logger/contest/qtc_service.h"
 
+#include <QApplication>
+#include <QClipboard>
 #include <QComboBox>
 #include <QDateTime>
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QHeaderView>
+#include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QTableWidget>
+#include <QTextEdit>
+#include <QTimeZone>
 #include <QVBoxLayout>
 
 namespace logger {
 
 QtcDialog::QtcDialog(const QVector<Qso> &qsos, QWidget *parent)
+    : QtcDialog(qsos, QtcDirection::Sent, parent)
+{
+}
+
+QtcDialog::QtcDialog(const QVector<Qso> &qsos, QtcDirection direction,
+                     QWidget *parent)
     : QDialog(parent), m_qsos(qsos)
 {
-    setWindowTitle(tr("WAE QTC exchange"));
+    setWindowTitle(direction == QtcDirection::Received
+                       ? tr("Receive WAE QTC")
+                       : tr("Send WAE QTC"));
     resize(680, 400);
     auto *layout = new QVBoxLayout(this);
     auto *form = new QFormLayout;
@@ -43,6 +56,7 @@ QtcDialog::QtcDialog(const QVector<Qso> &qsos, QWidget *parent)
     m_direction->setObjectName(QStringLiteral("qtcDirection"));
     m_direction->addItem(tr("Send QTC"), static_cast<int>(QtcDirection::Sent));
     m_direction->addItem(tr("Receive QTC"), static_cast<int>(QtcDirection::Received));
+    m_direction->setCurrentIndex(direction == QtcDirection::Received ? 1 : 0);
     form->addRow(tr("Direction:"), m_direction);
     m_groupNumber = new QSpinBox(this);
     m_groupNumber->setObjectName(QStringLiteral("qtcGroupNumber"));
@@ -61,6 +75,18 @@ QtcDialog::QtcDialog(const QVector<Qso> &qsos, QWidget *parent)
         m_messages->setItem(row, 2, new QTableWidgetItem);
     }
     layout->addWidget(m_messages);
+    auto *macroLayout = new QVBoxLayout;
+    auto *macroLabel = new QLabel(tr("CW/RTTY macro preview:"), this);
+    macroLayout->addWidget(macroLabel);
+    m_macroPreview = new QTextEdit(this);
+    m_macroPreview->setObjectName(QStringLiteral("qtcMacroPreview"));
+    m_macroPreview->setReadOnly(true);
+    m_macroPreview->setMaximumHeight(90);
+    macroLayout->addWidget(m_macroPreview);
+    auto *copyMacro = new QPushButton(tr("Copy macro"), this);
+    copyMacro->setObjectName(QStringLiteral("copyQtcMacro"));
+    macroLayout->addWidget(copyMacro, 0, Qt::AlignRight);
+    layout->addLayout(macroLayout);
     auto *buttons = new QDialogButtonBox(
         QDialogButtonBox::Save | QDialogButtonBox::Cancel, this);
     buttons->button(QDialogButtonBox::Save)->setObjectName(QStringLiteral("saveQtc"));
@@ -100,6 +126,51 @@ QtcDialog::QtcDialog(const QVector<Qso> &qsos, QWidget *parent)
     connect(m_direction, qOverload<int>(&QComboBox::currentIndexChanged),
             this, updateGroupNumber);
     updateGroupNumber();
+
+    const auto updateMacroPreview = [this] {
+        QtcTransfer preview;
+        preview.groupNumber = m_groupNumber->value();
+        preview.direction = static_cast<QtcDirection>(
+            m_direction->currentData().toInt());
+        for (int row = 0; row < m_messages->rowCount(); ++row) {
+            const QString time = m_messages->item(row, 0)->text().trimmed();
+            const QString callsign = m_messages->item(row, 1)->text().trimmed();
+            const QString serialText = m_messages->item(row, 2)->text().trimmed();
+            if (time.isEmpty() && callsign.isEmpty() && serialText.isEmpty()) {
+                continue;
+            }
+            const QTime parsedTime = QTime::fromString(time, QStringLiteral("HHmm"));
+            bool serialOk = false;
+            const int serial = serialText.toInt(&serialOk);
+            if (!parsedTime.isValid() || !serialOk) {
+                continue;
+            }
+            const Qso *partner = partnerQso();
+            preview.messages.append(QtcMessage{
+                partner == nullptr
+                    ? QDateTime()
+                    : QDateTime(partner->timestampUtc.toUTC().date(), parsedTime,
+                                QTimeZone::UTC),
+                callsign.toUpper(), serial
+            });
+        }
+        m_macroPreview->setPlainText(
+            preview.messages.isEmpty()
+                ? tr("Enter valid messages to preview QTC macros.")
+                : QtcService::transferToText(preview));
+    };
+    connect(m_direction, qOverload<int>(&QComboBox::currentIndexChanged),
+            this, updateMacroPreview);
+    connect(m_groupNumber, &QSpinBox::valueChanged,
+            this, updateMacroPreview);
+    connect(m_messages, &QTableWidget::itemChanged,
+            this, updateMacroPreview);
+    if (auto *copyMacro = findChild<QPushButton *>(QStringLiteral("copyQtcMacro"))) {
+        connect(copyMacro, &QPushButton::clicked, this, [this] {
+            QApplication::clipboard()->setText(m_macroPreview->toPlainText());
+        });
+    }
+    updateMacroPreview();
 }
 
 const Qso *QtcDialog::partnerQso() const
@@ -146,7 +217,8 @@ bool QtcDialog::transfer(QtcTransfer *result, QString *error) const
             return false;
         }
         value.messages.append(QtcMessage{
-            QDateTime(partner->timestampUtc.toUTC().date(), parsedTime, Qt::UTC),
+            QDateTime(partner->timestampUtc.toUTC().date(), parsedTime,
+                      QTimeZone::UTC),
             callsign.trimmed().toUpper(), serial
         });
     }

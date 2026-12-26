@@ -254,6 +254,28 @@ QString QtcService::directionName(QtcDirection direction)
         ? QStringLiteral("sent") : QStringLiteral("received");
 }
 
+QString QtcService::messageToText(const QtcMessage &message)
+{
+    const QString time = message.timestampUtc.isValid()
+        ? message.timestampUtc.toUTC().toString(QStringLiteral("HHmm"))
+        : QString();
+    return QStringLiteral("%1 %2 %3")
+        .arg(time, message.callsign.trimmed().toUpper(),
+             QString::number(message.serialNumber))
+        .simplified();
+}
+
+QString QtcService::transferToText(const QtcTransfer &transfer)
+{
+    QStringList lines;
+    for (const QtcMessage &message : transfer.messages) {
+        lines.append(QStringLiteral("QTC %1 %2")
+                         .arg(transfer.groupNumber)
+                         .arg(messageToText(message)));
+    }
+    return lines.join(QLatin1Char('\n'));
+}
+
 bool QtcService::parseDirection(const QString &value, QtcDirection *direction)
 {
     if (direction == nullptr) {

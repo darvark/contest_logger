@@ -90,6 +90,10 @@ void QtcN1mmTest::validatesWaeQtcMessagesAndSerializesForSync()
     QCOMPARE(restored.first().qtcUuid, transfer.qtcUuid);
     QCOMPARE(restored.first().messages.first().timestampUtc,
              transfer.messages.first().timestampUtc);
+    QCOMPARE(logger::QtcService::messageToText(transfer.messages.first()),
+             QStringLiteral("0940 DL2XYZ 18"));
+    QCOMPARE(logger::QtcService::transferToText(transfer),
+             QStringLiteral("QTC 1 0940 DL2XYZ 18"));
 
     logger::QtcTransfer invalid = transfer;
     invalid.messages.clear();

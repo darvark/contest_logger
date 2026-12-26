@@ -2292,6 +2292,12 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
     auto *qtcAction = contestMenu->addAction(tr("Manage WAE QTC..."));
     qtcAction->setObjectName(QStringLiteral("manageQtcAction"));
     connect(qtcAction, &QAction::triggered, this, &MainWindow::manageQtc);
+    auto *receiveQtcAction = contestMenu->addAction(tr("Receive WAE QTC..."));
+    receiveQtcAction->setObjectName(QStringLiteral("receiveQtcAction"));
+    connect(receiveQtcAction, &QAction::triggered, this, &MainWindow::receiveQtc);
+    auto *sendQtcAction = contestMenu->addAction(tr("Send WAE QTC..."));
+    sendQtcAction->setObjectName(QStringLiteral("sendQtcAction"));
+    connect(sendQtcAction, &QAction::triggered, this, &MainWindow::sendQtc);
     auto *operatingMenu = menuBar()->addMenu(tr("O&perating"));
     auto *runModeMenu = operatingMenu->addMenu(tr("Operating mode"));
     auto *runModeGroup = new QActionGroup(runModeMenu);
@@ -5360,6 +5366,21 @@ void MainWindow::broadcastFullLogToN1mm()
 
 void MainWindow::manageQtc()
 {
+    manageQtcForDirection(std::nullopt);
+}
+
+void MainWindow::receiveQtc()
+{
+    manageQtcForDirection(QtcDirection::Received);
+}
+
+void MainWindow::sendQtc()
+{
+    manageQtcForDirection(QtcDirection::Sent);
+}
+
+void MainWindow::manageQtcForDirection(std::optional<QtcDirection> direction)
+{
         const Contest *contest = activeContest();
         const ContestDefinition *definition = activeDefinition();
         const bool wae = definition != nullptr
@@ -5389,7 +5410,8 @@ void MainWindow::manageQtc()
                                      tr("Log a QSO with the QTC partner first."));
             return;
         }
-        QtcDialog dialog(qsos, this);
+        QtcDialog dialog(qsos,
+                         direction.value_or(QtcDirection::Sent), this);
         if (dialog.exec() != QDialog::Accepted) {
             return;
         }

@@ -17,10 +17,29 @@ is available with `bash tools/build-docs-pdf.sh --help`.
 
 ## Building on Linux
 
+Check for missing system packages before building:
+
+```sh
+bash tools/check-build-deps.sh
+```
+
+Use `--all` to also list every required package and its installation status:
+
+```sh
+bash tools/check-build-deps.sh --all
+```
+
+The script recognizes Debian, Ubuntu, Fedora and their derivatives, reads the
+package database using `sudo` (or directly as root), and lists missing required
+packages and optional Hamlib separately. It does not install or update anything.
+Exit status 0 means all required packages are installed, 1 means some are
+missing, and 2 means an error or unsupported distribution. It checks package
+presence, not versions or libraries installed outside the package manager.
+
 On Ubuntu, install dependencies and build the application:
 
 ```sh
-sudo apt install cmake ninja-build g++ qt6-base-dev qt6-tools-dev qt6-l10n-tools \
+sudo apt install cmake ninja-build g++ qt6-base-dev qt6-serialport-dev qt6-tools-dev qt6-l10n-tools \
   libqt6sql6-sqlite libyaml-cpp-dev libhamlib-dev
 cmake --preset release
 cmake --build --preset release

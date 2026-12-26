@@ -26,6 +26,8 @@ public:
     static QVector<QtcTransfer> fromJson(const QJsonArray &array);
     static QString directionName(QtcDirection direction);
     static bool parseDirection(const QString &value, QtcDirection *direction);
+    static QString messageToText(const QtcMessage &message);
+    static QString transferToText(const QtcTransfer &transfer);
 };
 
 } // namespace logger

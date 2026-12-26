@@ -17,10 +17,30 @@ dostępna przez `bash tools/build-docs-pdf.sh --help`.
 
 ## Budowanie w systemie Linux
 
+Przed budowaniem można sprawdzić brakujące pakiety systemowe:
+
+```sh
+bash tools/check-build-deps.sh
+```
+
+Opcja `--all` dodatkowo wyświetla wszystkie wymagane pakiety wraz z informacją,
+czy są zainstalowane:
+
+```sh
+bash tools/check-build-deps.sh --all
+```
+
+Skrypt rozpoznaje Debiana, Ubuntu i Fedorę oraz ich pochodne, odczytuje
+bazę pakietów przy użyciu `sudo` (dla roota bez `sudo`) i wyświetla brakujące
+pakiety wymagane oraz osobno opcjonalną Hamlib. Niczego nie instaluje ani nie
+aktualizuje. Kod wyjścia 0 oznacza komplet wymaganych pakietów, 1 braki,
+a 2 błąd lub nieobsługiwaną dystrybucję. Sprawdzana jest obecność pakietów,
+nie ich wersje ani biblioteki zainstalowane poza menedżerem pakietów.
+
 W systemie Ubuntu zainstaluj zależności i zbuduj aplikację:
 
 ```sh
-sudo apt install cmake ninja-build g++ qt6-base-dev qt6-tools-dev qt6-l10n-tools \
+sudo apt install cmake ninja-build g++ qt6-base-dev qt6-serialport-dev qt6-tools-dev qt6-l10n-tools \
   libqt6sql6-sqlite libyaml-cpp-dev libhamlib-dev
 cmake --preset release
 cmake --build --preset release

@@ -664,6 +664,10 @@ void MainWindowUiTest::connectionMenuReconnectsAndDisconnects()
                 QStringLiteral("broadcastFullLogN1mmAction")) != nullptr);
     QVERIFY(m_window->findChild<QAction *>(
                 QStringLiteral("manageQtcAction")) != nullptr);
+    QVERIFY(m_window->findChild<QAction *>(
+                QStringLiteral("receiveQtcAction")) != nullptr);
+    QVERIFY(m_window->findChild<QAction *>(
+                QStringLiteral("sendQtcAction")) != nullptr);
     auto *networkStationsDock =
         m_window->findChild<QDockWidget *>(QStringLiteral("networkStationsDock"));
     QVERIFY(networkStationsDock != nullptr);

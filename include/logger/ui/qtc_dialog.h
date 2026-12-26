@@ -13,12 +13,16 @@
 class QComboBox;
 class QSpinBox;
 class QTableWidget;
+class QTextEdit;
+class QPushButton;
 
 namespace logger {
 
 class QtcDialog final : public QDialog {
 public:
     explicit QtcDialog(const QVector<Qso> &qsos, QWidget *parent = nullptr);
+    QtcDialog(const QVector<Qso> &qsos, QtcDirection direction,
+              QWidget *parent = nullptr);
 
     const Qso *partnerQso() const;
     bool transfer(QtcTransfer *result, QString *error = nullptr) const;
@@ -29,6 +33,7 @@ private:
     QComboBox *m_direction = nullptr;
     QSpinBox *m_groupNumber = nullptr;
     QTableWidget *m_messages = nullptr;
+    QTextEdit *m_macroPreview = nullptr;
 };
 
 } // namespace logger
