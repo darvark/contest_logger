@@ -278,7 +278,21 @@ public:
             return false;
         }
         m_open = true;
-        const int vfoList = m_rig->state.vfo_list;
+        char vfoNames[4096]{};
+        const int vfoResult = rig_get_vfo_list(m_rig, vfoNames, sizeof(vfoNames));
+        if (vfoResult != RIG_OK) {
+            if (error != nullptr) {
+                *error = QString::fromLocal8Bit(rigerror(vfoResult));
+            }
+            close();
+            return false;
+        }
+        vfo_t vfoList = RIG_VFO_NONE;
+        for (const QByteArray &name : QByteArray(vfoNames).split(' ')) {
+            if (!name.isEmpty()) {
+                vfoList |= rig_parse_vfo(name.constData());
+            }
+        }
         m_dualVfoSupported =
             (vfoList & (RIG_VFO_A | RIG_VFO_B)) == (RIG_VFO_A | RIG_VFO_B);
         m_dualReceiveSupported = rig_has_get_func(m_rig, RIG_FUNC_DUAL_WATCH)

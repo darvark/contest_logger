@@ -314,7 +314,8 @@ void RadioServiceTest::connectsAndTunesHamlibDummy()
         std::any_of(snapshots.cbegin(), snapshots.cend(), [](const QList<QVariant> &args) {
             const auto snapshot = qvariant_cast<logger::RadioSnapshot>(args.first());
             return snapshot.state == logger::ConnectionState::Connected
-                && snapshot.frequencyHz > 0;
+                && snapshot.frequencyHz > 0 && snapshot.dualVfoSupported
+                && snapshot.dualReceiveSupported;
         }), 5000);
 
     controller.setVfoFocus(1);

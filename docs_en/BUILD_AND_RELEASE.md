@@ -199,7 +199,9 @@ port access or compatibility with the radio firmware.
 1. Install Hamlib development and runtime files and enable it with
    `-DLOGGER_ENABLE_HAMLIB=ON`. CMake detects Hamlib if the headers and library
    are in a standard search path. Otherwise, set `HAMLIB_INCLUDE_DIR` and
-   `HAMLIB_LIBRARY`.
+   `HAMLIB_LIBRARY`. Headers and library must come from the same Hamlib version;
+   after changing installations, check these paths in `CMakeCache.txt` and
+   reconfigure the project.
 2. Find the numeric radio model ID in the Hamlib model catalog or documentation.
    Choose **Radio > Radio A/B CAT settings...**, enter the ID, and set the serial
    port and baud rate or the TCP endpoint `rigctld`.

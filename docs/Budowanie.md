@@ -203,7 +203,9 @@ z oprogramowaniem układowym radia.
 1. Zainstaluj pliki deweloperskie i wykonawcze Hamlib oraz włącz ją opcją
    `-DLOGGER_ENABLE_HAMLIB=ON`. CMake wykrywa Hamlib, jeśli nagłówki i
    biblioteka znajdują się w standardowej ścieżce wyszukiwania. W przeciwnym
-   razie ustaw `HAMLIB_INCLUDE_DIR` i `HAMLIB_LIBRARY`.
+   razie ustaw `HAMLIB_INCLUDE_DIR` i `HAMLIB_LIBRARY`. Nagłówki i biblioteka
+   muszą pochodzić z tej samej wersji Hamlib; po zmianie instalacji sprawdź
+   te ścieżki w `CMakeCache.txt` i ponownie skonfiguruj projekt.
 2. Znajdź numeryczny identyfikator modelu radia w wykazie modeli Hamlib lub
    dokumentacji. Wybierz **Radio > Radio A/B CAT settings...**, wpisz
    identyfikator i ustaw port szeregowy z prędkością transmisji albo punkt
