@@ -23,6 +23,9 @@ gwarancji przyjęcia logu przez organizatora.
   prowincje Meksyku i W/VE, serial DX, region ITU dla /MM), z punktacją CW/SSB
   i mnożnikami per emisja. Lista kodów stanów Meksyku pochodzi z ARRL; klasy
   stacji wyznacza CTY i końcówka `/MM`.
+- ARRL RTTY Roundup deklaruje tylko RTTY na pasmach 80/40/20/15/10 m,
+  wymianę RST plus stan/prowincja albo serial, 1 punkt za QSO oraz mnożniki
+  stanu/prowincji i DXCC w całych zawodach z wyłączeniem USA i Kanady.
 - EUDX ogranicza wpisy regionu do aktualnie publikowanych kodów `FR20` i `NL13`.
 - IARU HF wymaga teraz dokładnie jednego odebranego wariantu: strefy ITU albo
   pola HQ/official. Nie waliduje jeszcze autorytatywnej listy znaków HQ ani
@@ -34,7 +37,7 @@ gwarancji przyjęcia logu przez organizatora.
   rozstrzygnąć geografii lub wymaganej wymiany. Zapobiega to wyświetlaniu
   niepopartej regulaminem punktacji.
 - Dodano testy regresyjne punktacji tych przypadków oraz dokładnego wiersza QSO
-  Cabrillo dla wszystkich 23 plików YAML. Test sprawdza też skonfigurowany
+  Cabrillo dla wszystkich 24 plików YAML. Test sprawdza też skonfigurowany
   klucz duplikatu; nie zastępuje niezależnej certyfikacji całej punktacji.
 
 ## Profile zawodów
@@ -42,6 +45,7 @@ gwarancji przyjęcia logu przez organizatora.
 | Profile | Ocena i pozostałe ograniczenia |
 |---|---|
 | ARRL 10 Meter | Profil 2026 rozróżnia wymianę i mnożnik według klasy korespondenta; 4 punkty CW, 2 Phone, mnożniki per emisja. Kody Meksyku ograniczone są do listy ARRL. Nadal zależy od aktualnych danych CTY, w szczególności dla klasy stacji oraz /MM. |
+| ARRL RTTY Roundup | Profil używa RST plus stan/prowincja dla kontaktów W/VE oraz RST plus serial dla DX, 1 punkt za QSO, mnożników stanu/prowincji i DXCC w całych zawodach z wyłączeniem USA i Kanady oraz duplikatu raz na pasmo. Nie wymusza 24-godzinnego limitu ani reguły dwóch przerw. |
 | ARRL DX CW, SSB | 3 punkty/QSO. Profile `arrl-dx-cw.yaml` i `arrl-dx-ssb.yaml` obsługują entrantów DX: wysyłana moc, odbierany stan/prowincja, mnożnik wymiany per band. Profile `arrl-dx-cw-w-ve.yaml` i `arrl-dx-ssb-w-ve.yaml` obsługują entrantów W/VE: wysyłany stan/prowincja (format 2–3 wielkie litery), odbierana moc 1–1500 W, DXCC multiplier per band z wykluczeniem USA i Kanady. Test obejmuje wymianę, punktację, nowy mnożnik, deduplikację per band, wykluczone encje i odrzucenie niepoprawnej mocy. Kategoria i uprawnienia entrantów nie są walidowane; poprawny DXCC wymaga aktualnego CTY. |
 | ARRL Sweepstakes CW, Phone | Profile 2026 deklarują serial/precedence/check/section, 2 punkty, 85 sekcji i duplikat callsign w całym logu. Test obejmuje sekcję, mnożnik i eksport bez RST. Nie są wymuszane kwalifikacja geograficzna, limit czasu ani zgodność precedence z kategorią. |
 | CQ WW CW, SSB | Profile 2026 zawierają punktację 3/1/2/0 i mnożniki strefa oraz kraj per band. Rozdzielenie emisji sprawia, że duplikat per band/mode nie łączy CW z SSB. Pozostaje zależność od CTY/DXCC oraz niewymuszana reguła stacji maritime mobile (tylko mnożnik strefy). |
@@ -57,7 +61,7 @@ gwarancji przyjęcia logu przez organizatora.
 
 ## Cabrillo i duplikaty
 
-Testy sprawdzają kolejność oraz zawartość wiersza QSO dla wszystkich 23 YAML-i,
+Testy sprawdzają kolejność oraz zawartość wiersza QSO dla wszystkich 24 YAML-i,
 w tym profilów bez RST i profilów z wieloelementową wymianą. Weryfikacja
 nie obejmuje uploadu do serwisu organizatora, niezależnego parsera
 Cabrillo ani kompletności wszystkich nagłówków zależnych od kategorii.
@@ -72,6 +76,7 @@ duplikatów dla każdego regulaminu pozostają do dodania.
 - [ARRL Sweepstakes — rules PDF](https://contests.arrl.org/ContestRules/SS-Rules.pdf)
 - [ARRL DX — rules PDF](https://contests.arrl.org/ContestRules/DX-Rules.pdf)
 - [ARRL 10 Meter — 2026 rules PDF](https://www.arrl.org/files/file/Contest%20Rules%20PDFs/2026/10%20Meter%20Rules%20v%202_0%20-%202026.pdf)
+- [ARRL RTTY Roundup — strona zawodów i regulamin](https://www.arrl.org/rtty-roundup)
 - [ARRL contest multipliers — 10 Meter](https://contests.arrl.org/contestmultipliers.php?a=xe)
 - [IARU HF — rules PDF](https://contests.arrl.org/ContestRules/IARU-HF-Rules.pdf)
 - [SP DX — 2026 rules](https://spdxcontest.pzk.org.pl/2026/rules.php)

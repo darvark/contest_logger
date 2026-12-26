@@ -24,6 +24,9 @@ or a guarantee that the organizer will accept the log.
   (Mexican states/provinces and W/VE, DX serial, ITU region for `/MM`), with
   CW/SSB scoring and per-mode multipliers. The Mexican state-code list comes
   from ARRL; station classes are determined by CTY and `/MM` suffix.
+- ARRL RTTY Roundup declares RTTY-only operation on 80/40/20/15/10 m,
+  RST plus state/province or serial exchanges, 1 point per QSO, and whole-log
+  state/province and DXCC multipliers excluding the USA and Canada.
 - EUDX limits region entries to the currently published `FR20` and `NL13`
   codes.
 - IARU HF now requires exactly one received variant: the ITU zone or the
@@ -36,7 +39,7 @@ or a guarantee that the organizer will accept the log.
   geography or the required exchange cannot be determined. This prevents
   unsupported scoring from being displayed.
 - Regression tests were added for the scoring cases and for the exact Cabrillo
-  QSO line across all 23 YAML files. The test also checks the configured
+  QSO line across all 24 YAML files. The test also checks the configured
   duplicate key; it does not replace independent certification of the full
   scoring implementation.
 
@@ -45,6 +48,7 @@ or a guarantee that the organizer will accept the log.
 | Profile | Assessment and Remaining Limitations |
 |---|---|
 | ARRL 10 Meter | The 2026 profile distinguishes exchange and multiplier by contacted-station class; 4 points for CW, 2 for Phone, and multipliers per mode. Mexican codes are limited to the ARRL list. It still depends on current CTY data, particularly for station class and `/MM`. |
+| ARRL RTTY Roundup | The profile uses RST plus state/province for W/VE contacts and RST plus serial for DX contacts, 1 point per QSO, whole-contest state/province and DXCC multipliers excluding the USA and Canada, and duplicate checking once per band. It does not enforce the 24-hour operating limit or two-break off-time rule. |
 | ARRL DX CW, SSB | 3 points/QSO. The `arrl-dx-cw.yaml` and `arrl-dx-ssb.yaml` profiles support DX entrants: sent power, received state/province, exchange multiplier per band. The `arrl-dx-cw-w-ve.yaml` and `arrl-dx-ssb-w-ve.yaml` profiles support W/VE entrants: sent state/province (2–3 uppercase letters), received power of 1–1500 W, DXCC multiplier per band excluding the USA and Canada. Tests cover the exchange, scoring, new multiplier, per-band deduplication, excluded entities, and rejection of invalid power. Entrant category and eligibility are not validated; correct DXCC requires current CTY. |
 | ARRL Sweepstakes CW, Phone | The 2026 profiles declare serial/precedence/check/section, 2 points, 85 sections, and whole-log call-sign duplication. Tests cover the section, multiplier, and export without RST. Geographic eligibility, time limit, and precedence/category consistency are not enforced. |
 | CQ WW CW, SSB | The 2026 profiles contain 3/1/2/0 scoring and zone/country multipliers per band. Mode separation means a per-band/mode dupe does not combine CW and SSB. CTY/DXCC remains a dependency, and the maritime-mobile station rule (zone-only multiplier) is not enforced. |
@@ -60,7 +64,7 @@ or a guarantee that the organizer will accept the log.
 
 ## Cabrillo and Duplication
 
-Tests check the order and content of the QSO line for all 23 YAML files,
+Tests check the order and content of the QSO line for all 24 YAML files,
 including profiles without RST and profiles with multi-element exchanges.
 Verification does not include upload to the organizer's service, an independent
 Cabrillo parser, or completeness of all category-dependent headers. Profile
@@ -75,6 +79,7 @@ each contest remain to be added.
 - [ARRL Sweepstakes — rules PDF](https://contests.arrl.org/ContestRules/SS-Rules.pdf)
 - [ARRL DX — rules PDF](https://contests.arrl.org/ContestRules/DX-Rules.pdf)
 - [ARRL 10 Meter — 2026 rules PDF](https://www.arrl.org/files/file/Contest%20Rules%20PDFs/2026/10%20Meter%20Rules%20v%202_0%20-%202026.pdf)
+- [ARRL RTTY Roundup — rules and contest page](https://www.arrl.org/rtty-roundup)
 - [ARRL contest multipliers — 10 Meter](https://contests.arrl.org/contestmultipliers.php?a=xe)
 - [IARU HF — rules PDF](https://contests.arrl.org/ContestRules/IARU-HF-Rules.pdf)
 - [SP DX — 2026 rules](https://spdxcontest.pzk.org.pl/2026/rules.php)

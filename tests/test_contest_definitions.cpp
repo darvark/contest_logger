@@ -260,7 +260,7 @@ void ContestDefinitionTest::loadsBundledExamples()
     const QStringList filenames =
         QDir(examplesDirectory).entryList({QStringLiteral("*.yaml")},
                                          QDir::Files, QDir::Name);
-    QCOMPARE(filenames.size(), 23);
+    QCOMPARE(filenames.size(), 24);
     const QStringList requiredProfiles{
         QStringLiteral("cqww-cw.yaml"), QStringLiteral("cqww-ssb.yaml"),
         QStringLiteral("cqwpx-cw.yaml"), QStringLiteral("cqwpx-ssb.yaml"),
@@ -268,6 +268,7 @@ void ContestDefinitionTest::loadsBundledExamples()
         QStringLiteral("spdx-dx.yaml"),
         QStringLiteral("wag.yaml"), QStringLiteral("arrl-dx-cw.yaml"),
         QStringLiteral("arrl-dx-ssb.yaml"), QStringLiteral("arrl-dx-10m.yaml"),
+        QStringLiteral("arrl-rtty-roundup.yaml"),
         QStringLiteral("arrl-dx-cw-w-ve.yaml"),
         QStringLiteral("arrl-dx-ssb-w-ve.yaml"),
         QStringLiteral("arrl-ss-cw.yaml"), QStringLiteral("arrl-ss-ssb.yaml"),
@@ -291,6 +292,8 @@ void ContestDefinitionTest::loadsBundledExamples()
         const QStringList expectedDupeKey
             = filename.startsWith(QStringLiteral("arrl-ss-"))
             ? QStringList{QStringLiteral("callsign")}
+            : filename == QStringLiteral("arrl-rtty-roundup.yaml")
+            ? QStringList{QStringLiteral("callsign"), QStringLiteral("band")}
             : QStringList{QStringLiteral("callsign"), QStringLiteral("band"),
                           QStringLiteral("mode")};
         QCOMPARE(definition.dupeKey, expectedDupeKey);
@@ -886,6 +889,10 @@ void ContestDefinitionTest::scoresAllBundledExamplesAgainstRegressionCases()
         {QStringLiteral("arrl-dx-ssb.yaml"), QStringLiteral("SSB"), {}, 3},
         {QStringLiteral("arrl-dx-cw-w-ve.yaml"), QStringLiteral("CW"), {}, 3},
         {QStringLiteral("arrl-dx-ssb-w-ve.yaml"), QStringLiteral("SSB"), {}, 3},
+        {QStringLiteral("arrl-rtty-roundup.yaml"), QStringLiteral("RTTY"),
+         {{QStringLiteral("station_class"), QStringLiteral("state")},
+          {QStringLiteral("station.station_class"), QStringLiteral("state")},
+          {QStringLiteral("dxcc"), QStringLiteral("United States")}}, 1},
         {QStringLiteral("arrl-ss-cw.yaml"), QStringLiteral("CW"), {}, 2},
         {QStringLiteral("arrl-ss-ssb.yaml"), QStringLiteral("SSB"), {}, 2},
         {QStringLiteral("cqww-cw.yaml"), QStringLiteral("CW"),
