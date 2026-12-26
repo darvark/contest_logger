@@ -617,8 +617,9 @@ Powyższe komunikaty F1–F8 są wysyłane w emisji CW lub RTTY, z kontekstu akt
 
 ### GTTY — RTTY
 
-Contest Logger może sterować zewnętrznym [GTTY](https://github.com/gjyoung1974/GTTY)
-przez jego interfejs XML-RPC; GTTY osobno obsługuje odbiór, audio/FSK i PTT.
+Contest Logger integruje się ze zmodyfikowaną wersją
+[darvark/GTTY](https://github.com/darvark/GTTY) przez interfejs XML-RPC;
+GTTY osobno obsługuje odbiór, audio/FSK i PTT.
 
 1. Zbuduj i uruchom zmodyfikowaną wersję GTTY z metodami
    `gtty.get_contest_clicks` i `gtty.transmit_text`. Wcześniejsza wersja

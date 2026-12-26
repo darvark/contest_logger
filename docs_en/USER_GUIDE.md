@@ -622,8 +622,9 @@ These F1–F8 messages are sent in CW or RTTY using the active entry context.
 
 ### GTTY — RTTY
 
-Contest Logger can sterowac zewnetrznym [GTTY](https://github.com/gjyoung1974/GTTY)
-through its interfejs XML-RPC; GTTY separately obsluguje odbior, audio/FSK i PTT.
+Contest Logger integrates with the modified
+[darvark/GTTY](https://github.com/darvark/GTTY) version through XML-RPC;
+GTTY handles reception, audio/FSK and PTT separately.
 
 1. Build and run the modified GTTY with both `gtty.get_contest_clicks` and
    `gtty.transmit_text`. Older builds with only the click interface cannot transmit.
