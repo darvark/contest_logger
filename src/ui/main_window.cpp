@@ -13809,7 +13809,11 @@ void MainWindow::editSelectedQso(int row, int)
     installUppercase(callEdit);
     auto *timeEdit = new QDateTimeEdit(original.timestampUtc.toUTC(), &dialog);
     timeEdit->setObjectName(QStringLiteral("editTime"));
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
     timeEdit->setTimeZone(QTimeZone::utc());
+#else
+    timeEdit->setTimeSpec(Qt::UTC);
+#endif
     timeEdit->setDisplayFormat(QStringLiteral("yyyy-MM-dd HH:mm:ss 'UTC'"));
     auto *bandEdit = new QComboBox(&dialog);
     bandEdit->setObjectName(QStringLiteral("editBand"));

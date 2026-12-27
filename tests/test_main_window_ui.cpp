@@ -375,6 +375,7 @@ private slots:
     void duplicateCanBeLoggedWhenEnabled();
     void duplicateCanBeCreatedByEditingWhenEnabled();
     void editDialogValidatesAndSaves();
+    void editDialogKeepsTimeInUtc();
     void editStaysOpenWhenOutboxWriteFails();
     void deleteQsoUsesConfirmedTombstone();
     void undoLastQsoChangeActionRestoresAuditState();
@@ -5000,6 +5001,34 @@ void MainWindowUiTest::editDialogValidatesAndSaves()
     QCOMPARE(table()->item(0, 5)->text(), QStringLiteral("W1AW"));
     QVERIFY(table()->item(0, 7)->text().contains(QStringLiteral("42")));
     QVERIFY(message().contains(QStringLiteral("updated")));
+}
+
+void MainWindowUiTest::editDialogKeepsTimeInUtc()
+{
+    enterQso(QStringLiteral("W1AW"), QStringLiteral("599"), QStringLiteral("1"));
+    QCOMPARE(table()->rowCount(), 1);
+    const qint64 qsoId = table()->item(0, 0)->data(Qt::UserRole).toLongLong();
+    QString error;
+    const auto original = m_repository->qsoById(qsoId, &error);
+    QVERIFY2(original.has_value(), qPrintable(error));
+    const QDateTime changed = QDateTime::fromString(QStringLiteral("2026-01-15T12:34:56Z"),
+                                                    Qt::ISODate);
+
+    runWhenModalAppears([&](QDialog *dialog) {
+        auto *timeEdit = dialog->findChild<QDateTimeEdit *>(QStringLiteral("editTime"));
+        QVERIFY(timeEdit != nullptr);
+        QCOMPARE(timeEdit->dateTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss")),
+                 original->timestampUtc.toUTC().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss")));
+        QCOMPARE(timeEdit->dateTime().offsetFromUtc(), 0);
+        timeEdit->setDate(changed.date());
+        timeEdit->setTime(changed.time());
+        dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Save)->click();
+    });
+    QVERIFY(QMetaObject::invokeMethod(m_window.get(), "editSelectedQso",
+                                      Q_ARG(int, 0), Q_ARG(int, 0)));
+    const auto edited = m_repository->qsoById(qsoId, &error);
+    QVERIFY2(edited.has_value(), qPrintable(error));
+    QCOMPARE(edited->timestampUtc, changed);
 }
 
 void MainWindowUiTest::deleteQsoUsesConfirmedTombstone()
