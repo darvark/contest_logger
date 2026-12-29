@@ -6,8 +6,7 @@ definitions, exchange validation, duplicate checking, scoring and multipliers,
 keyboard QSO entry, CAT radio connectivity, optional SO2R control through OTRSP,
 and optional synchronization of the currently open log across a LAN with plain
 TCP.
-RTTY integration uses the modified [darvark/GTTY](https://github.com/darvark/GTTY)
-version; see the [user guide](docs_en/USER_GUIDE.md#gtty--rtty) for setup and
+RTTY integration uses [GTTY ](https://github.com/gjyoung1974/GTTY); see the [user guide](docs_en/USER_GUIDE.md#gtty--rtty) for setup and
 the required interfaces.
 During normal chronological entry of new QSOs, the score and visible log table
 are updated incrementally; edits and operations requiring recalculation refresh

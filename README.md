@@ -6,8 +6,7 @@ walidację wymiany, sprawdzanie duplikatów, punktację i mnożniki, wprowadzani
 QSO z klawiatury, łączność CAT z radiem, opcjonalne sterowanie SO2R przez OTRSP
 oraz opcjonalną synchronizację aktualnie otwartego logu serwera przez zwykły TCP
 w sieci LAN.
-Integracja RTTY korzysta ze zmodyfikowanej wersji
-[GTTY dostępnej w repozytorium darvark/GTTY](https://github.com/darvark/GTTY);
+Integracja RTTY bazuje na [GTTY ](https://github.com/gjyoung1974/GTTY);
 szczegóły konfiguracji i wymagane interfejsy opisuje
 [instrukcja użytkownika](docs/Instrukcja_obslugi.md#gtty--rtty).
 Podczas zwykłego dopisywania chronologicznych QSO wynik i tabela logu są
