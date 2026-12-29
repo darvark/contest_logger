@@ -150,7 +150,7 @@ QtcDialog::QtcDialog(const QVector<Qso> &qsos, QtcDirection direction,
                 partner == nullptr
                     ? QDateTime()
                     : QDateTime(partner->timestampUtc.toUTC().date(), parsedTime,
-                                QTimeZone::UTC),
+                                QTimeZone::utc()),
                 callsign.toUpper(), serial
             });
         }
@@ -218,7 +218,7 @@ bool QtcDialog::transfer(QtcTransfer *result, QString *error) const
         }
         value.messages.append(QtcMessage{
             QDateTime(partner->timestampUtc.toUTC().date(), parsedTime,
-                      QTimeZone::UTC),
+                      QTimeZone::utc()),
             callsign.trimmed().toUpper(), serial
         });
     }

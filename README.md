@@ -49,7 +49,7 @@ cmake --build --preset debug
 ctest --test-dir build/debug -C Debug --output-on-failure
 ```
 
-GitHub Actions buduje i uruchamia testy w systemie Linux, również z
+GitHub Actions buduje i uruchamia testy w systemach Ubuntu 24.04, Debian 13 i Fedora 45, również z
 AddressSanitizer i UndefinedBehaviorSanitizer, oraz sprawdza kod C++ za pomocą
 Cppcheck i składnię skryptów powłoki. W przebiegu sanitizerów wykrywanie
 wycieków jest wyłączone, ponieważ platforma Qt offscreen może pozostawiać
