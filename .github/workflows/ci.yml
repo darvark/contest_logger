@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests (${{ matrix.configuration }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: [debug, sanitizers]
+    env:
+      QT_QPA_PLATFORM: offscreen
+      ASAN_OPTIONS: detect_leaks=0
+      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build g++ qt6-base-dev qt6-serialport-dev \
+            qt6-tools-dev qt6-l10n-tools libqt6sql6-sqlite libyaml-cpp-dev \
+            libhamlib-dev libhamlib-utils
+      - name: Configure
+        env:
+          CONFIGURATION: ${{ matrix.configuration }}
+          CXX: g++
+        run: |
+          flags=()
+          if [[ "$CONFIGURATION" == sanitizers ]]; then
+            flags+=("-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all")
+          fi
+          cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+            -DBUILD_TESTING=ON -DLOGGER_REQUIRE_HAMLIB=ON "${flags[@]}"
+      - name: Build
+        run: cmake --build build/ci --parallel 2
+      - name: Test dependency checker
+        run: bash tests/test_check_build_deps.sh
+      - name: Run CTest
+        run: ctest --test-dir build/ci --output-on-failure --no-tests=error
+
+  lint:
+    name: Static analysis
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Cppcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cppcheck
+      - name: Check C++ for errors
+        run: cppcheck --library=qt --std=c++20 --suppress=normalCheckLevelMaxBranches --error-exitcode=1 --quiet -I include src
+      - name: Check shell syntax
+        run: |
+          for file in tools/*.sh tests/*.sh; do
+            bash -n "$file"
+          done

@@ -49,6 +49,12 @@ cmake --build --preset debug
 ctest --test-dir build/debug -C Debug --output-on-failure
 ```
 
+GitHub Actions buduje i uruchamia testy w systemie Linux, również z
+AddressSanitizer i UndefinedBehaviorSanitizer, oraz sprawdza kod C++ za pomocą
+Cppcheck i składnię skryptów powłoki. W przebiegu sanitizerów wykrywanie
+wycieków jest wyłączone, ponieważ platforma Qt offscreen może pozostawiać
+alokacje przy zamykaniu.
+
 Przy pierwszym uruchomieniu aplikacja tworzy katalog danych wyznaczony przez
 Qt. Znajdują się w nim konfiguracja
 `config/ContestLogger/ContestLogger.ini` (obsługiwana przez `QSettings`) oraz
