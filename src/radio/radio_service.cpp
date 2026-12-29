@@ -422,7 +422,7 @@ private:
         }
         const QByteArray key = name.toLocal8Bit();
         const QByteArray setting = value.toLocal8Bit();
-        const hamlib_token_t token = rig_token_lookup(m_rig, key.constData());
+        const auto token = rig_token_lookup(m_rig, key.constData());
         if (token == RIG_CONF_END) {
             if (required && error != nullptr) {
                 *error = QStringLiteral("Hamlib model %1 does not expose required setting '%2'.")
