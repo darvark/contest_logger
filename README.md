@@ -53,7 +53,8 @@ GitHub Actions buduje i uruchamia testy w systemach Ubuntu 24.04, Debian 13 i Fe
 AddressSanitizer i UndefinedBehaviorSanitizer, oraz sprawdza kod C++ za pomocą
 Cppcheck i składnię skryptów powłoki. W przebiegu sanitizerów wykrywanie
 wycieków jest wyłączone, ponieważ platforma Qt offscreen może pozostawiać
-alokacje przy zamykaniu.
+alokacje przy zamykaniu. Testy UI (`ui_tests`) są w CI tymczasowo wyłączone
+(zob. [TODO](TODO.md)).
 
 Przy pierwszym uruchomieniu aplikacja tworzy katalog danych wyznaczony przez
 Qt. Znajdują się w nim konfiguracja

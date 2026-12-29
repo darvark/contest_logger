@@ -17,7 +17,7 @@
 #include <mutex>
 
 #ifdef LOGGER_WITH_HAMLIB
-#include <hamlib/rig.h>
+#include "../radio/hamlib_backends.h"
 #endif
 
 namespace logger {
@@ -458,12 +458,7 @@ public:
 
     bool connect(const CwKeyerConfig &config, QString *error) override
     {
-        static std::once_flag backendsLoaded;
-        std::call_once(backendsLoaded, [] {
-            rig_set_debug(RIG_DEBUG_NONE);
-            rig_load_all_backends();
-        });
-        m_rig = rig_init(static_cast<rig_model_t>(config.radio.modelId));
+        m_rig = initRig(static_cast<rig_model_t>(config.radio.modelId));
         if (m_rig == nullptr) {
             if (error != nullptr) {
                 *error = QStringLiteral("Hamlib does not recognize model ID %1.")
@@ -695,9 +690,7 @@ HamlibCwCapabilities inspectHamlibCwCapabilities(int modelId)
 {
     HamlibCwCapabilities result;
 #ifdef LOGGER_WITH_HAMLIB
-    static std::once_flag backendsLoaded;
-    std::call_once(backendsLoaded, [] { rig_load_all_backends(); });
-    RIG *rig = rig_init(static_cast<rig_model_t>(modelId));
+    RIG *rig = initRig(static_cast<rig_model_t>(modelId));
     if (rig == nullptr) {
         return result;
     }
@@ -778,6 +771,7 @@ void CwKeyerWorker::disconnectKeyer()
         delete m_keyer;
         m_keyer = nullptr;
     }
+    m_lastError.clear();
     publishStatus(tr("CW keyer disconnected."));
 }
 

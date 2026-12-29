@@ -52,7 +52,8 @@ ctest --test-dir build/debug -C Debug --output-on-failure
 GitHub Actions builds and runs the tests on Ubuntu 24.04, Debian 13 and Fedora 45, including an
 AddressSanitizer/UndefinedBehaviorSanitizer build, and checks C++ with Cppcheck
 and shell script syntax. Leak detection is disabled in the sanitizer run because
-the Qt offscreen platform may retain allocations at exit.
+the Qt offscreen platform may retain allocations at exit. UI tests (`ui_tests`)
+are temporarily disabled in CI (see [TODO](TODO.md)).
 
 On first launch, the application creates the data directory determined by
 Qt. It contains the configuration

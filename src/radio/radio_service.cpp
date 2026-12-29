@@ -12,7 +12,7 @@
 #include <mutex>
 
 #ifdef LOGGER_WITH_HAMLIB
-#include <hamlib/rig.h>
+#include "hamlib_backends.h"
 #endif
 
 namespace logger {
@@ -129,15 +129,6 @@ private:
 };
 
 #ifdef LOGGER_WITH_HAMLIB
-void loadHamlibBackends()
-{
-    static std::once_flag backendsLoaded;
-    std::call_once(backendsLoaded, [] {
-        rig_set_debug(RIG_DEBUG_NONE);
-        rig_load_all_backends();
-    });
-}
-
 int collectRadioModel(const struct rig_caps *caps, rig_ptr_t data)
 {
     if (caps == nullptr || data == nullptr) {
@@ -202,7 +193,7 @@ public:
             return false;
         }
 
-        m_rig = rig_init(static_cast<rig_model_t>(config.modelId));
+        m_rig = initRig(static_cast<rig_model_t>(config.modelId));
         if (m_rig == nullptr || m_rig->caps == nullptr) {
             if (error != nullptr) {
                 *error = QStringLiteral("Hamlib does not recognize model ID %1 or has no capabilities for it.")

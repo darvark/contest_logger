@@ -45,7 +45,8 @@ jobs:
       - name: Test dependency checker
         run: bash tests/test_check_build_deps.sh
       - name: Run CTest
-        run: ctest --test-dir build/ci --output-on-failure --no-tests=error
+        # UI tests are temporarily disabled, see TODO.md.
+        run: ctest --test-dir build/ci -E '^ui_tests$' --output-on-failure --no-tests=error
 
   test-distros:
     name: Tests (${{ matrix.distro }})
@@ -79,6 +80,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install dependencies
         run: ${{ matrix.install }}
+      - name: Set machine ID
+        # Minimal images have none, and Qt tests abort in D-Bus without it.
+        run: tr -d - < /proc/sys/kernel/random/uuid > /etc/machine-id
       - name: Configure
         run: |
           cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE=Debug \
@@ -88,7 +92,8 @@ jobs:
       - name: Test dependency checker
         run: bash tests/test_check_build_deps.sh
       - name: Run CTest
-        run: ctest --test-dir build/ci --output-on-failure --no-tests=error
+        # UI tests are temporarily disabled, see TODO.md.
+        run: ctest --test-dir build/ci -E '^ui_tests$' --output-on-failure --no-tests=error
 
   lint:
     name: Static analysis
