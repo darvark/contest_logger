@@ -54,15 +54,18 @@ działają także bez katalogu źródłowego.
 
 ### Wymagania
 
-- CMake ≥ 3.21, kompilator C++20 (GCC, Clang, MSVC 2022),
-- Qt 6 (moduły Core, Widgets, Sql z driverem SQLite, Network; Test dla testów),
-- yaml-cpp,
-- opcjonalnie Hamlib (sterowanie CAT i CW przez Hamlib).
+- CMake ≥ 3.21, kompilator C++20 (GCC, Clang, MSVC 2022) i narzędzie budowania,
+- Qt ≥ 6.2: Core, Widgets, Sql, Network, SerialPort, LinguistTools; Test dla testów,
+- wtyczka Qt QSQLITE z SQLite obsługującą UPSERT (≥ 3.24.0),
+- yaml-cpp ≥ 0.7,
+- opcjonalnie Hamlib, zalecana ≥ 4.6.3 (sterowanie CAT i CW przez Hamlib).
+
+Szczegóły i ograniczenia kontroli wersji: [wymagania i wersje](Budowanie.md#wymagania-i-wersje).
 
 ### Budowanie na Linuksie (Ubuntu)
 
 ```sh
-sudo apt install cmake ninja-build g++ qt6-base-dev qt6-tools-dev \
+sudo apt install cmake ninja-build g++ qt6-base-dev qt6-serialport-dev qt6-tools-dev qt6-l10n-tools \
   libqt6sql6-sqlite libyaml-cpp-dev libhamlib-dev
 cmake --preset release
 cmake --build --preset release

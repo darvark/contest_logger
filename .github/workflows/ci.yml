@@ -29,6 +29,23 @@ jobs:
           sudo apt-get install -y cmake ninja-build g++ qt6-base-dev qt6-serialport-dev \
             qt6-tools-dev qt6-l10n-tools libqt6sql6-sqlite libyaml-cpp-dev \
             libhamlib-dev libhamlib-utils
+      - name: Build Hamlib for sanitizers
+        if: matrix.configuration == 'sanitizers'
+        run: |
+          prefix="$RUNNER_TEMP/hamlib-install"
+          archive="$RUNNER_TEMP/hamlib-4.7.2.tar.gz"
+          curl --fail --location --retry 3 \
+            https://github.com/Hamlib/Hamlib/releases/download/4.7.2/hamlib-4.7.2.tar.gz \
+            --output "$archive"
+          echo "ae1fcf2dbc80ea0786ea8f047b09399c3f7737d1930442f61a031708ed33e88f  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/hamlib-4.7.2"
+          ./configure --prefix="$prefix" --libdir="$prefix/lib" --without-cxx-binding --disable-static
+          make -j2
+          make install
+          echo "HAMLIB_PREFIX=$prefix" >> "$GITHUB_ENV"
+          echo "$prefix/bin" >> "$GITHUB_PATH"
+          echo "LD_LIBRARY_PATH=$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
       - name: Configure
         env:
           CONFIGURATION: ${{ matrix.configuration }}
@@ -37,6 +54,7 @@ jobs:
           flags=()
           if [[ "$CONFIGURATION" == sanitizers ]]; then
             flags+=("-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all")
+            flags+=("-DHAMLIB_INCLUDE_DIR=$HAMLIB_PREFIX/include" "-DHAMLIB_LIBRARY=$HAMLIB_PREFIX/lib/libhamlib.so")
           fi
           cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE=Debug \
             -DBUILD_TESTING=ON -DLOGGER_REQUIRE_HAMLIB=ON "${flags[@]}"

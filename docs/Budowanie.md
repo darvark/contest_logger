@@ -15,6 +15,52 @@ Domyślnie tworzy osobne PDF-y oraz jeden połączony plik
 można zmienić opcjami `--output-dir` i `--combined`; pełna lista opcji jest
 dostępna przez `bash tools/build-docs-pdf.sh --help`.
 
+## Wymagania i wersje
+
+- **Budowanie:** CMake 3.21 lub nowszy, kompilator obsługujący C++20 oraz
+  narzędzie budowania, np. Make lub Ninja.
+- **Qt:** co najmniej 6.2, z modułami Core, Widgets, Sql, Network, SerialPort
+  i LinguistTools; do testów dodatkowo Test. Potrzebne są pliki deweloperskie,
+  a przy uruchamianiu zgodne biblioteki i wtyczki Qt, w tym QSQLITE i wtyczka
+  platformy GUI.
+- **SQLite:** biblioteka używana przez wtyczkę QSQLITE musi obsługiwać UPSERT,
+  dostępny od SQLite 3.24.0. Pełne minimalne wydanie SQLite nie zostało osobno
+  zweryfikowane; CMake nie sprawdza jej wersji.
+- **yaml-cpp:** wymagane są pliki deweloperskie i wykonawcze; projekt podaje
+  wersję 0.7 lub nowszą, ale CMake wymaga jedynie pakietu konfiguracyjnego
+  i nie sprawdza jego numeru wersji.
+- **Hamlib:** opcjonalna dla zwykłej kompilacji, potrzebna do sprzętowego CAT
+  i CW przez Hamlib. Zalecana jest wersja 4.6.3 lub nowsza: w starszych
+  wydaniach, m.in. 4.5.5 i 4.6.2 bez poprawki dystrybucji, występuje błąd
+  użycia zwolnionej pamięci przy zmianie locale. CMake nie sprawdza wersji.
+  Skrypty pakujące Linux i AppImage wymagają Hamlib domyślnie, chyba że podano
+  `--no-hamlib`; skrypt pakujący Windows wymaga Hamlib.
+
+Minimalne wersje CMake i Qt są deklarowane w konfiguracji projektu, ale sama
+konfiguracja nie gwarantuje zgodności każdej kombinacji zależności. CI używa
+pakietów Ubuntu 24.04, Debian 13 i Fedora 45; job sanitizerów na Ubuntu buduje
+Hamlib 4.7.2, a pozostałe joby używają bibliotek systemowych. Nie aktualizuje
+to biblioteki systemowej użytkownika.
+
+Pakiet Hamlib 4.5.5 z Ubuntu 24.04 ma wspomniany błąd; sprawdź, czy
+dostawca dostarczył poprawkę, albo zainstaluj nowszą wersję. Sama instalacja
+`libhamlib-dev` z repozytorium systemowego nie gwarantuje zalecanej wersji.
+
+Wersje narzędzi i wykrytych pakietów deweloperskich można sprawdzić np. tak:
+
+```sh
+cmake --version
+c++ --version
+pkg-config --modversion Qt6Core
+pkg-config --modversion yaml-cpp
+pkg-config --modversion hamlib
+```
+
+Polecenia `pkg-config` wymagają odpowiednich plików `.pc` i pokazują pakiety
+w jego ścieżce wyszukiwania, niekoniecznie biblioteki wybrane przez CMake lub
+ładowane w czasie działania. Po konfiguracji sprawdź ścieżki w `CMakeCache.txt`;
+nagłówki i biblioteka Hamlib muszą pochodzić z tej samej wersji.
+
 ## Budowanie w systemie Linux
 
 Przed budowaniem można sprawdzić brakujące pakiety systemowe:

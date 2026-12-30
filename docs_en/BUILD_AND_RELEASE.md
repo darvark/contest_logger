@@ -15,6 +15,52 @@ By default, it creates individual PDFs and one combined file,
 name can be changed with `--output-dir` and `--combined`; the full option list
 is available with `bash tools/build-docs-pdf.sh --help`.
 
+## Requirements and versions
+
+- **Building:** CMake 3.21 or newer, a C++20 compiler, and a build tool such as
+  Make or Ninja.
+- **Qt:** 6.2 or newer, with Core, Widgets, Sql, Network, SerialPort, and
+  LinguistTools; tests also require Test. Development files are required, as
+  are compatible runtime libraries and Qt plugins, including QSQLITE and a GUI
+  platform plugin.
+- **SQLite:** the library used by the QSQLITE plugin must support UPSERT,
+  available since SQLite 3.24.0. The complete minimum SQLite version has not
+  been independently verified; CMake does not check it.
+- **yaml-cpp:** development and runtime files are required; the project lists
+  version 0.7 or newer, but CMake only requires the configuration package and
+  does not check its version.
+- **Hamlib:** optional for ordinary builds, needed for hardware CAT and CW
+  through Hamlib. Version 4.6.3 or newer is recommended: older releases,
+  including 4.5.5 and 4.6.2 without a distribution fix, have a use-after-free
+  when changing locale. CMake does not check the version. The Linux and
+  AppImage packaging scripts require Hamlib by default unless `--no-hamlib`
+  is specified; the Windows packaging script requires Hamlib.
+
+The minimum CMake and Qt versions are declared by the project configuration,
+but configuration alone does not guarantee every dependency combination.
+CI uses packages from Ubuntu 24.04, Debian 13, and Fedora 45; the Ubuntu
+sanitizer job builds Hamlib 4.7.2, while the other jobs use system libraries.
+This does not update the user's system library.
+
+Ubuntu 24.04's Hamlib 4.5.5 package has this bug; check whether the provider
+has backported a fix or install a newer version. Installing `libhamlib-dev`
+from the system repository alone does not guarantee the recommended version.
+
+For example, check tool and detected development package versions with:
+
+```sh
+cmake --version
+c++ --version
+pkg-config --modversion Qt6Core
+pkg-config --modversion yaml-cpp
+pkg-config --modversion hamlib
+```
+
+The `pkg-config` commands require the corresponding `.pc` files and report
+packages in its search path, not necessarily those selected by CMake or loaded
+at runtime. After configuration, check paths in `CMakeCache.txt`; Hamlib
+headers and library must come from the same version.
+
 ## Building on Linux
 
 Check for missing system packages before building:

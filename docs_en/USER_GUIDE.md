@@ -59,15 +59,19 @@ work without the source directory.
 
 ### Requirements
 
-- CMake ≥ 3.21, compiler C++20 (GCC, Clang, MSVC 2022),
-- Qt 6 (modules Core, Widgets, Sql with driverem SQLite, Network; Test for tests),
-- yaml-cpp,
-- optional Hamlib (control CAT i CW through Hamlib).
+- CMake ≥ 3.21, a C++20 compiler (GCC, Clang, MSVC 2022), and a build tool,
+- Qt ≥ 6.2: Core, Widgets, Sql, Network, SerialPort, LinguistTools; Test for tests,
+- the Qt QSQLITE plugin with SQLite supporting UPSERT (≥ 3.24.0),
+- yaml-cpp ≥ 0.7,
+- optional Hamlib, version ≥ 4.6.3 recommended (CAT and CW through Hamlib).
+
+For details and version-checking limitations, see
+[requirements and versions](BUILD_AND_RELEASE.md#requirements-and-versions).
 
 ### Building on Linux (Ubuntu)
 
 ```sh
-sudo apt install cmake ninja-build g++ qt6-base-dev qt6-tools-dev \
+sudo apt install cmake ninja-build g++ qt6-base-dev qt6-serialport-dev qt6-tools-dev qt6-l10n-tools \
   libqt6sql6-sqlite libyaml-cpp-dev libhamlib-dev
 cmake --preset release
 cmake --build --preset release

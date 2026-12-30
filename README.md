@@ -24,13 +24,17 @@ zaimplementowanych funkcji znajduje się w [FUNKCJONALNOSCI.md](FUNKCJONALNOSCI.
 
 ## Wymagania
 
-- CMake 3.21 lub nowszy i kompilator C++20.
+- CMake 3.21 lub nowszy, kompilator C++20 i narzędzie budowania.
 - Qt 6.2 lub nowszy: Core, Widgets, Sql, Network, SerialPort, LinguistTools
-  oraz Test (moduł Test jest potrzebny do budowania testów).
-- Wtyczka sterownika SQLite dla Qt (`QSQLITE`).
-- yaml-cpp 0.7 lub nowszy.
-- Biblioteka deweloperska Hamlib do sprzętowej obsługi CAT i CW (opcjonalna
-  podczas budowania; bez niej backend Hamlib jest niedostępny).
+  oraz Test (Test jest potrzebny tylko do budowania testów).
+- Wtyczka sterownika SQLite dla Qt (`QSQLITE`); używana przez nią SQLite musi
+  obsługiwać UPSERT (SQLite 3.24.0 lub nowsza).
+- yaml-cpp 0.7 lub nowszy; CMake nie sprawdza numeru wersji.
+- Hamlib do sprzętowej obsługi CAT i CW jest opcjonalna; zalecana wersja to
+  4.6.3 lub nowsza. Bez niej backend Hamlib jest niedostępny.
+
+Szczegóły, w tym ograniczenia starszych wersji Hamlib i weryfikację zależności,
+opisuje [instrukcja budowania](docs/Budowanie.md#wymagania-i-wersje).
 
 ## Budowanie i testy
 
@@ -49,12 +53,12 @@ cmake --build --preset debug
 ctest --test-dir build/debug -C Debug --output-on-failure
 ```
 
-GitHub Actions buduje i uruchamia testy w systemach Ubuntu 24.04, Debian 13 i Fedora 45, również z
-AddressSanitizer i UndefinedBehaviorSanitizer, oraz sprawdza kod C++ za pomocą
-Cppcheck i składnię skryptów powłoki. W przebiegu sanitizerów wykrywanie
-wycieków jest wyłączone, ponieważ platforma Qt offscreen może pozostawiać
-alokacje przy zamykaniu. Testy UI (`ui_tests`) są w CI tymczasowo wyłączone
-(zob. [TODO](TODO.md)).
+GitHub Actions buduje i uruchamia testy, w tym UI, w systemach Ubuntu 24.04,
+Debian 13 i Fedora 45. Job Ubuntu z AddressSanitizer i UndefinedBehaviorSanitizer
+używa Hamlib 4.7.2; pozostałe joby używają bibliotek systemowych. CI sprawdza
+też kod C++ za pomocą Cppcheck i składnię skryptów powłoki. Wykrywanie wycieków
+jest wyłączone w jobie sanitizerów, ponieważ Qt offscreen może pozostawiać
+alokacje przy zamykaniu.
 
 Przy pierwszym uruchomieniu aplikacja tworzy katalog danych wyznaczony przez
 Qt. Znajdują się w nim konfiguracja

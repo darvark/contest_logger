@@ -24,13 +24,17 @@ dependencies. An overview of implemented features is available in
 
 ## Requirements
 
-- CMake 3.21 or newer and a C++20 compiler.
+- CMake 3.21 or newer, a C++20 compiler, and a build tool.
 - Qt 6.2 or newer: Core, Widgets, Sql, Network, SerialPort, LinguistTools,
-  and Test (the Test module is required to build the tests).
-- The SQLite Qt driver plugin (`QSQLITE`).
-- yaml-cpp 0.7 or newer.
-- Hamlib development library for hardware CAT and CW support (optional at
-  build time; without it, the Hamlib backend is unavailable).
+  and Test (Test is required only to build the tests).
+- The SQLite Qt driver plugin (`QSQLITE`); its SQLite library must support
+  UPSERT (SQLite 3.24.0 or newer).
+- yaml-cpp 0.7 or newer; CMake does not check the version number.
+- Hamlib for hardware CAT and CW support is optional; version 4.6.3 or newer
+  is recommended. Without it, the Hamlib backend is unavailable.
+
+See the [build guide](docs_en/BUILD_AND_RELEASE.md#requirements-and-versions)
+for details, including older Hamlib limitations and dependency checks.
 
 ## Building and Testing
 
@@ -49,11 +53,11 @@ cmake --build --preset debug
 ctest --test-dir build/debug -C Debug --output-on-failure
 ```
 
-GitHub Actions builds and runs the tests on Ubuntu 24.04, Debian 13 and Fedora 45, including an
-AddressSanitizer/UndefinedBehaviorSanitizer build, and checks C++ with Cppcheck
-and shell script syntax. Leak detection is disabled in the sanitizer run because
-the Qt offscreen platform may retain allocations at exit. UI tests (`ui_tests`)
-are temporarily disabled in CI (see [TODO](TODO.md)).
+GitHub Actions builds and runs the tests, including UI tests, on Ubuntu 24.04,
+Debian 13 and Fedora 45. The Ubuntu AddressSanitizer/UndefinedBehaviorSanitizer
+job uses Hamlib 4.7.2; the other jobs use system libraries. CI also checks C++
+with Cppcheck and shell script syntax. Leak detection is disabled in the
+sanitizer job because the Qt offscreen platform may retain allocations at exit.
 
 On first launch, the application creates the data directory determined by
 Qt. It contains the configuration
