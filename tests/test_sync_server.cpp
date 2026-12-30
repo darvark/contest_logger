@@ -3260,6 +3260,7 @@ dupe_key: [callsign, band, mode]
         qso.reservationUuid = usedReservationUuid;
         qso.points = 1;
         QVERIFY2(localRepository.saveQso(qso, &error), qPrintable(error));
+        client.flushPendingChanges();
         QTRY_VERIFY_WITH_TIMEOUT([&] {
             const QVector<logger::SyncOutboxOperation> operations =
                 localRepository.syncOutbox(serverLog->logUuid, true, &error);
