@@ -11,10 +11,10 @@ English version: [Program features](FEATURES.md).
 - Logowanie QSO z walidacją callsign, dupe-checkiem, numeracją serial odtwarzaną z zapisanych wartości oraz edycją QSO. Opcjonalnie można zapisać dupe; taki kontakt ma 0 punktów i nie przyznaje mnożnika.
 - Po wczytaniu logu stan punktacji i indeks znaków są budowane z zapisanych QSO. Nowe, chronologicznie najpóźniejsze QSO rozszerza ten stan przyrostowo zamiast przeliczać całą historię; edycje i zmiany wymagające odtworzenia kolejności przebudowują go. W tabeli wyświetla się do 1000 najnowszych pasujących rekordów.
 - Oznaczanie QSO jako nieważnego i przywracanie go z menu kontekstowego. Rekord pozostaje w historii i synchronizacji; nieważne QSO nie wpływa na punktację, mnożniki ani eksport.
-- Podpowiedzi callsign z listy Super Check Partial, call history i zalogowanych QSO. Wyboru można dokonać klawiaturą; wpisywanie nie podmienia automatycznie tekstu pola.
+- Podpowiedzi callsign z listy Super Check Partial, call history i zalogowanych QSO w panelu Check partial. Kliknięcie wstawia znak; wpisywanie nie podmienia automatycznie tekstu pola.
 - Podsumowanie tempa w paśmie i emisji oraz wykres liczby QSO w przedziałach pięciominutowych za ostatnią godzinę.
 - Widok **Needed QSO / Mult** zlicza aktualne, różne spoty możliwe do zalogowania i nowe mnożniki per pasmo/emisja; wybór wiersza ustawia filtry bandmapy.
-- Bandmapa udostępnia filtry pasma/emisji/kontynentu i nowych mnożników, blacklistę znaków stacji/spotterów, ukrywanie zaliczonych stacji, nawigację skrótami klawiaturowymi, agregację raportów według znaku/pasma/emisji i źródła oraz przejście do następnego niezaliczonego mnożnika.
+- Bandmapa udostępnia filtry pasma/emisji/kontynentu i nowych mnożników, ukrywanie zaliczonych stacji, nawigację skrótami klawiaturowymi, deduplikację według znaku/pasma/emisji oraz przejście do następnego niezaliczonego mnożnika. Blacklista znaków stacji/spotterów działa przez zapisane ustawienie, ale nie ma obecnie edytora w interfejsie.
 - Okno Check callsign pokazuje macierz pasmo × emisja dla wpisanego znaku; `+M` oznacza rozpoznany nowy mnożnik, `M` już zaliczony. Wartości zależne od nieznanej wymiany lub brakujących danych pomocniczych pozostają nierozpoznane.
 - Automatyczne kopie bazy z konfigurowalnym odstępem i retencją oraz jawny rollback wersji definicji YAML i pobranych danych pomocniczych.
 - Ustawienie **Operating → Allow logging duplicate QSOs** jest domyślnie wyłączone; po włączeniu pozwala zapisywać i edytować dupe bez naliczania punktów ani nowych mnożników.

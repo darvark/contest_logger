@@ -166,9 +166,9 @@ Okna narzędziowe (docki; można je przesuwać, odłączać i ukrywać w menu
 |---|---|
 | **Check callsign** | Siatka pasmo × emisja z zaznaczeniem, gdzie wpisany znak był już zrobiony; pod spodem stan („not in log”, dupe). |
 | **Needed QSO / Mult** | Dla każdej kombinacji pasma i emisji pokazuje liczbę różnych aktualnych spotów będących nowym QSO oraz liczbę nowych mnożników. Kliknięcie wiersza ustawia filtry bandmapy. |
-| **Check partial** | Znaki pasujące do fragmentu wpisanego znaku z Master.SCP/MASTER.CPY, call history i logu. Biały — nowy, zielony — zrobiony na innym paśmie/emisji, czerwony — dubel, pogrubiony — dokładne trafienie. Kliknięcie wstawia znak do pola Call. Pole Call pokazuje też podpowiedzi dla wpisanego prefiksu; tekst zmienia się dopiero po wybraniu sugestii. |
+| **Check partial** | Znaki pasujące do fragmentu wpisanego znaku z Master.SCP/MASTER.CPY, call history i logu. Biały — nowy, zielony — zrobiony na innym paśmie/emisji, czerwony — dubel, pogrubiony — dokładne trafienie. Kliknięcie wstawia znak do pola Call. |
 | **Contest info** | Opis aktywnej definicji: pasma, emisje, wymiana, punktacja, mnożniki, klucz dubli. |
-| **Bandmap** | Spoty: filtr pasma (aktywne/wszystkie/konkretne), emisji i kontynentu, blacklistę znaków stacji/spotterów, **New mult only**, sortowanie po częstotliwości, czasie lub azymucie, **Hide worked**, **Tune**. Spoty bez znanego azymutu trafiają na koniec sortowania azymutem. Powtórzone spoty są agregowane osobno dla znaku, pasma i emisji. Kolumny `kHz, Call, Age, Azimuth`. Szary — zrobiony. |
+| **Bandmap** | Spoty: filtr pasma (aktywne/wszystkie/konkretne), emisji i kontynentu, **New mult only**, sortowanie po częstotliwości, czasie lub azymucie, **Hide worked**. Spoty bez znanego azymutu trafiają na koniec sortowania azymutem. Powtórzone spoty są deduplikowane osobno dla znaku, pasma i emisji. Blacklista znaków stacji/spotterów działa przez zapisane ustawienie, ale nie ma obecnie edytora w interfejsie. Kolumny `kHz, Call, Age, Azimuth`. Szary — zrobiony. |
 | **Rate** | QSO/h z ostatnich 10 i 100 QSO, liczba QSO z ostatnich 60 i 10 minut, suma QSO, prędkość CW oraz wykres liczby QSO w kolejnych 5-minutowych przedziałach ostatniej godziny. Zawiera też podsumowanie QSO/punktów/mnożników per pasmo i emisja. |
 | **Summary** | Tabela per pasmo: QSO, punkty, mnożniki, średnia; wiersz TOTAL i **FINAL SCORE**. Przy kilku rodzajach mnożników każdy ma osobną kolumnę, np. CQ Zone i DXCC w CQ WW. Rozdzielone liczniki są też widoczne na górnym pasku i w podsumowaniach Rate. Wynik końcowy nadal korzysta z reguł zawodów. |
 | **DX Cluster announcements** | Surowa, chronologiczna lista ogłoszeń clustera; dwuklik — przejście do spotu. |
@@ -512,7 +512,7 @@ końca linii. Spoty można również wysyłać przez API usługi, podając znak,
 częstotliwość i komentarz.
 
 Bandmapa: `Ctrl+Up`/`Ctrl+Down` (lub `Up`/`Down` w tabeli) wybiera spot,
-`Enter`, **Tune** lub dwuklik wpisuje znak do aktywnego panelu i stroi aktywne
+`Enter` lub dwuklik wpisuje znak do aktywnego panelu i stroi aktywne
 radio. **New mult only** ogranicza listę do spotów, których rozpoznany mnożnik
 nie został jeszcze zaliczony. Okno **Check callsign** pokazuje również `+M`
 w komórkach pasmo × emisja, gdzie dany znak przyniesie nowy mnożnik; `M`
@@ -531,9 +531,9 @@ mnożników. Powtórzenia tej samej stacji/pasma/emisji liczone są raz. Klikni�
 wiersza ustawia pasmo i emisję bandmapy, a jeśli dostępny jest mnożnik,
 aktywuje **New mult only**.
 
-Pole **Hide calls/spotters** bandmapy przyjmuje listę znaków oddzielonych
+Zapisane ustawienie `dxCluster/spotBlacklist` zawiera znaki oddzielone
 przecinkami, średnikami lub spacjami. Dokładne dopasowanie ukrywa spot, gdy
-pasuje znak stacji albo znak spottera; ustawienie jest zapamiętywane lokalnie.
+pasuje znak stacji albo znak spottera; obecnie brak edytora tego ustawienia w GUI.
 
 ## 9. Keyer CW i komunikaty F1–F8
 

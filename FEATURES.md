@@ -12,10 +12,10 @@ hardware-verified here. Limitations and remaining work are collected in
 - QSO logging with callsign validation, dupe checking, serial numbering recovered from saved values, and QSO editing. A dupe may optionally be saved; it has 0 points and grants no multiplier.
 - After loading a log, the score state and call sign index are built from saved QSOs. A new chronologically latest QSO extends this state incrementally instead of recalculating the entire history; edits and changes requiring order restoration rebuild it. The table displays up to the latest 1000 matching records.
 - Marking QSOs invalid and restoring them from the context menu. The record remains in history and synchronization; an invalid QSO does not affect scoring, multipliers, or export.
-- Callsign suggestions from Super Check Partial, call history, and logged QSOs. Selection is keyboard-operable; typing does not automatically replace the field text.
+- Callsign suggestions from Super Check Partial, call history, and logged QSOs appear in Check partial. Clicking a suggestion inserts it; typing does not automatically replace the field text.
 - Band-and-mode rate summary and a chart of QSO counts in five-minute intervals over the last hour.
 - The **Needed QSO / Mult** view counts current, distinct spots that can be logged and new multipliers per band/mode; selecting a row sets the bandmap filters.
-- The bandmap provides band/mode/continent filters and new-multiplier filtering, station/spotter call blacklists, hiding of worked stations, keyboard navigation, call/band/mode/source report aggregation, and navigation to the next unworked multiplier.
+- The bandmap provides band/mode/continent filters and new-multiplier filtering, hiding of worked stations, keyboard navigation, call/band/mode deduplication, and navigation to the next unworked multiplier. Station/spotter blacklisting uses a saved setting but currently has no editor in the interface.
 - The **Check callsign** window shows a band × mode matrix for the entered call; `+M` denotes a recognized new multiplier, while `M` denotes one already worked. Values dependent on an unknown exchange or missing support data remain unrecognized.
 - Automatic database backups with configurable interval and retention, plus explicit rollback of YAML definition versions and downloaded support data.
 - The **Operating → Allow logging duplicate QSOs** setting is disabled by default; enabling it permits saving and editing dupes without assigning points or new multipliers.

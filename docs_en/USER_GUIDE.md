@@ -171,9 +171,9 @@ Windows tool (docki; can je move, detach i hide in menu
 |---|---|
 | **Check callsign** | Grid band × mode with marked, gdzie wpisany callsign was already worked; below spodem state („not in log”, duplicate). |
 | **Needed QSO / Mult** | For each combination band i mode shows number different current spotow that are nowym QSO and number new multipliers. Click row sets filters bandmapy. |
-| **Check partial** | Znaki matching to part entered callsign with Master.SCP/MASTER.CPY, call history i log. White — new, green — worked on innym band/mode, red — dubel, pogrubiony — exact match. Click inserts callsign to fields Call. Field Call shows also suggestions for entered prefix; text changes itself only after selecting suggestion. |
+| **Check partial** | Callsigns matching the entered fragment from Master.SCP/MASTER.CPY, call history and the log. White — new, green — worked on another band/mode, red — duplicate, bold — exact match. Click inserts the callsign into the Call field. |
 | **Contest info** | Description aktywnej definition: band, modes, exchange, scoring, multipliers, key duplicates. |
-| **Bandmap** | Spots: filter band (active/all/konkretne), mode i continent, block list callsigns station/spotterow, **New mult only**, sortowanie after frequency, time or azimuth, **Hide worked**, **Tune**. Spots without known azymutu go on end sorting azymutem. Repeated spoty are aggregated separately for callsign, band i mode. Columns `kHz, Call, Age, Azimuth`. Gray — worked. |
+| **Bandmap** | Spots: band, mode and continent filters, **New mult only**, sorting by frequency, time or azimuth, and **Hide worked**. Repeated spots are deduplicated by callsign, band and mode. Blacklisting uses a saved setting with no GUI editor. Columns: `kHz, Call, Age, Azimuth`. Gray — worked. |
 | **Rate** | QSO/h with last 10 i 100 QSO, count QSO with last 60 i 10 minutes, sum QSO, speed CW and chart liczby QSO in successive 5-minutowych intervals last hour. Contains also summary QSO/points/multipliers per band i mode. |
 | **Summary** | Tabela per band: QSO, points, multipliers, average; row TOTAL i **FINAL SCORE**. Przy kilku types multipliers each has separate kolumne, np. CQ Zone i DXCC in CQ WW. Separate counters are also visible on top bar i in summaries Rate. Wynik koncowy still uses with rules contest. |
 | **DX Cluster announcements** | Raw, chronological list announcements cluster; dwuklik — navigation to spot. |
@@ -517,7 +517,7 @@ konca linii. Spots can also wysylac through API uslugi, podajac callsign,
 frequency i komentarz.
 
 Bandmapa: `Ctrl+Up`/`Ctrl+Down` (or `Up`/`Down` in table) selects spot,
-`Enter`, **Tune** or dwuklik wpisuje callsign to aktywnego panelu i stroi active
+`Enter` or double-click inserts the callsign into the active panel and tunes the active
 radio. **New mult only** ogranicza list to spotow, which rozpoznany multiplier
 not was yet zaliczony. Okno **Check callsign** shows also `+M`
 in komorkach band × mode, gdzie dany callsign przyniesie new multiplier; `M`
@@ -536,9 +536,9 @@ multipliers. Powtorzenia this samej station/band/mode liczone are raz. Click
 row sets band i emisje bandmapy, a jesli available is multiplier,
 aktywuje **New mult only**.
 
-Field **Hide calls/spotters** bandmapy przyjmuje list callsigns oddzielonych
-przecinkami, srednikami or spacjami. Dokladne dopasowanie ukrywa spot, when
-pasuje callsign station or callsign spottera; setting is zapamietywane locally.
+The saved `dxCluster/spotBlacklist` setting contains callsigns separated by
+commas, semicolons or spaces. An exact match hides a spot when either the station
+or spotter callsign matches. There is currently no GUI editor for this setting.
 
 ## 9. CW keyer and F1–F8 messages
 

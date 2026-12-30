@@ -24,7 +24,6 @@
 #include <QClipboard>
 #include <QCryptographicHash>
 #include <QComboBox>
-#include <QCompleter>
 #include <QCheckBox>
 #include <QDateEdit>
 #include <QDialog>
@@ -84,6 +83,12 @@
 #include <utility>
 
 using namespace logger;
+
+#if defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define LOGGER_UI_ADDRESS_SANITIZER 1
+#endif
+#endif
 
 class FakeGtty final : public QTcpServer {
 public:
@@ -324,7 +329,7 @@ private slots:
     void neededSummaryCountsNewQsosAndMultipliers();
     void scoreSummarySeparatesMultiplierDefinitions_data();
     void scoreSummarySeparatesMultiplierDefinitions();
-    void bandmapBlacklistAndAggregatesSpotSources();
+    void bandmapBlacklistAndDeduplicatesSpots();
     void languagePreferenceIsPersisted();
     void polishCatalogTranslatesWindowAfterRestart();
     void aboutDialogShowsVersionBuildAndAuthor();
@@ -367,7 +372,7 @@ private slots:
     void ctrlWipeClearsCallAndReceivedExchange();
     void supportDataDownloadActionsExist();
     void automaticBackupSettingsArePersisted();
-    void callCompletionUsesLoggedCallsWithoutReplacingInput();
+    void checkPartialUsesLoggedCallsWithoutReplacingInput();
     void logSearchAndFiltersPreserveChronologicalResults();
     void enterLogsQsoAndRefreshesTable();
     void invalidExchangeIsRejectedWithMessage();
@@ -3063,9 +3068,7 @@ void MainWindowUiTest::bandmapNewMultiplierFilterAndMatrixUpdate()
     QVERIFY(bandmap != nullptr);
     QVERIFY(newMultiplierFilter != nullptr);
     QVERIFY(checkCallGrid != nullptr);
-    QVERIFY(bandmap->columnCount() >= 6);
-    QCOMPARE(bandmap->item(0, 4)->text(),
-             QStringLiteral("local-skimmer:7300"));
+    QTRY_COMPARE(bandmap->rowCount(), 3);
 
     callEdit()->setText(QStringLiteral("W1BBB"));
     QCoreApplication::processEvents();
@@ -3289,7 +3292,7 @@ void MainWindowUiTest::neededSummaryCountsNewQsosAndMultipliers()
     };
     int row = findCellRow(QStringLiteral("40m"), QStringLiteral("CW"));
     QVERIFY(row >= 0);
-    QCOMPARE(summary->item(row, 2)->text(), QStringLiteral("2"));
+    QTRY_COMPARE(summary->item(row, 2)->text(), QStringLiteral("2"));
     QCOMPARE(summary->item(row, 3)->text(), QStringLiteral("2"));
 
     enterQso(QStringLiteral("W1AAA"), QString(), QStringLiteral("1"));
@@ -3320,7 +3323,7 @@ void MainWindowUiTest::neededSummaryCountsNewQsosAndMultipliers()
     QVERIFY(multFilter->isChecked());
 }
 
-void MainWindowUiTest::bandmapBlacklistAndAggregatesSpotSources()
+void MainWindowUiTest::bandmapBlacklistAndDeduplicatesSpots()
 {
     const auto addSpot = [this](const QString &callsign, const QString &spotter,
                                 const QString &source) {
@@ -3347,11 +3350,8 @@ void MainWindowUiTest::bandmapBlacklistAndAggregatesSpotSources()
     auto *bandmap = m_window->findChild<QTableWidget *>(QStringLiteral("dxBandmap"));
     auto *bandFilter = m_window->findChild<QComboBox *>(
         QStringLiteral("bandmapBandFilter"));
-    auto *blacklist = m_window->findChild<QLineEdit *>(
-        QStringLiteral("spotBlacklistEdit"));
     QVERIFY(bandmap != nullptr);
     QVERIFY(bandFilter != nullptr);
-    QVERIFY(blacklist != nullptr);
     bandFilter->setCurrentIndex(bandFilter->findData(QString()));
     QCOMPARE(bandmap->rowCount(), 2);
 
@@ -3362,22 +3362,11 @@ void MainWindowUiTest::bandmapBlacklistAndAggregatesSpotSources()
         }
     }
     QVERIFY(goodRow >= 0);
-    QVERIFY(bandmap->item(goodRow, 4)->text().contains(
-        QStringLiteral("(+1 sources)")));
-    QVERIFY(bandmap->item(goodRow, 4)->toolTip().contains(
-        QStringLiteral("2 reports")));
-    QVERIFY(bandmap->item(goodRow, 4)->toolTip().contains(
-        QStringLiteral("skimmer-b")));
-
-    blacklist->setText(QStringLiteral("W1BAD, K1SPOTTER"));
+    QSettings().setValue(QStringLiteral("dxCluster/spotBlacklist"),
+                         QStringLiteral("W1BAD, K1SPOTTER"));
+    QVERIFY(QMetaObject::invokeMethod(m_window.get(), "refreshBandmap"));
     QCOMPARE(bandmap->rowCount(), 1);
     QCOMPARE(bandmap->item(0, 1)->text(), QStringLiteral("W1GOOD"));
-    QCOMPARE(QSettings().value(QStringLiteral("dxCluster/spotBlacklist")).toString(),
-             QString());
-    blacklist->setFocus();
-    QTest::keyClick(blacklist, Qt::Key_Return);
-    QCOMPARE(QSettings().value(QStringLiteral("dxCluster/spotBlacklist")).toString(),
-             QStringLiteral("W1BAD, K1SPOTTER"));
 }
 
 void MainWindowUiTest::languagePreferenceIsPersisted()
@@ -4767,7 +4756,7 @@ void MainWindowUiTest::runWhenModalAppears(const std::function<void(QDialog *)> 
     timer->start();
 }
 
-void MainWindowUiTest::callCompletionUsesLoggedCallsWithoutReplacingInput()
+void MainWindowUiTest::checkPartialUsesLoggedCallsWithoutReplacingInput()
 {
     enterQso(QStringLiteral("W1AW"), QStringLiteral("599"), QStringLiteral("1"));
     auto *rateText = m_window->findChild<QLabel *>(QStringLiteral("rateText"));
@@ -4777,23 +4766,22 @@ void MainWindowUiTest::callCompletionUsesLoggedCallsWithoutReplacingInput()
     QVERIFY(m_window->findChild<QWidget *>(QStringLiteral("ratePaceChart")) != nullptr);
     QLineEdit *edit = callEdit();
     edit->setText(QStringLiteral("W1"));
-    QCompleter *completer = edit->completer();
-    QVERIFY(completer != nullptr);
-    completer->setCompletionPrefix(edit->text());
-    QCOMPARE(completer->completionCount(), 1);
-    QCOMPARE(completer->currentCompletion(), QStringLiteral("W1AW"));
+    auto *partial = m_window->findChild<QListWidget *>(QStringLiteral("checkPartial"));
+    QVERIFY(partial != nullptr);
+    QCOMPARE(partial->count(), 1);
+    QCOMPARE(partial->item(0)->text(), QStringLiteral("W1AW"));
     QCOMPARE(edit->text(), QStringLiteral("W1"));
 
     edit->setText(QStringLiteral("W1A"));
-    completer->setCompletionPrefix(edit->text());
-    QCOMPARE(completer->completionCount(), 1);
-    QCOMPARE(completer->currentCompletion(), QStringLiteral("W1AW"));
+    QCOMPARE(partial->count(), 1);
+    QCOMPARE(partial->item(0)->text(), QStringLiteral("W1AW"));
     QCOMPARE(edit->text(), QStringLiteral("W1A"));
 
     edit->clear();
     edit->setFocus();
     QTest::keyClicks(edit, QStringLiteral("W1"));
-    QTRY_VERIFY(completer->popup()->isVisible());
+    QCOMPARE(partial->count(), 1);
+    QCOMPARE(partial->item(0)->text(), QStringLiteral("W1AW"));
     QCOMPARE(edit->text(), QStringLiteral("W1"));
 }
 
@@ -4998,7 +4986,7 @@ void MainWindowUiTest::editDialogValidatesAndSaves()
     });
     QMetaObject::invokeMethod(m_window.get(), "editSelectedQso", Q_ARG(int, 0), Q_ARG(int, 0));
     QVERIFY(sawError);
-    QCOMPARE(table()->item(0, 5)->text(), QStringLiteral("W1AW"));
+    QCOMPARE(table()->item(0, 5)->text(), QStringLiteral("SP5ZZ"));
     QVERIFY(table()->item(0, 7)->text().contains(QStringLiteral("42")));
     QVERIFY(message().contains(QStringLiteral("updated")));
 }
@@ -5739,11 +5727,12 @@ void MainWindowUiTest::openLogActionOpensIndependentFile()
     QVERIFY(m_window->findChild<QAction *>(QStringLiteral("allowDupeLoggingAction"))->isChecked());
        QVERIFY(m_window->findChild<QLabel *>(QStringLiteral("topStatus"))->text()
                 .contains(QStringLiteral("SN9FILE (SP9OP)")));
-    callEdit()->setText(QStringLiteral("SP9PORT"));
+    callEdit()->setText(QStringLiteral("SP9"));
     QCoreApplication::processEvents();
-    auto *completer = callEdit()->completer();
-    QVERIFY(completer != nullptr);
-    QVERIFY(completer->completionModel()->rowCount() > 0);
+    auto *partial = m_window->findChild<QListWidget *>(QStringLiteral("checkPartial"));
+    QVERIFY(partial != nullptr);
+    QCOMPARE(partial->count(), 1);
+    QCOMPARE(partial->item(0)->text(), QStringLiteral("SP9SCP"));
 }
 
 void MainWindowUiTest::cancellingFileDialogsPreservesOpenLog()
@@ -6330,7 +6319,18 @@ void MainWindowUiTest::loggingStaysFastWithTwoThousandQsos()
             << worst << "ms, rows" << table()->rowCount() << message();
     const auto stored = m_repository->qsosForContest(contestId, 0, &error);
     QCOMPARE(stored.size(), seeded + added);
-    QVERIFY2(sum / double(added) < 500.0, "adding QSOs became slow");
+#if defined(__SANITIZE_ADDRESS__) || defined(LOGGER_UI_ADDRESS_SANITIZER)
+    // Instrumentation substantially increases UI and rendering costs.
+    constexpr double maxAverageMs = 1500.0;
+    constexpr qint64 maxPreviewMs = 15000;
+#else
+    constexpr double maxAverageMs = 500.0;
+    constexpr qint64 maxPreviewMs = 5000;
+#endif
+    const double averageMs = sum / double(added);
+    QVERIFY2(averageMs < maxAverageMs,
+             qPrintable(QStringLiteral("average %1 ms exceeds limit %2 ms")
+                            .arg(averageMs).arg(maxAverageMs)));
 
     table()->setCurrentCell(250, 5);
     table()->scrollToItem(table()->item(250, 5), QAbstractItemView::PositionAtTop);
@@ -6383,8 +6383,11 @@ void MainWindowUiTest::loggingStaysFastWithTwoThousandQsos()
         QCOMPARE(callEdit()->selectedText(), QStringLiteral("9DRA"));
         QVERIFY(callEdit()->hasFocus());
     }
-    qInfo() << "PERF 32 color + 6 font previews with ~2000 QSOs:" << preview.elapsed() << "ms";
-    QVERIFY2(preview.elapsed() < 5000, "appearance previews became slow on a large log");
+    const qint64 previewMs = preview.elapsed();
+    qInfo() << "PERF 32 color + 6 font previews with ~2000 QSOs:" << previewMs << "ms";
+    QVERIFY2(previewMs < maxPreviewMs,
+             qPrintable(QStringLiteral("appearance previews took %1 ms; limit %2 ms")
+                            .arg(previewMs).arg(maxPreviewMs)));
     QCOMPARE(resetSpy.count(), 0);
     QVERIFY(changes.exec(QStringLiteral("SELECT total_changes()")));
     QVERIFY(changes.next());

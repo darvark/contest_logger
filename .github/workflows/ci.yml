@@ -45,8 +45,7 @@ jobs:
       - name: Test dependency checker
         run: bash tests/test_check_build_deps.sh
       - name: Run CTest
-        # UI tests are temporarily disabled, see TODO.md.
-        run: ctest --test-dir build/ci -E '^ui_tests$' --output-on-failure --no-tests=error
+        run: ctest --test-dir build/ci --output-on-failure --no-tests=error
 
   test-distros:
     name: Tests (${{ matrix.distro }})
@@ -92,8 +91,7 @@ jobs:
       - name: Test dependency checker
         run: bash tests/test_check_build_deps.sh
       - name: Run CTest
-        # UI tests are temporarily disabled, see TODO.md.
-        run: ctest --test-dir build/ci -E '^ui_tests$' --output-on-failure --no-tests=error
+        run: ctest --test-dir build/ci --output-on-failure --no-tests=error
 
   lint:
     name: Static analysis
