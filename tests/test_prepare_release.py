@@ -1,11 +1,18 @@
+import os
+import re
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "tools" / "prepare_release.py"
+CHECKOUT_ACTION = (
+    Path(__file__).resolve().parents[1]
+    / ".github" / "actions" / "checkout-tested-source" / "action.yml"
+)
 
 
 class PrepareReleaseTest(unittest.TestCase):
@@ -102,9 +109,12 @@ class PrepareReleaseTest(unittest.TestCase):
 
     def test_prepared_commit_can_be_restored_from_bundle(self):
         source = self.git("rev-parse", "HEAD").stdout.strip()
-        with tempfile.TemporaryDirectory() as clone_dir:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            clone_dir = Path(temp_dir) / "workspace"
+            artifact_dir = Path(temp_dir) / "runner" / "release-prepared"
+            artifact_dir.mkdir(parents=True)
             subprocess.run(
-                ["git", "clone", "-q", "--shared", str(self.repo), clone_dir],
+                ["git", "clone", "-q", "--shared", str(self.repo), str(clone_dir)],
                 check=True,
             )
             result = self.prepare("0.2.2")
@@ -112,16 +122,49 @@ class PrepareReleaseTest(unittest.TestCase):
             self.git("add", "CMakeLists.txt", "CHANGELOG.md")
             self.git("commit", "-qm", "Prepare release")
             prepared = self.git("rev-parse", "HEAD").stdout.strip()
-            bundle = self.repo / "source.bundle"
+            bundle = artifact_dir / "source.bundle"
             self.git("bundle", "create", str(bundle), "HEAD", f"^{source}")
-            subprocess.run(
-                ["git", "fetch", str(bundle), "HEAD"], cwd=clone_dir,
-                check=True, capture_output=True,
+            action = CHECKOUT_ACTION.read_text(encoding="utf-8")
+            step = re.search(r"(?m)^      run: \|\n((?:        .*\n)+)", action)
+            self.assertIsNotNone(step, "Release checkout action has no shell step")
+            env = os.environ.copy()
+            env.update(
+                GIT_TEST_ASSUME_DIFFERENT_OWNER="1",
+                GIT_CONFIG_GLOBAL=os.devnull,
+                GIT_CONFIG_SYSTEM=os.devnull,
+                LC_ALL="C",
+                GITHUB_WORKSPACE=str(clone_dir),
+                RUNNER_TEMP=str(artifact_dir.parent),
+                PREPARED_COMMIT=source,
             )
-            fetched = subprocess.check_output(
-                ["git", "rev-parse", "FETCH_HEAD"], cwd=clone_dir, text=True
+            unchecked = subprocess.run(
+                ["git", "rev-parse", "HEAD"], cwd=clone_dir,
+                env=env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(unchecked.returncode, 0)
+            self.assertIn("dubious ownership", unchecked.stderr)
+            shell_step = textwrap.dedent(step.group(1))
+            mismatch = subprocess.run(
+                ["bash", "-e", "-o", "pipefail", "-c", shell_step],
+                cwd=clone_dir, env=env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(mismatch.returncode, 0)
+            self.assertEqual(
+                subprocess.check_output(
+                    ["git", "rev-parse", "HEAD"], cwd=clone_dir, text=True,
+                ).strip(),
+                source,
+            )
+            env["PREPARED_COMMIT"] = prepared
+            result = subprocess.run(
+                ["bash", "-e", "-o", "pipefail", "-c", shell_step],
+                cwd=clone_dir, env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            restored = subprocess.check_output(
+                ["git", "rev-parse", "HEAD"], cwd=clone_dir, text=True,
             ).strip()
-            self.assertEqual(fetched, prepared)
+            self.assertEqual(restored, prepared)
 
 
 if __name__ == "__main__":
