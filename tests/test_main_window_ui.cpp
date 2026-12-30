@@ -204,13 +204,18 @@ public:
     }
 };
 
-static int countColorPixels(const QImage &image, const QColor &color, const QRect &area)
+static int countColorPixels(const QImage &image, const QColor &color, const QRect &area,
+                            int tolerance = 0)
 {
     const QRect bounds = image.rect().intersected(area);
     int count = 0;
     for (int y = bounds.top(); y <= bounds.bottom(); ++y) {
         for (int x = bounds.left(); x <= bounds.right(); ++x) {
-            count += image.pixelColor(x, y) == color;
+            const QColor pixel = image.pixelColor(x, y);
+            count += qAbs(pixel.red() - color.red()) <= tolerance
+                && qAbs(pixel.green() - color.green()) <= tolerance
+                && qAbs(pixel.blue() - color.blue()) <= tolerance
+                && qAbs(pixel.alpha() - color.alpha()) <= tolerance;
         }
     }
     return count;
@@ -4402,7 +4407,9 @@ void MainWindowUiTest::appearanceSemanticStatesAndSelection()
     clusterImage.fill(Qt::transparent);
     cluster->viewport()->render(&clusterImage);
     QCOMPARE(clusterImage.pixelColor(clusterCell.topLeft() + QPoint(2, 2)), QColor("#333344"));
-    QVERIFY(countColorPixels(clusterImage, QColor("#FFEEDD"), clusterCell) > 0);
+    // Antialiasing can blend even the most opaque glyph pixels with the background.
+    QVERIFY(countColorPixels(clusterImage, QColor("#FFEEDD"), clusterCell, 16) > 0);
+    QCOMPARE(countColorPixels(clusterImage, QColor("#99FF22"), clusterCell, 16), 0);
     QVERIFY2(m_window->applyAppearanceOverrides({}, error), qPrintable(error));
     const auto resetInvalid = table()->findItems(QStringLiteral("W1AW"), Qt::MatchExactly);
     QCOMPARE(resetInvalid.size(), 1);
