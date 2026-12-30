@@ -164,9 +164,10 @@ git push origin release-request/0.2.2
 The version in the tag must be greater than the CMake version and every
 existing `X.Y.Z` tag; the latest such tag must be an ancestor of the request.
 The workflow prepares a new commit with that version and a `CHANGELOG.md`
-entry covering commits since the previous tag. All tests and static analysis
-run against the prepared commit. After they pass, separate x86-64 packages
-for Ubuntu 24.04, Debian 13, and Fedora 45 are built and installation-tested.
+entry, moving the `Unreleased` section and listing commits since the previous
+tag. All tests and static analysis run against the prepared commit. After they
+pass, separate x86-64 packages for Ubuntu 24.04, Debian 13, and Fedora 45 are
+built and installation-tested.
 
 Only after all stages succeed does the workflow push the prepared commit to the
 default branch, create the `X.Y.Z` tag and publish a GitHub Release with the

@@ -15,6 +15,8 @@ PROJECT = re.compile(
     r"([0-9]+\.[0-9]+\.[0-9]+)(\s)"
 )
 HEADER = "# Changelog\n"
+UNRELEASED = re.compile(r"(?m)^## \[Unreleased\][ \t]*\n")
+NEXT_RELEASE = re.compile(r"(?m)^## ")
 
 
 def version_tuple(value):
@@ -52,9 +54,19 @@ def prepare(version, notes_path):
     changelog = changelog_path.read_text(encoding="utf-8")
     if not changelog.startswith(HEADER):
         raise ValueError("CHANGELOG.md must start with '# Changelog'")
+    unreleased = list(UNRELEASED.finditer(changelog))
+    if len(unreleased) > 1:
+        raise ValueError("CHANGELOG.md contains multiple Unreleased sections")
+    summary = ""
+    if unreleased:
+        start = unreleased[0]
+        next_release = NEXT_RELEASE.search(changelog, start.end())
+        end = next_release.start() if next_release else len(changelog)
+        summary = changelog[start.end():end].strip()
     date = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+    details = f"{summary}\n\n### Commits\n\n" if summary else ""
     notes = (
-        f"## {version} - {date}\n\n{commits}\n\n"
+        f"## {version} - {date}\n\n{details}{commits}\n\n"
         "Linux packages use the distribution's Hamlib. Ubuntu 24.04 and "
         "Debian 13 may provide versions with a use-after-free; install Hamlib "
         "4.6.3 or newer, or a distribution-patched version.\n"
@@ -63,9 +75,14 @@ def prepare(version, notes_path):
         lambda match: match.group(1) + version + match.group(3), cmake, count=1
     )
     cmake_path.write_text(updated_cmake, encoding="utf-8")
-    changelog_path.write_text(
-        HEADER + "\n" + notes + changelog[len(HEADER):], encoding="utf-8"
-    )
+    if unreleased:
+        updated_changelog = (
+            changelog[:start.start()] + "## [Unreleased]\n\n"
+            + notes + "\n" + changelog[end:]
+        )
+    else:
+        updated_changelog = HEADER + "\n" + notes + changelog[len(HEADER):]
+    changelog_path.write_text(updated_changelog, encoding="utf-8")
     Path(notes_path).write_text(notes, encoding="utf-8")
 
 

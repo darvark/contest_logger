@@ -60,6 +60,35 @@ class PrepareReleaseTest(unittest.TestCase):
                 self.assertEqual((self.repo / "CMakeLists.txt").read_text(), original)
                 self.assertFalse((self.repo / "notes.md").exists())
 
+    def test_moves_unreleased_summary_to_release_and_keeps_history(self):
+        (self.repo / "CHANGELOG.md").write_text(
+            "# Changelog\n\nIntroduction.\n\n## [Unreleased]\n\n"
+            "### Added\n\n- New feature.\n\n"
+            "## 0.2.1 - 2026-12-15\n\n- Previous feature.\n",
+            encoding="utf-8",
+        )
+        result = self.prepare("0.2.2")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        notes = (self.repo / "notes.md").read_text()
+        changelog = (self.repo / "CHANGELOG.md").read_text()
+        self.assertIn("### Added\n\n- New feature.", notes)
+        self.assertIn("### Commits\n\n- Fix radio (", notes)
+        self.assertIn(notes, changelog)
+        self.assertIn("## [Unreleased]\n\n## 0.2.2", changelog)
+        self.assertEqual(changelog.count("- New feature."), 1)
+        self.assertIn("## 0.2.1 - 2026-12-15\n\n- Previous feature.", changelog)
+        self.assertIn("Introduction.", changelog)
+
+    def test_rejects_duplicate_unreleased_sections(self):
+        (self.repo / "CHANGELOG.md").write_text(
+            "# Changelog\n\n## [Unreleased]\n\n- One.\n\n"
+            "## [Unreleased]\n\n- Two.\n",
+            encoding="utf-8",
+        )
+        result = self.prepare("0.2.2")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.repo / "notes.md").exists())
+
     def test_rejects_latest_version_on_another_branch(self):
         self.git("checkout", "-qb", "other")
         (self.repo / "other").write_text("other")

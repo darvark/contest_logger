@@ -166,9 +166,10 @@ git push origin release-request/0.2.2
 Wersja z tagu musi być większa od wersji w CMake i wszystkich istniejących
 tagów `X.Y.Z`; ostatni taki tag musi być przodkiem zgłoszonego commitu.
 Workflow przygotowuje nowy commit z tą wersją i wpisem w `CHANGELOG.md`,
-obejmującym commity od poprzedniego tagu. Wszystkie testy i analiza statyczna
-działają na przygotowanym commicie. Po ich sukcesie budowane i instalacyjnie
-sprawdzane są osobne paczki x86-64 dla Ubuntu 24.04, Debiana 13 i Fedory 45.
+przenosząc zawartość sekcji `Unreleased` i dopisując commity od poprzedniego
+tagu. Wszystkie testy i analiza statyczna działają na przygotowanym commicie.
+Po ich sukcesie budowane i instalacyjnie sprawdzane są osobne paczki x86-64
+dla Ubuntu 24.04, Debiana 13 i Fedory 45.
 
 Dopiero po sukcesie wszystkich etapów workflow dopisuje przygotowany commit do
 gałęzi domyślnej, tworzy tag `X.Y.Z` oraz GitHub Release z paczkami i plikiem
