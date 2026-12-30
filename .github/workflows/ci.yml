@@ -197,6 +197,8 @@ jobs:
           done
       - name: Test release preparation
         run: python3 -m unittest discover -s tests -p test_prepare_release.py
+      - name: Test package dependency checks
+        run: bash tests/test_package_linux.sh
 
   package:
     name: Package (${{ matrix.distro }})
@@ -216,7 +218,7 @@ jobs:
             format: deb
             install: >-
               apt-get update &&
-              apt-get install -y git cmake ninja-build g++ make dpkg-dev
+              apt-get install -y git cmake ninja-build g++ make dpkg-dev file
               qt6-base-dev qt6-serialport-dev qt6-tools-dev qt6-l10n-tools
               libqt6sql6-sqlite qt6-qpa-plugins libyaml-cpp-dev libhamlib-dev
           - distro: debian-13
@@ -224,7 +226,7 @@ jobs:
             format: deb
             install: >-
               apt-get update &&
-              apt-get install -y git cmake ninja-build g++ make dpkg-dev
+              apt-get install -y git cmake ninja-build g++ make dpkg-dev file
               qt6-base-dev qt6-serialport-dev qt6-tools-dev qt6-l10n-tools
               libqt6sql6-sqlite qt6-qpa-plugins libyaml-cpp-dev libhamlib-dev
           - distro: fedora-45

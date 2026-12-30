@@ -220,6 +220,8 @@ the system. Hamlib is required by default so packaging does not silently omit
 hardware CAT/CW support. Packaging scripts build a test-free Release
 configuration; tests can be run separately in the Debug configuration described
 above.
+Building a DEB also requires the `file` utility, used by CPack to determine
+library dependencies. The `--install-deps` option installs it.
 
 Script options:
 

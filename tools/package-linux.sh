@@ -89,7 +89,8 @@ if ((install_deps)); then
     fi
     if [[ $format == deb ]]; then
         require_command apt-get
-        deps=(build-essential cmake ninja-build dpkg-dev qt6-base-dev
+        deps=(build-essential cmake ninja-build dpkg-dev file qt6-base-dev
+            qt6-serialport-dev qt6-tools-dev qt6-l10n-tools
             libqt6sql6-sqlite qt6-qpa-plugins libyaml-cpp-dev)
         [[ $hamlib == OFF ]] || deps+=(libhamlib-dev)
         "${root[@]}" apt-get update
@@ -97,7 +98,7 @@ if ((install_deps)); then
     else
         require_command dnf
         deps=(gcc-c++ cmake ninja-build rpm-build qt6-qtbase-devel
-             yaml-cpp-devel)
+             qt6-qtserialport-devel qt6-qttools-devel qt6-linguist yaml-cpp-devel)
         [[ $hamlib == OFF ]] || deps+=(hamlib-devel)
         "${root[@]}" dnf install -y "${deps[@]}"
     fi
@@ -107,7 +108,7 @@ for tool in cmake cpack c++; do
     require_command "$tool"
 done
 case "$format" in
-    deb) require_command dpkg-deb; require_command dpkg-shlibdeps ;;
+    deb) require_command dpkg-deb; require_command dpkg-shlibdeps; require_command file ;;
     rpm) require_command rpmbuild ;;
     slackware)
         for tool in tar xz mktemp; do require_command "$tool"; done

@@ -223,6 +223,8 @@ komunikat o błędzie, a skrypt nie zmienia systemu. Domyślnie Hamlib jest
 wymagana, aby pakowanie nie pomijało po cichu sprzętowej obsługi CAT/CW.
 Skrypty pakujące budują konfigurację Release bez testów; testy można uruchomić
 osobno w konfiguracji Debug opisanej powyżej.
+Do tworzenia pakietu DEB wymagane jest także narzędzie `file`, używane przez
+CPack do ustalania zależności bibliotek. Opcja `--install-deps` je instaluje.
 
 Opcje skryptu:
 
