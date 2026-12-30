@@ -5,6 +5,8 @@ functionality present at that tag; it is not a complete pre-0.2.0 history.
 
 ## [Unreleased]
 
+## 0.2.2 - 2026-12-30
+
 ### Added
 
 - Added an ARRL RTTY Roundup starter contest definition.
@@ -36,6 +38,30 @@ functionality present at that tag; it is not a complete pre-0.2.0 history.
 - Contest profiles are starter definitions and are not certified against
   every edition of the rules. Hardware and multi-station operation require
   further validation; see [TODO.md](TODO.md).
+
+### Commits
+
+- poprawka dla testu synchronizacji (c604ad3)
+- poprawki do budowania paczek (6336af7)
+- poprawki do checkout test (ecf538c)
+- aktualizacja dokumentacji (334792a)
+- dodano workflow do tagowania i release (30f0329)
+- naprawa testow i aktualizacja dokumentacji (c5aaf52)
+- poprawki testow - cz3 (3febd09)
+- poprawki testow - cz2 (2d24225)
+- poprawki testow (6500e1e)
+- dodano testy dla debiana oraz fedora (d9f1bca)
+- fix type error (6d8a980)
+- add github actions (b08abfb)
+- aktualizacja GTTY (aaedb94)
+- Dodano kompatybilnosc wsteczna dla qt6.2 (c0d9c0f)
+- poprawki dla hamlib wersji rozwojowej. zachowana kompatybilnosc dla 4.7.2 (95b00ce)
+- update readme (166494f)
+- Te same makra dzialaja dla CW i RTTY, w RTTY makra wysylane sa do GTTY (8eb8568)
+- Dodano ARRL RTTY Roundup (cd7b245)
+- Aktualizacja skryptu budujacego (2d12d6e)
+
+Linux packages use the distribution's Hamlib. Ubuntu 24.04 and Debian 13 may provide versions with a use-after-free; install Hamlib 4.6.3 or newer, or a distribution-patched version.
 
 ## 0.2.1 - 2026-12-15
 
