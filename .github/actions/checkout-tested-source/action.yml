@@ -1,0 +1,25 @@
+name: Restore prepared release source
+description: Restore and verify the prepared release commit after checkout.
+inputs:
+  release:
+    required: true
+    description: Whether this is a release request.
+  commit:
+    required: false
+    description: Expected prepared release commit.
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@v4
+      if: inputs.release == 'true'
+      with:
+        name: release-prepared
+        path: ${{ runner.temp }}/release-prepared
+    - if: inputs.release == 'true'
+      shell: bash
+      env:
+        PREPARED_COMMIT: ${{ inputs.commit }}
+      run: |
+        git fetch "$RUNNER_TEMP/release-prepared/source.bundle" HEAD
+        [[ "$(git rev-parse FETCH_HEAD)" == "$PREPARED_COMMIT" ]]
+        git checkout --detach "$PREPARED_COMMIT"

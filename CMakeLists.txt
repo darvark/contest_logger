@@ -208,7 +208,7 @@ endif()
 install(DIRECTORY contests/examples/
     DESTINATION share/contest-logger/contests
 )
-install(FILES README.md README.en.md TODO.md
+install(FILES README.md README.en.md CHANGELOG.md TODO.md
     FUNKCJONALNOSCI.md FEATURES.md LICENSE
     DESTINATION share/doc/contest-logger
 )

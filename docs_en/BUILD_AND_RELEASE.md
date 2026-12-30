@@ -151,6 +151,38 @@ Hamlib during building. The `rigctld` test is skipped if the tool is not in
 
 ## Linux installation packages
 
+### Automated GitHub Actions release
+
+Request a release by pushing a `release-request/X.Y.Z` tag pointing at the
+current default-branch commit, for example:
+
+```sh
+git tag release-request/0.2.2
+git push origin release-request/0.2.2
+```
+
+The version in the tag must be greater than the CMake version and every
+existing `X.Y.Z` tag; the latest such tag must be an ancestor of the request.
+The workflow prepares a new commit with that version and a `CHANGELOG.md`
+entry covering commits since the previous tag. All tests and static analysis
+run against the prepared commit. After they pass, separate x86-64 packages
+for Ubuntu 24.04, Debian 13, and Fedora 45 are built and installation-tested.
+
+Only after all stages succeed does the workflow push the prepared commit to the
+default branch, create the `X.Y.Z` tag and publish a GitHub Release with the
+packages and `RELEASE_NOTES.md`. The release description uses the same
+changelog entry; GitHub also provides ZIP and tar.gz source archives for the
+release tag. The request tag remains on the original commit.
+
+Actions needs `contents: write`, and branch protection must permit GitHub
+Actions to push. Publication stops if the default branch changes during the
+run. Branch, tag, and release updates are not one transaction: after a
+publication failure, check which items were created before completing the
+release manually. The packages use the distribution's Hamlib; update that
+library if it contains the bug described above.
+
+### Local builds
+
 Build the package for the target distribution and architecture. An Ubuntu DEB
 package need not be compatible with Debian or another Ubuntu release, and an
 RPM package should match the target Fedora release. The script does not perform

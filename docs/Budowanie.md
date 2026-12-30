@@ -153,6 +153,39 @@ Hamlib.
 
 ## Pakiety instalacyjne dla Linuxa
 
+### Automatyczne wydanie w GitHub Actions
+
+Aby zgłosić wydanie, wypchnij tag `release-request/X.Y.Z` wskazujący
+aktualny commit gałęzi domyślnej, np.:
+
+```sh
+git tag release-request/0.2.2
+git push origin release-request/0.2.2
+```
+
+Wersja z tagu musi być większa od wersji w CMake i wszystkich istniejących
+tagów `X.Y.Z`; ostatni taki tag musi być przodkiem zgłoszonego commitu.
+Workflow przygotowuje nowy commit z tą wersją i wpisem w `CHANGELOG.md`,
+obejmującym commity od poprzedniego tagu. Wszystkie testy i analiza statyczna
+działają na przygotowanym commicie. Po ich sukcesie budowane i instalacyjnie
+sprawdzane są osobne paczki x86-64 dla Ubuntu 24.04, Debiana 13 i Fedory 45.
+
+Dopiero po sukcesie wszystkich etapów workflow dopisuje przygotowany commit do
+gałęzi domyślnej, tworzy tag `X.Y.Z` oraz GitHub Release z paczkami i plikiem
+`RELEASE_NOTES.md`. Opis wydania pochodzi z tego samego wpisu changeloga;
+GitHub udostępnia także archiwa ZIP i tar.gz kodu właściwego tagu. Tag
+zgłoszeniowy pozostaje na pierwotnym commicie.
+
+Actions musi mieć uprawnienie `contents: write`, a reguły ochrony gałęzi
+muszą dopuszczać zapis przez GitHub Actions. Jeżeli gałąź domyślna zmieni się
+podczas przebiegu, publikacja zostanie przerwana. Aktualizacja gałęzi, tagu
+i release nie jest jedną transakcją: po błędzie publikacji sprawdź, które
+elementy już powstały, przed ręcznym dokończeniem wydania. Paczki korzystają
+z Hamlib dystrybucji; aktualizacja tej biblioteki pozostaje konieczna, jeśli
+zawiera opisany wyżej błąd.
+
+### Budowanie lokalne
+
 Buduj pakiet dla docelowej dystrybucji i architektury. Pakiet DEB z Ubuntu nie
 musi być zgodny z Debianem ani innym wydaniem Ubuntu, a pakiet RPM powinien
 odpowiadać docelowemu wydaniu Fedory. Skrypt nie wykonuje kompilacji
