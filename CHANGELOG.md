@@ -30,6 +30,10 @@ functionality present at that tag; it is not a complete pre-0.2.0 history.
   the old keyboard selection in the Call field, blacklist editor, and
   aggregated spot-source details remain unavailable.
 
+### Fixed
+
+- Fixed CTY-dependent sent exchange validation when creating or editing a log.
+
 ### Known limitations
 
 - The sanitizer job uses Hamlib 4.7.2 to avoid a use-after-free in older

@@ -119,10 +119,12 @@ QString fieldHint(const ExchangeFieldDefinition &field)
 } // namespace
 
 NewLogDialog::NewLogDialog(QVector<NewLogContestOption> options, const Station &station,
-                           QStringList existingLogNames, QWidget *parent)
+                           QStringList existingLogNames,
+                           ContestEngine::MultiplierResolver resolver, QWidget *parent)
     : QDialog(parent)
     , m_options(std::move(options))
     , m_existingLogNames(std::move(existingLogNames))
+    , m_resolver(std::move(resolver))
 {
     std::stable_sort(m_options.begin(), m_options.end(),
                      [](const NewLogContestOption &left, const NewLogContestOption &right) {
@@ -163,10 +165,12 @@ NewLogDialog::NewLogDialog(QVector<NewLogContestOption> options, const Station &
 
 NewLogDialog::NewLogDialog(const NewLogContestOption &option, const Contest &log,
                            const QMap<QString, QString> &sentExchange,
-                           QStringList existingLogNames, QWidget *parent)
+                           QStringList existingLogNames,
+                           ContestEngine::MultiplierResolver resolver, QWidget *parent)
     : QDialog(parent)
     , m_options{option}
     , m_existingLogNames(std::move(existingLogNames))
+    , m_resolver(std::move(resolver))
     , m_editMode(true)
     , m_nameEdited(true)
 {
@@ -613,9 +617,16 @@ QStringList NewLogDialog::validationProblems() const
     if (definition.bands.isEmpty() || definition.modes.isEmpty()) {
         return problems;
     }
+    ContestEvaluationContext context;
+    if (m_resolver) {
+        Qso candidate;
+        candidate.callsign = QStringLiteral("K1ABC");
+        candidate.stationCallsign = m_callsign->text().trimmed().toUpper();
+        context.resolvedMultiplierValues = m_resolver(candidate);
+    }
     const ContestEvaluationResult result = ContestEngine().evaluate(
         definition, QStringLiteral("K1ABC"), definition.bands.constFirst(),
-        definition.modes.constFirst(), {}, {}, definition.serialStart, sentExchange());
+        definition.modes.constFirst(), {}, context, definition.serialStart, sentExchange());
     for (const ContestValidationIssue &issue : result.issues) {
         if (!issue.field.startsWith(QStringLiteral("sent."))) {
             continue;

@@ -8578,7 +8578,7 @@ void MainWindow::importLog()
         if (!imported.stationCallsign.isEmpty()) {
             station.callsign = imported.stationCallsign;
         }
-        NewLogDialog dialog(options, station, {}, this);
+        NewLogDialog dialog(options, station, {}, multiplierResolver(), this);
         for (const auto &option : options) {
             if (option.definition.id.compare(imported.contestCode, Qt::CaseInsensitive) == 0
                 || (!option.definition.cabrilloContest.isEmpty()
@@ -10513,7 +10513,7 @@ void MainWindow::createNewLog()
         QMessageBox::critical(this, tr("Unable to load contest definition"), error);
         return;
     }
-    NewLogDialog dialog(options, m_defaultStation, {}, this);
+    NewLogDialog dialog(options, m_defaultStation, {}, multiplierResolver(), this);
     if (dialog.exec() != QDialog::Accepted || dialog.selectedOption() == nullptr) {
         return;
     }
@@ -10714,7 +10714,8 @@ void MainWindow::editLogProperties()
     if (current.stationCallsign.isEmpty()) {
         current.stationCallsign = m_station.callsign;
     }
-    NewLogDialog dialog(option, current, sentValues, logNames(contest->id), this);
+    NewLogDialog dialog(option, current, sentValues, logNames(contest->id),
+                        multiplierResolver(), this);
     if (m_repository.isStandaloneLog()) {
         dialog.findChild<QLineEdit *>(QStringLiteral("newLogName"))->setReadOnly(true);
     }

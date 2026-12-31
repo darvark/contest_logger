@@ -395,6 +395,8 @@ private slots:
     void serialFollowsStoredMaximum();
     void serverSerialReservationRequiresConnectionAndReservation();
     void newLogDialogRequiresCallsignAndContest();
+    void newLogConditionalExchangeValidation();
+    void newLogConditionalExchangeUsesLoadedCty();
     void newLogActionCreatesLogWithStationCallsign();
     void openLogActionOpensIndependentFile();
     void cancellingFileDialogsPreservesOpenLog();
@@ -5422,6 +5424,111 @@ void MainWindowUiTest::newLogDialogRequiresCallsignAndContest()
              QStringLiteral("MULTI-OP"));
     QCOMPARE(log.startsAtUtc->date(), QDate(2026, 3, 1));
     QCOMPARE(dialog.sentExchange().value(QStringLiteral("zone")), QStringLiteral("15"));
+}
+
+void MainWindowUiTest::newLogConditionalExchangeValidation()
+{
+    QFile source(QStringLiteral(CONTEST_LOGGER_TEST_SOURCE_DIR "/contests/examples/arrl-rtty-roundup.yaml"));
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    NewLogContestOption option;
+    QString error;
+    QVERIFY2(ContestDefinitionLoader().loadText(QString::fromUtf8(source.readAll()),
+                                                source.fileName(), option.definition, &error),
+             qPrintable(error));
+    Station station;
+    station.callsign = QStringLiteral("W1TEST");
+    const ContestEngine::MultiplierResolver resolver = [](const Qso &qso) {
+        return QMap<QString, QString>{
+            {QStringLiteral("station.station_class"),
+             qso.stationCallsign.startsWith(QLatin1String("W"))
+                 ? QStringLiteral("state") : QStringLiteral("dx")}};
+    };
+    NewLogDialog dialog({option}, station, {}, resolver);
+    auto *state = dialog.findChild<QLineEdit *>(QStringLiteral("newLogSent_state"));
+    QVERIFY(state);
+    state->setText(QStringLiteral("INVALID"));
+    QString warning;
+    runWhenModalAppears([&warning](QDialog *modal) {
+        auto *message = qobject_cast<QMessageBox *>(modal);
+        if (message) {
+            warning = message->text();
+        }
+        modal->accept();
+    });
+    dialog.accept();
+    QVERIFY(warning.contains(QStringLiteral("state")));
+    QCOMPARE(dialog.result(), int(QDialog::Rejected));
+    dialog.findChild<QLineEdit *>(QStringLiteral("newLogCallsign"))
+        ->setText(QStringLiteral("SP9TEST"));
+    dialog.accept();
+    QCOMPARE(dialog.result(), int(QDialog::Accepted));
+
+    NewLogDialog missingCty({option}, station, {});
+    warning.clear();
+    runWhenModalAppears([&warning](QDialog *modal) {
+        auto *message = qobject_cast<QMessageBox *>(modal);
+        if (message) {
+            warning = message->text();
+        }
+        modal->accept();
+    });
+    missingCty.accept();
+    QVERIFY(warning.contains(QStringLiteral("CTY")));
+    QCOMPARE(missingCty.result(), int(QDialog::Rejected));
+}
+
+void MainWindowUiTest::newLogConditionalExchangeUsesLoadedCty()
+{
+    QApplication::setAttribute(Qt::AA_DontUseNativeDialogs, true);
+    const QString ctyPath = m_dataDir.filePath(m_connectionName + QStringLiteral("-cty.dat"));
+    QFile cty(ctyPath);
+    QVERIFY(cty.open(QIODevice::WriteOnly));
+    cty.write("Poland: 15: 28: EU: 52: -18: -1: SP:\n SP;\n"
+              "United States: 5: 8: NA: 40: 75: 5: K:\n K,W;\n");
+    cty.close();
+    QSettings().setValue(QStringLiteral("supportData/ctyDat"), ctyPath);
+    QFile source(QStringLiteral(CONTEST_LOGGER_TEST_SOURCE_DIR "/contests/examples/arrl-rtty-roundup.yaml"));
+    QVERIFY(source.open(QIODevice::ReadOnly));
+    const QString yaml = QString::fromUtf8(source.readAll());
+    ContestDefinition definition;
+    QString error;
+    QVERIFY2(ContestDefinitionLoader().loadText(yaml, source.fileName(), definition, &error),
+             qPrintable(error));
+    QVERIFY2(m_repository->saveContestDefinition(definition, yaml, &error), qPrintable(error));
+    m_window.reset();
+    m_window = std::make_unique<MainWindow>(*m_repository);
+    m_window->show();
+
+    const QString filePath = m_dataDir.filePath(m_connectionName + QStringLiteral("-roundup.lcl"));
+    QString unexpectedWarning;
+    runWhenModalAppears([this, &unexpectedWarning, filePath](QDialog *modal) {
+        auto *dialog = qobject_cast<NewLogDialog *>(modal);
+        QVERIFY(dialog);
+        QVERIFY(dialog->selectContest(QStringLiteral("arrl-rtty-roundup")));
+        dialog->findChild<QLineEdit *>(QStringLiteral("newLogCallsign"))
+            ->setText(QStringLiteral("SP9TEST"));
+        dialog->findChild<QLineEdit *>(QStringLiteral("newLogLocation"))
+            ->setText(QStringLiteral("DX"));
+        runWhenModalAppears([dialog, &unexpectedWarning, filePath](QDialog *next) {
+            if (auto *picker = qobject_cast<QFileDialog *>(next)) {
+                picker->findChild<QLineEdit *>(QStringLiteral("fileNameEdit"))
+                    ->setText(filePath);
+                QMetaObject::invokeMethod(picker, "accept", Qt::DirectConnection);
+            } else {
+                if (auto *message = qobject_cast<QMessageBox *>(next)) {
+                    unexpectedWarning = message->text();
+                }
+                next->accept();
+                QTimer::singleShot(0, dialog, &QDialog::reject);
+            }
+        });
+        dialog->accept();
+    });
+    m_window->findChild<QAction *>(QStringLiteral("newLogAction"))->trigger();
+    QVERIFY2(unexpectedWarning.isEmpty(), qPrintable(unexpectedWarning));
+    QCOMPARE(m_repository->databasePath(), filePath);
+    QCOMPARE(m_repository->contests().first().stationCallsign, QStringLiteral("SP9TEST"));
+    QVERIFY(m_repository->logAssets().contains(QStringLiteral("support/cty")));
 }
 
 void MainWindowUiTest::importsAdifToCurrentOrNewLog_data()

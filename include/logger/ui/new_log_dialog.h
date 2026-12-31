@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "logger/domain/contest_definition.h"
+#include "logger/contest/contest_engine.h"
 #include "logger/domain/types.h"
 
 #include <QDialog>
@@ -39,11 +39,13 @@ class NewLogDialog final : public QDialog {
 public:
     // New log: choose a contest from options and enter the station callsign.
     NewLogDialog(QVector<NewLogContestOption> options, const Station &station,
-                 QStringList existingLogNames, QWidget *parent = nullptr);
+                 QStringList existingLogNames,
+                 ContestEngine::MultiplierResolver resolver = {}, QWidget *parent = nullptr);
     // Log properties: the contest is fixed, the remaining fields are editable.
     NewLogDialog(const NewLogContestOption &option, const Contest &log,
                  const QMap<QString, QString> &sentExchange,
-                 QStringList existingLogNames, QWidget *parent = nullptr);
+                 QStringList existingLogNames,
+                 ContestEngine::MultiplierResolver resolver = {}, QWidget *parent = nullptr);
 
     const NewLogContestOption *selectedOption() const;
     bool selectContest(const QString &definitionId);
@@ -68,6 +70,7 @@ private:
 
     QVector<NewLogContestOption> m_options;
     QStringList m_existingLogNames;
+    ContestEngine::MultiplierResolver m_resolver;
     bool m_editMode = false;
     bool m_nameEdited = false;
     QString m_lastSuggestedName;
