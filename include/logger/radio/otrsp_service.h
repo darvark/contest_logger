@@ -12,12 +12,16 @@
 #include <QQueue>
 #include <QThread>
 
+#include <memory>
+
 class QIODevice;
 class QSerialPort;
 class QTcpSocket;
 class QTimer;
 
 namespace logger {
+
+class SerialPortReservation;
 
 enum class OtrspTransport {
     Serial,
@@ -127,6 +131,7 @@ private:
     OtrspConfig m_config;
     OtrspStatus m_status;
     QIODevice *m_device = nullptr;
+    std::unique_ptr<SerialPortReservation> m_serialReservation;
     QSerialPort *m_serialPort = nullptr;
     QTcpSocket *m_tcpSocket = nullptr;
     QTimer *m_queryTimer = nullptr;

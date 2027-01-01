@@ -84,6 +84,17 @@
 
 using namespace logger;
 
+class UnavailableRttyInput final : public RttyAudioInput {
+public:
+    bool open(const RttyAudioInputConfig &, double &, std::string &error) override
+    {
+        error = "test audio unavailable";
+        return false;
+    }
+    RttyAudioReadResult read(float *, std::size_t) override { return {}; }
+    std::string close() override { return {}; }
+};
+
 #if defined(__has_feature)
 #if __has_feature(address_sanitizer)
 #define LOGGER_UI_ADDRESS_SANITIZER 1
@@ -306,10 +317,14 @@ private slots:
     void dxClusterDialogSelectsDirectoryOrCustomServer();
     void dxClusterConnectionsPersistAndRestore();
     void radioConfigDialogPersistsHamlibAndCatTimingOptions();
+    void nativeFskSettingsAreSavedWithoutOpeningPort();
     void otrspConfigDialogPersistsTcpFocusAndAuxiliaryMappings();
     void cwKeyerDialogPersistsSerialDeviceAndOutputLine();
     void functionKeyMessagesAreManuallyConfigurable();
     void gttyClicksAndRunsMacros();
+    void nativeRttyFollowsRadioAMode();
+    void nativeRttyLayoutSurvivesModeAndRestart();
+    void nativeRttyRejectsInvalidSavedConfig();
     void gttyClickMultipleExchangeFields();
     void gttyConditionalExchange_data();
     void gttyConditionalExchange();
@@ -1545,6 +1560,7 @@ void MainWindowUiTest::radioConfigDialogPersistsHamlibAndCatTimingOptions()
         auto *pollInterval =
             dialog->findChild<QComboBox *>(QStringLiteral("radioPollInterval"));
         auto *timeout = dialog->findChild<QSpinBox *>(QStringLiteral("radioTimeout"));
+        auto *catPtt = dialog->findChild<QCheckBox *>(QStringLiteral("radioCatPttEnabled"));
         auto *rtsState = dialog->findChild<QComboBox *>(QStringLiteral("radioRtsState"));
         auto *dtrState = dialog->findChild<QComboBox *>(QStringLiteral("radioDtrState"));
         auto *dataBits = dialog->findChild<QComboBox *>(QStringLiteral("radioDataBits"));
@@ -1558,6 +1574,8 @@ void MainWindowUiTest::radioConfigDialogPersistsHamlibAndCatTimingOptions()
         QVERIFY(port != nullptr);
         QVERIFY(pollInterval != nullptr);
         QVERIFY(timeout != nullptr);
+        QVERIFY(catPtt != nullptr);
+        QVERIFY(!catPtt->isChecked());
         QVERIFY(rtsState != nullptr);
         QVERIFY(dtrState != nullptr);
         QVERIFY(dataBits != nullptr);
@@ -1586,6 +1604,7 @@ void MainWindowUiTest::radioConfigDialogPersistsHamlibAndCatTimingOptions()
         port->setValue(4533);
         pollInterval->setCurrentIndex(pollInterval->findData(500));
         timeout->setValue(4200);
+        catPtt->setChecked(true);
         dialog->findChild<QPushButton *>(QStringLiteral("radioSaveButton"))->click();
     });
     configureRadioB->trigger();
@@ -1602,6 +1621,7 @@ void MainWindowUiTest::radioConfigDialogPersistsHamlibAndCatTimingOptions()
     QCOMPARE(settings.value(QStringLiteral("radio/B/port")).toInt(), 4533);
     QCOMPARE(settings.value(QStringLiteral("radio/B/pollIntervalMs")).toInt(), 500);
     QCOMPARE(settings.value(QStringLiteral("radio/B/timeoutMs")).toInt(), 4200);
+    QCOMPARE(settings.value(QStringLiteral("radio/B/enableCatPtt")).toBool(), true);
     QCOMPARE(settings.value(QStringLiteral("radio/B/rtsState")).toInt(),
              static_cast<int>(SerialControlState::On));
     QCOMPARE(settings.value(QStringLiteral("radio/B/dtrState")).toInt(),
@@ -1613,6 +1633,111 @@ void MainWindowUiTest::radioConfigDialogPersistsHamlibAndCatTimingOptions()
     QCOMPARE(settings.value(QStringLiteral("radio/B/handshake")).toInt(),
              static_cast<int>(SerialHandshake::Hardware));
     QVERIFY(!settings.contains(QStringLiteral("radio/A/modelId")));
+    QVERIFY(!settings.contains(QStringLiteral("radio/A/enableCatPtt")));
+
+    dialogSeen = false;
+    runWhenModalAppears([&dialogSeen](QDialog *dialog) {
+        dialogSeen = true;
+        auto *catPtt = dialog->findChild<QCheckBox *>(QStringLiteral("radioCatPttEnabled"));
+        QVERIFY(catPtt != nullptr);
+        QVERIFY(catPtt->isChecked());
+        dialog->reject();
+    });
+    configureRadioB->trigger();
+    QVERIFY(dialogSeen);
+
+    settings.setValue(QStringLiteral("radio/B/enableCatPtt"), QStringLiteral("invalid"));
+    settings.sync();
+    dialogSeen = false;
+    runWhenModalAppears([&dialogSeen](QDialog *dialog) {
+        dialogSeen = true;
+        auto *catPtt = dialog->findChild<QCheckBox *>(QStringLiteral("radioCatPttEnabled"));
+        QVERIFY(catPtt != nullptr);
+        QVERIFY(!catPtt->isChecked());
+        dialog->reject();
+    });
+    configureRadioB->trigger();
+    QVERIFY(dialogSeen);
+
+    QAction *configureRadioA = nullptr;
+    for (QAction *action : m_window->findChildren<QAction *>()) {
+        if (action->text() == QStringLiteral("Radio A CAT settings...")) {
+            configureRadioA = action;
+            break;
+        }
+    }
+    QVERIFY(configureRadioA != nullptr);
+    dialogSeen = false;
+    runWhenModalAppears([&dialogSeen](QDialog *dialog) {
+        dialogSeen = true;
+        auto *catPtt = dialog->findChild<QCheckBox *>(QStringLiteral("radioCatPttEnabled"));
+        QVERIFY(catPtt != nullptr);
+        QVERIFY(!catPtt->isChecked());
+        dialog->reject();
+    });
+    configureRadioA->trigger();
+    QVERIFY(dialogSeen);
+
+    auto *polish = m_window->findChild<QAction *>(QStringLiteral("languagePolishAction"));
+    QVERIFY(polish != nullptr);
+    polish->trigger();
+    dialogSeen = false;
+    runWhenModalAppears([&dialogSeen](QDialog *dialog) {
+        dialogSeen = true;
+        auto *catPtt = dialog->findChild<QCheckBox *>(QStringLiteral("radioCatPttEnabled"));
+        QVERIFY(catPtt != nullptr);
+        QCOMPARE(catPtt->text(), QStringLiteral("Włącz eksperymentalne PTT przez CAT"));
+        QVERIFY(catPtt->toolTip().contains(QStringLiteral("sprzętowa blokada")));
+        dialog->reject();
+    });
+    configureRadioA->trigger();
+    QVERIFY(dialogSeen);
+}
+
+void MainWindowUiTest::nativeFskSettingsAreSavedWithoutOpeningPort()
+{
+    auto *action = m_window->findChild<QAction *>(QStringLiteral("nativeRttyFskSettingsAction"));
+    QVERIFY(action != nullptr);
+    bool dialogSeen = false;
+    runWhenModalAppears([&dialogSeen](QDialog *dialog) {
+        dialogSeen = true;
+        auto *path = dialog->findChild<QLineEdit *>(QStringLiteral("rttyFskPath"));
+        auto *output = dialog->findChild<QComboBox *>(QStringLiteral("rttyFskOutput"));
+        auto *buttons = dialog->findChild<QDialogButtonBox *>();
+        QVERIFY(path && output && buttons);
+        path->setText(QStringLiteral("/nonexistent-fsk-device"));
+        output->setCurrentIndex(1);
+        buttons->button(QDialogButtonBox::Ok)->click();
+    });
+    action->trigger();
+    QVERIFY(dialogSeen);
+    const auto saved = QSettings().value(QStringLiteral("rtty/nativeFskConfig")).toMap();
+    QCOMPARE(saved.value(QStringLiteral("path")).toString(), QStringLiteral("/nonexistent-fsk-device"));
+    QCOMPARE(saved.value(QStringLiteral("output")).toString(), QStringLiteral("rts"));
+
+    dialogSeen = false;
+    runWhenModalAppears([&dialogSeen](QDialog *dialog) {
+        dialogSeen = true;
+        QCOMPARE(dialog->findChild<QLineEdit *>(QStringLiteral("rttyFskPath"))->text(),
+                 QStringLiteral("/nonexistent-fsk-device"));
+        QCOMPARE(dialog->findChild<QComboBox *>(QStringLiteral("rttyFskOutput"))->currentIndex(), 1);
+        dialog->reject();
+    });
+    action->trigger();
+    QVERIFY(dialogSeen);
+
+    auto *polish = m_window->findChild<QAction *>(QStringLiteral("languagePolishAction"));
+    QVERIFY(polish != nullptr);
+    polish->trigger();
+    QCOMPARE(action->text(), QStringLiteral("Ustawienia natywnego nadawania RTTY FSK..."));
+    dialogSeen = false;
+    runWhenModalAppears([&dialogSeen](QDialog *dialog) {
+        dialogSeen = true;
+        QCOMPARE(dialog->windowTitle(), QStringLiteral("Ustawienia natywnego nadawania RTTY FSK"));
+        dialog->reject();
+    });
+    action->trigger();
+    QVERIFY(dialogSeen);
 }
 
 void MainWindowUiTest::otrspConfigDialogPersistsTcpFocusAndAuxiliaryMappings()
@@ -1745,6 +1870,104 @@ void MainWindowUiTest::cwKeyerDialogPersistsSerialDeviceAndOutputLine()
              static_cast<int>(CwKeyerSerialLine::Rts));
     QCOMPARE(settings.value(QStringLiteral("cw/type")).toInt(),
              static_cast<int>(CwKeyerType::Serial));
+}
+
+void MainWindowUiTest::nativeRttyFollowsRadioAMode()
+{
+    m_window.reset();
+    m_window = std::make_unique<MainWindow>(*m_repository, nullptr, nullptr,
+                                            std::make_unique<UnavailableRttyInput>());
+    m_window->show();
+    auto *mode = m_window->findChild<QComboBox *>(QStringLiteral("modeSelectorA"));
+    auto *action = m_window->findChild<QAction *>(QStringLiteral("nativeRttyAction"));
+    auto *scope = m_window->findChild<QDockWidget *>(QStringLiteral("nativeRttyScopeDock"));
+    auto *text = m_window->findChild<QDockWidget *>(QStringLiteral("nativeRttyTextDock"));
+    auto *status = m_window->findChild<QLabel *>(QStringLiteral("nativeRttyStatus"));
+    auto *contests = m_window->findChild<QComboBox *>(QStringLiteral("contestSelector"));
+    QVERIFY(mode && action && scope && text && status && contests);
+    const int cw = contests->findText(QStringLiteral("Serial Sprint"), Qt::MatchContains);
+    const int rtty = contests->findText(QStringLiteral("Worked All Europe DX Contest (RTTY)"));
+    QVERIFY(cw >= 0 && rtty >= 0);
+    contests->setCurrentIndex(cw);
+    QVERIFY(!action->isChecked());
+    action->trigger();
+    QVERIFY(QSettings().value(QStringLiteral("rtty/nativeRxEnabled")).toBool());
+    QVERIFY(!scope->isVisible());
+    contests->setCurrentIndex(rtty);
+    QCOMPARE(mode->currentText(), QStringLiteral("RTTY"));
+    QVERIFY(scope->isVisible());
+    QVERIFY(text->isVisible());
+    QTRY_VERIFY(status->text().contains(QStringLiteral("test audio unavailable")));
+    contests->setCurrentIndex(cw);
+    QVERIFY(!scope->isVisible());
+    QVERIFY(!text->isVisible());
+    contests->setCurrentIndex(rtty);
+    QVERIFY(scope->isVisible());
+    QVERIFY(text->isVisible());
+    action->trigger();
+    QVERIFY(!scope->isVisible());
+    QVERIFY(!text->isVisible());
+    QVERIFY(!QSettings().value(QStringLiteral("rtty/nativeRxEnabled")).toBool());
+}
+
+void MainWindowUiTest::nativeRttyLayoutSurvivesModeAndRestart()
+{
+    m_window.reset();
+    m_window = std::make_unique<MainWindow>(*m_repository, nullptr, nullptr,
+                                            std::make_unique<UnavailableRttyInput>());
+    m_window->show();
+    auto *contests = m_window->findChild<QComboBox *>(QStringLiteral("contestSelector"));
+    auto *action = m_window->findChild<QAction *>(QStringLiteral("nativeRttyAction"));
+    auto *scope = m_window->findChild<QDockWidget *>(QStringLiteral("nativeRttyScopeDock"));
+    auto *text = m_window->findChild<QDockWidget *>(QStringLiteral("nativeRttyTextDock"));
+    QVERIFY(contests && action && scope && text);
+    const int cw = contests->findText(QStringLiteral("Serial Sprint"), Qt::MatchContains);
+    const int rtty = contests->findText(QStringLiteral("Worked All Europe DX Contest (RTTY)"));
+    QVERIFY(cw >= 0 && rtty >= 0);
+    contests->setCurrentIndex(cw);
+    action->setChecked(true);
+    contests->setCurrentIndex(rtty);
+    QVERIFY(!scope->isHidden());
+    scope->hide();
+    contests->setCurrentIndex(cw);
+    QVERIFY(m_window->close());
+    m_window.reset();
+
+    m_window = std::make_unique<MainWindow>(*m_repository, nullptr, nullptr,
+                                            std::make_unique<UnavailableRttyInput>());
+    m_window->show();
+    contests = m_window->findChild<QComboBox *>(QStringLiteral("contestSelector"));
+    scope = m_window->findChild<QDockWidget *>(QStringLiteral("nativeRttyScopeDock"));
+    text = m_window->findChild<QDockWidget *>(QStringLiteral("nativeRttyTextDock"));
+    QVERIFY(contests && scope && text);
+    const int restoredRtty = contests->findText(QStringLiteral("Worked All Europe DX Contest (RTTY)"));
+    QVERIFY(restoredRtty >= 0);
+    contests->setCurrentIndex(restoredRtty);
+    QVERIFY(scope->isHidden());
+    QVERIFY(!text->isHidden());
+    m_window->findChild<QAction *>(QStringLiteral("resetLayoutAction"))->trigger();
+    QVERIFY(!scope->isHidden());
+    QVERIFY(!text->isHidden());
+}
+
+void MainWindowUiTest::nativeRttyRejectsInvalidSavedConfig()
+{
+    m_window.reset();
+    QSettings settings;
+    settings.setValue(QStringLiteral("rtty/nativeRxEnabled"), true);
+    settings.setValue(QStringLiteral("rtty/nativeRxConfig"),
+                      QVariantMap{{QStringLiteral("engine"), QStringLiteral("unknown")}});
+    settings.sync();
+    m_window = std::make_unique<MainWindow>(*m_repository, nullptr, nullptr,
+                                            std::make_unique<UnavailableRttyInput>());
+    m_window->show();
+    auto *contests = m_window->findChild<QComboBox *>(QStringLiteral("contestSelector"));
+    const int rtty = contests->findText(QStringLiteral("Worked All Europe DX Contest (RTTY)"));
+    QVERIFY(rtty >= 0);
+    contests->setCurrentIndex(rtty);
+    auto *status = m_window->findChild<QLabel *>(QStringLiteral("nativeRttyStatus"));
+    QTRY_VERIFY(status->text().contains(QStringLiteral("settings error")));
+    QVERIFY(!status->text().contains(QStringLiteral("test audio unavailable")));
 }
 
 void MainWindowUiTest::gttyClicksAndRunsMacros()

@@ -10,6 +10,8 @@ Build a native package on the target Linux distribution (no cross-packaging).
   --format auto|deb|rpm|slackware  Default: detect from /etc/os-release
   --install-deps                  Install build dependencies using APT or DNF
   --no-hamlib                     Build without hardware CAT/CW support
+  --no-rtty-audio                 Build without native RTTY audio
+  --no-rtty-codec2                Build without the optional codec2 decoder
     --skip-tests                    Accepted for compatibility (tests are always disabled)
   --build-dir PATH               Default: build-package-<format>
   --output-dir PATH              Default: packages/<format>
@@ -35,6 +37,8 @@ require_command() {
 format=auto
 install_deps=0
 hamlib=ON
+rtty_audio=ON
+rtty_codec2=ON
 build_dir=
 output_dir=
 jobs=2
@@ -55,6 +59,8 @@ while (($#)); do
             ;;
         --install-deps) install_deps=1; shift ;;
         --no-hamlib) hamlib=OFF; shift ;;
+        --no-rtty-audio) rtty_audio=OFF; shift ;;
+        --no-rtty-codec2) rtty_codec2=OFF; shift ;;
         --skip-tests) shift ;;
         -h|--help) usage; exit 0 ;;
         *) die "Unknown option: $1 (see --help)" ;;
@@ -93,6 +99,8 @@ if ((install_deps)); then
             qt6-serialport-dev qt6-tools-dev qt6-l10n-tools
             libqt6sql6-sqlite qt6-qpa-plugins libyaml-cpp-dev)
         [[ $hamlib == OFF ]] || deps+=(libhamlib-dev)
+        [[ $rtty_audio == OFF ]] || deps+=(portaudio19-dev)
+        [[ $rtty_codec2 == OFF ]] || deps+=(libcodec2-dev libsamplerate0-dev)
         "${root[@]}" apt-get update
         "${root[@]}" apt-get install -y "${deps[@]}"
     else
@@ -100,6 +108,8 @@ if ((install_deps)); then
         deps=(gcc-c++ cmake ninja-build rpm-build qt6-qtbase-devel
              qt6-qtserialport-devel qt6-qttools-devel qt6-linguist yaml-cpp-devel)
         [[ $hamlib == OFF ]] || deps+=(hamlib-devel)
+        [[ $rtty_audio == OFF ]] || deps+=(portaudio-devel)
+        [[ $rtty_codec2 == OFF ]] || deps+=(codec2-devel libsamplerate-devel)
         "${root[@]}" dnf install -y "${deps[@]}"
     fi
 fi
@@ -130,6 +140,10 @@ cmake -S "$source_dir" -B "$build_dir" \
     -DCONTEST_LOGGER_BUILD_DOC_TOOLS=OFF \
     -DLOGGER_ENABLE_HAMLIB="$hamlib" \
     -DLOGGER_REQUIRE_HAMLIB="$hamlib" \
+    -DLOGGER_ENABLE_RTTY_AUDIO="$rtty_audio" \
+    -DLOGGER_REQUIRE_RTTY_AUDIO="$rtty_audio" \
+    -DLOGGER_ENABLE_RTTY_CODEC2="$rtty_codec2" \
+    -DLOGGER_REQUIRE_RTTY_CODEC2="$rtty_codec2" \
     "-DCPACK_PACKAGE_CONTACT=$maintainer"
 cmake --build "$build_dir" --config Release --parallel "$jobs"
 
@@ -159,6 +173,8 @@ contest-logger: License: GPL version 3.
 EOF
     printf '%s\n' gcc-g++ qt6 yaml-cpp > "$stage/install/slack-required"
     [[ $hamlib == OFF ]] || printf '%s\n' hamlib >> "$stage/install/slack-required"
+    [[ $rtty_audio == OFF ]] || printf '%s\n' portaudio >> "$stage/install/slack-required"
+    [[ $rtty_codec2 == OFF ]] || printf '%s\n' codec2 libsamplerate >> "$stage/install/slack-required"
     version=$(sed -n 's/^set(CPACK_PACKAGE_VERSION "\(.*\)")$/\1/p' "$build_dir/CPackConfig.cmake")
     [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Cannot determine package version."
     arch=$(uname -m)

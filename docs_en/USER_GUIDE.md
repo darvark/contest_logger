@@ -624,6 +624,67 @@ required but unavailable, messages using those fields are not sent.
 These F1–F8 messages are sent in CW or RTTY using the active entry context.
 `Esc` przerywa nadawanie natychmiast i czysci queue.
 
+### Experimental native RTTY receive
+
+Select **Radio → Enable native RTTY RX** and select
+RTTY in entry A. The XY and RX text panels open on first use; subsequently
+their saved visibility is restored. They can be reopened from **Window**.
+Leaving RTTY stops reception while retaining the
+text until it is cleared or the application closes. Panel placement and
+visibility are retained across mode changes and application restarts;
+**Window → Restore default layout** restores default visibility. Input errors
+appear in the text panel.
+After a temporary failure of an explicitly selected input, the application
+retries approximately every two seconds, displays the error and warns that
+text may be missing after reception resumes. It does not automatically retry
+the default input, invalid settings, cleanup failures or a changed device
+list. Check the settings and reselect the input if needed; alternatively,
+toggle native RX off and on or leave and reselect RTTY.
+
+Use **Radio → Native RTTY RX settings...** to select the input, 1-based
+channel, sample rate and decoder parameters. GTTY Matched (Selective) always
+runs; Matched Normal, Correlator, ML and codec2 can also be enabled, each
+with its own text panel, reopenable from **Window**. They share the input and
+sample rate; the XY display uses the primary decoder. Each additional engine's
+**Configure...** button selects shared parameters or a separate decoder
+profile. Profiles are retained when an engine is disabled. ML ignores ATC; codec2
+uses its own frequency tracking regardless of the AFC switch and ignores ATC.
+The codec2 option requires codec2 and libsamplerate at build time.
+The default channel mixes the
+first two channels or uses mono. Saving settings restarts active RX.
+Explicit inputs are checked by index, name and host API; changes may require
+reselection. Identical names within one host API cannot be distinguished and
+are rejected. Name, host API and index are not a persistent physical identity:
+verify the audio source after reconnecting a device. This receive-only feature
+requires PortAudio. Native TX/PTT
+is not available. Enabling native RX does **not** disable transmission
+through configured GTTY. Physical audio input has not yet been verified;
+additional decoders have only been tested with synthetic signals.
+
+**Radio → Native RTTY AFSK TX settings...** only saves experimental settings
+for a future transmitter: audio output and channel, sample rate, AFSK/Baudot
+parameters, radio mode and PTT timing. Saving **does not enable transmission**
+or change GTTY settings. A successful PortAudio enumeration is required;
+unavailable or ambiguous outputs are rejected. Index, name and host API do
+not permanently identify a physical device.
+
+**Radio → Native RTTY FSK TX settings...** only saves settings for a future
+transmitter: serial path, DTR/RTS or UART/TXD, DTR/RTS mark polarity,
+Baudot parameters, radio mode and PTT timings. The line lateness limit
+applies only to DTR/RTS; UART uses its own clock and rounds baud to an
+integer. Saving does not open or verify the device or its wiring, and does
+not change GTTY. Native TX remains unavailable. Opening a serial port can
+change DTR and RTS: physically verify that neither controls PTT before any
+future use. UART requires verified five-bit operation; the experimental
+backend rejects `ftdi_sio`. These settings are not a hardware interlock or
+a substitute for testing.
+
+Each radio's CAT settings include **Enable experimental CAT PTT**, disabled
+by default. Saving it does not transmit; the change applies on the next CAT
+connection. It only permits CAT PTT requests from a future transmitter and is
+not a hardware safety interlock. Native TX remains unavailable, and this
+setting does not change GTTY transmission or PTT.
+
 ### GTTY — RTTY
 
 Contest Logger integrates with the modified
@@ -992,6 +1053,7 @@ exchange nadana i odebrana.
 | | DX cluster… / Disconnect DX cluster | |
 | | CW keyer… / Reconnect CW keyer / Disconnect CW keyer | |
 | | GTTY RTTY interface… / Abort GTTY transmission | |
+| | Enable native RTTY RX / Native RTTY RX settings... / Native RTTY AFSK TX settings... | |
 | | Abort CW transmission | `Ctrl+Esc` (also `Esc` podczas nadawania) |
 | **Options** | Operator and station… | |
 | | N1MM UDP broadcast settings… | |
@@ -1450,8 +1512,8 @@ END-OF-LOG:
 - Brak wlasnego sterowania PTT, DVK (messages glosowe) and messages FT8.
   Messages RTTY can be nadawane through zewnetrzne GTTY with ograniczeniami
   opisanymi in [sekcji GTTY](#gtty--rtty).
-- Profile contest can dopuszczac RTTY, ale logger not dekoduje nor not nadaje RTTY
-  i not komunikuje itself obecnie with MMTTY.
+- Native RTTY receive and additional decoders are experimental;
+  native RTTY transmission and MMTTY integration are not available.
 
 #### RTTY and MMTTY
 

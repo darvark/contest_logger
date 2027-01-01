@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(ContestLogger
-    VERSION 0.2.2
+    VERSION 0.2.3
     DESCRIPTION "Cross-platform amateur radio contest logger"
     LANGUAGES CXX
 )
@@ -30,6 +30,81 @@ if(LOGGER_REQUIRE_HAMLIB AND
         "LOGGER_REQUIRE_HAMLIB is ON, but Hamlib is disabled or unavailable. "
         "Enable LOGGER_ENABLE_HAMLIB and install the Hamlib development package "
         "(or use vcpkg), or set HAMLIB_INCLUDE_DIR and HAMLIB_LIBRARY.")
+endif()
+
+option(LOGGER_ENABLE_RTTY_AUDIO "Enable PortAudio for native RTTY" ON)
+option(LOGGER_ENABLE_RTTY_CODEC2 "Enable the codec2 RTTY decoder when available" ON)
+option(LOGGER_REQUIRE_RTTY_AUDIO "Fail configuration unless PortAudio is available" OFF)
+option(LOGGER_REQUIRE_RTTY_CODEC2 "Fail configuration unless codec2 and libsamplerate are available" OFF)
+find_package(Threads REQUIRED)
+if(LOGGER_ENABLE_RTTY_AUDIO)
+    find_path(PORTAUDIO_INCLUDE_DIR portaudio.h)
+    find_library(PORTAUDIO_LIBRARY NAMES portaudio portaudio_static)
+endif()
+if(LOGGER_ENABLE_RTTY_CODEC2)
+    find_path(CODEC2_INCLUDE_DIR codec2/fsk.h)
+    find_library(CODEC2_LIBRARY NAMES codec2)
+    find_path(SAMPLERATE_INCLUDE_DIR samplerate.h)
+    find_library(SAMPLERATE_LIBRARY NAMES samplerate)
+endif()
+if(LOGGER_REQUIRE_RTTY_AUDIO AND
+        NOT (LOGGER_ENABLE_RTTY_AUDIO AND PORTAUDIO_INCLUDE_DIR AND PORTAUDIO_LIBRARY))
+    message(FATAL_ERROR
+        "LOGGER_REQUIRE_RTTY_AUDIO is ON, but PortAudio is disabled or unavailable.")
+endif()
+if(LOGGER_REQUIRE_RTTY_CODEC2 AND
+        NOT (LOGGER_ENABLE_RTTY_CODEC2 AND CODEC2_INCLUDE_DIR AND CODEC2_LIBRARY
+             AND SAMPLERATE_INCLUDE_DIR AND SAMPLERATE_LIBRARY))
+    message(FATAL_ERROR
+        "LOGGER_REQUIRE_RTTY_CODEC2 is ON, but codec2 or libsamplerate is disabled or unavailable.")
+endif()
+
+add_library(logger_rtty STATIC
+    src/rtty/rtty_afsk_waveform.cpp
+    src/rtty/rtty_audio_input.cpp
+    src/rtty/rtty_audio_output.cpp
+    src/rtty/rtty_audio_receiver.cpp
+    src/rtty/rtty_audio_transmitter.cpp
+    src/rtty/rtty_baudot.cpp
+    src/rtty/rtty_decoder.cpp
+    src/rtty/rtty_fsk_frame.cpp
+    src/rtty/rtty_fsk_line_transmitter.cpp
+    src/rtty/rtty_fsk_serial_line.cpp
+    src/rtty/rtty_fsk_diddle_queue.cpp
+    src/rtty/rtty_fsk_uart_transmitter.cpp
+    third_party/gtty/core/baudot.cpp
+    third_party/gtty/core/modem/correlator_demod.cpp
+    third_party/gtty/core/modem/matched_filter_demod.cpp
+    third_party/gtty/core/modem/ml_demod.cpp
+    third_party/gtty/core/modem/rtty_modulator.cpp
+)
+target_include_directories(logger_rtty
+    PUBLIC include
+    PRIVATE third_party/gtty
+)
+target_link_libraries(logger_rtty PRIVATE Threads::Threads)
+if(LOGGER_ENABLE_RTTY_CODEC2 AND CODEC2_INCLUDE_DIR AND CODEC2_LIBRARY
+        AND SAMPLERATE_INCLUDE_DIR AND SAMPLERATE_LIBRARY)
+    target_sources(logger_rtty PRIVATE
+        third_party/gtty/core/dsp/resampler.cpp
+        third_party/gtty/core/modem/codec2_demod.cpp
+    )
+    target_include_directories(logger_rtty PRIVATE ${CODEC2_INCLUDE_DIR} ${SAMPLERATE_INCLUDE_DIR}
+        third_party/gtty/core/modem/codec2_compat)
+    target_link_libraries(logger_rtty PRIVATE ${CODEC2_LIBRARY} ${SAMPLERATE_LIBRARY})
+    target_compile_definitions(logger_rtty PRIVATE LOGGER_WITH_RTTY_CODEC2 GTTY_HAVE_CODEC2)
+else()
+    message(STATUS "RTTY codec2 decoder unavailable: codec2 or libsamplerate disabled or not found")
+endif()
+if(MSVC)
+    target_compile_definitions(logger_rtty PRIVATE _USE_MATH_DEFINES)
+endif()
+if(LOGGER_ENABLE_RTTY_AUDIO AND PORTAUDIO_INCLUDE_DIR AND PORTAUDIO_LIBRARY)
+    target_compile_definitions(logger_rtty PRIVATE LOGGER_WITH_PORTAUDIO)
+    target_include_directories(logger_rtty PRIVATE ${PORTAUDIO_INCLUDE_DIR})
+    target_link_libraries(logger_rtty PRIVATE ${PORTAUDIO_LIBRARY})
+else()
+    message(STATUS "Native RTTY audio unavailable: PortAudio disabled or not found")
 endif()
 
 add_library(logger_core
@@ -78,6 +153,12 @@ add_library(logger_core
     src/data/sqlite_repository.cpp
     src/radio/radio_service.cpp
     src/radio/band_plan.cpp
+    src/serial/serial_port_reservation.cpp
+    src/serial/rtty_fsk_serial_port.cpp
+    src/serial/rtty_fsk_uart_port.cpp
+    src/rtty/rtty_tx_session.cpp
+    src/rtty/rtty_tx_gate.cpp
+    src/rtty/rtty_tx_safety_guard.cpp
     src/ui/operator_dialog.cpp
     src/ui/new_log_dialog.cpp
 )
@@ -90,6 +171,8 @@ target_link_libraries(logger_core
         Qt6::Network
         Qt6::SerialPort
         yaml-cpp::yaml-cpp
+    PRIVATE
+        logger_rtty
 )
 if(WIN32)
     target_link_libraries(logger_core PRIVATE Advapi32)
@@ -106,9 +189,17 @@ add_library(logger_ui STATIC
     include/logger/ui/appearance_settings.h
     include/logger/ui/appearance_style.h
     include/logger/ui/main_window.h
+    include/logger/ui/native_rtty_panels.h
+    include/logger/ui/native_rtty_dialog.h
+    include/logger/ui/native_rtty_settings.h
+    include/logger/ui/native_rtty_tx_dialog.h
     include/logger/ui/otrsp_config_dialog.h
     include/logger/ui/qtc_dialog.h
     src/ui/main_window.cpp
+    src/ui/native_rtty_panels.cpp
+    src/ui/native_rtty_dialog.cpp
+    src/ui/native_rtty_settings.cpp
+    src/ui/native_rtty_tx_dialog.cpp
     src/ui/otrsp_config_dialog.cpp
     src/ui/appearance_dialog.cpp
     src/ui/appearance_panel.cpp
@@ -130,7 +221,8 @@ target_compile_definitions(contest_logger PRIVATE
 qt_add_translations(contest_logger
     TS_FILES translations/contest_logger_pl.ts
     RESOURCE_PREFIX "/i18n"
-    SOURCES src/main.cpp src/ui/main_window.cpp src/ui/qtc_dialog.cpp
+    SOURCES src/main.cpp src/ui/main_window.cpp src/ui/qtc_dialog.cpp src/ui/native_rtty_panels.cpp
+            src/ui/native_rtty_dialog.cpp src/ui/native_rtty_settings.cpp src/ui/native_rtty_tx_dialog.cpp
             src/ui/appearance_dialog.cpp src/ui/appearance_panel.cpp src/ui/appearance_settings.cpp
             src/network/online_scoreboard.cpp src/network/online_score_publisher.cpp
             src/network/gtty_client.cpp
@@ -138,7 +230,9 @@ qt_add_translations(contest_logger
             src/ui/otrsp_config_dialog.cpp
             include/logger/ui/appearance_dialog.h include/logger/ui/appearance_panel.h
             include/logger/ui/appearance_settings.h
-            include/logger/ui/main_window.h include/logger/ui/qtc_dialog.h
+            include/logger/ui/main_window.h include/logger/ui/qtc_dialog.h include/logger/ui/native_rtty_panels.h
+            include/logger/ui/native_rtty_dialog.h include/logger/ui/native_rtty_settings.h
+            include/logger/ui/native_rtty_tx_dialog.h
             include/logger/ui/new_log_dialog.h include/logger/ui/operator_dialog.h
             include/logger/ui/otrsp_config_dialog.h
             include/logger/network/gtty_client.h
@@ -212,6 +306,9 @@ install(FILES README.md README.en.md CHANGELOG.md TODO.md
     FUNKCJONALNOSCI.md FEATURES.md LICENSE
     DESTINATION share/doc/contest-logger
 )
+install(FILES third_party/gtty/README.md
+    DESTINATION share/doc/contest-logger/third-party/gtty
+)
 install(DIRECTORY docs/
     DESTINATION share/doc/contest-logger/docs
 )
@@ -260,6 +357,65 @@ option(BUILD_TESTING
 include(CTest)
 if(BUILD_TESTING)
     find_package(Qt6 6.2 REQUIRED COMPONENTS Test)
+
+    add_executable(rtty_tests
+        tests/test_rtty_decoder.cpp
+    )
+    target_include_directories(rtty_tests PRIVATE third_party/gtty)
+    target_link_libraries(rtty_tests PRIVATE logger_rtty Qt6::Test)
+    if(MSVC)
+        target_compile_definitions(rtty_tests PRIVATE _USE_MATH_DEFINES)
+    endif()
+    add_test(NAME rtty_tests COMMAND rtty_tests)
+
+    add_executable(rtty_afsk_tests tests/test_rtty_afsk_waveform.cpp)
+    target_link_libraries(rtty_afsk_tests PRIVATE logger_rtty Qt6::Test)
+    add_test(NAME rtty_afsk_tests COMMAND rtty_afsk_tests)
+
+    add_executable(rtty_fsk_tests tests/test_rtty_fsk_frame.cpp)
+    target_link_libraries(rtty_fsk_tests PRIVATE logger_rtty Qt6::Test)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_link_libraries(rtty_fsk_tests PRIVATE util)
+    endif()
+    add_test(NAME rtty_fsk_tests COMMAND rtty_fsk_tests)
+
+    add_executable(rtty_output_tests
+        tests/test_rtty_audio_output.cpp
+        src/rtty/rtty_audio_output.cpp
+        src/rtty/rtty_audio_input.cpp
+    )
+    target_include_directories(rtty_output_tests PRIVATE include third_party/gtty)
+    target_link_libraries(rtty_output_tests PRIVATE Qt6::Test)
+    if(LOGGER_ENABLE_RTTY_AUDIO AND PORTAUDIO_INCLUDE_DIR AND PORTAUDIO_LIBRARY)
+        target_include_directories(rtty_output_tests PRIVATE ${PORTAUDIO_INCLUDE_DIR})
+        target_compile_definitions(rtty_output_tests PRIVATE LOGGER_TEST_PORTAUDIO LOGGER_WITH_PORTAUDIO)
+    else()
+        target_compile_definitions(rtty_output_tests PRIVATE LOGGER_TEST_NO_PORTAUDIO)
+    endif()
+    add_test(NAME rtty_output_tests COMMAND rtty_output_tests)
+
+    add_executable(rtty_transmitter_tests tests/test_rtty_audio_transmitter.cpp)
+    target_link_libraries(rtty_transmitter_tests PRIVATE logger_rtty Qt6::Test)
+    add_test(NAME rtty_transmitter_tests COMMAND rtty_transmitter_tests)
+
+    add_executable(rtty_session_tests tests/test_rtty_afsk_session.cpp)
+    target_link_libraries(rtty_session_tests PRIVATE logger_core Qt6::Test)
+    add_test(NAME rtty_session_tests COMMAND rtty_session_tests)
+
+    add_executable(rtty_audio_tests
+        tests/test_rtty_audio_receiver.cpp
+    )
+    target_include_directories(rtty_audio_tests PRIVATE third_party/gtty src/rtty)
+    target_link_libraries(rtty_audio_tests PRIVATE logger_rtty Qt6::Test)
+    if(LOGGER_ENABLE_RTTY_AUDIO AND PORTAUDIO_INCLUDE_DIR AND PORTAUDIO_LIBRARY)
+        target_compile_definitions(rtty_audio_tests PRIVATE LOGGER_TEST_PORTAUDIO)
+    else()
+        target_compile_definitions(rtty_audio_tests PRIVATE LOGGER_TEST_NO_PORTAUDIO)
+    endif()
+    if(MSVC)
+        target_compile_definitions(rtty_audio_tests PRIVATE _USE_MATH_DEFINES)
+    endif()
+    add_test(NAME rtty_audio_tests COMMAND rtty_audio_tests)
 
     add_executable(logger_tests
         tests/test_sqlite_repository.cpp
@@ -316,6 +472,19 @@ if(BUILD_TESTING)
     add_executable(ui_tests
         tests/test_main_window_ui.cpp
     )
+    add_executable(rtty_ui_tests
+        tests/test_native_rtty_ui.cpp
+    )
+    target_include_directories(rtty_ui_tests PRIVATE third_party/gtty)
+    target_link_libraries(rtty_ui_tests PRIVATE logger_ui Qt6::Test)
+    if(NOT (LOGGER_ENABLE_RTTY_AUDIO AND PORTAUDIO_INCLUDE_DIR AND PORTAUDIO_LIBRARY))
+        target_compile_definitions(rtty_ui_tests PRIVATE LOGGER_TEST_NO_PORTAUDIO)
+    endif()
+    if(MSVC)
+        target_compile_definitions(rtty_ui_tests PRIVATE _USE_MATH_DEFINES)
+    endif()
+    add_test(NAME rtty_ui_tests COMMAND rtty_ui_tests)
+    set_tests_properties(rtty_ui_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     add_executable(application_data_tests
         tests/test_application_data.cpp
     )

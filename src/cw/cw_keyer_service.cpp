@@ -4,6 +4,7 @@
  */
 
 #include "logger/cw/cw_keyer_service.h"
+#include "logger/serial/serial_port_reservation.h"
 
 #include <QDeadlineTimer>
 #include <QTimer>
@@ -271,11 +272,15 @@ public:
         }
         m_line = config.serialLine;
         m_wpm = qBound(5, config.wpm, 80);
+        m_serialReservation = SerialPortReservation::acquire(
+            config.serialDevicePath.trimmed(), SerialPortUse::Existing, error);
+        if (!m_serialReservation) return false;
         m_port.setPortName(config.serialDevicePath.trimmed());
         if (!m_port.open(QIODevice::ReadWrite)) {
             if (error != nullptr) {
                 *error = m_port.errorString();
             }
+            m_serialReservation.reset();
             return false;
         }
         if (!m_port.setBaudRate(QSerialPort::Baud9600) || !setKeyed(false)) {
@@ -283,6 +288,7 @@ public:
                 *error = m_port.errorString();
             }
             m_port.close();
+            m_serialReservation.reset();
             return false;
         }
         m_connected = true;
@@ -300,6 +306,7 @@ public:
             setKeyed(false);
             m_port.close();
         }
+        m_serialReservation.reset();
         m_connected = false;
     }
 
@@ -440,6 +447,7 @@ private:
         m_timer.start(qMax(1, signal.units * 1200 / m_wpm));
     }
 
+    std::unique_ptr<SerialPortReservation> m_serialReservation;
     QSerialPort m_port;
     QTimer m_timer;
     QVector<Signal> m_signals;
@@ -506,6 +514,14 @@ public:
                 return false;
             }
         }
+        if (config.radio.transport == RadioTransport::Serial) {
+            m_serialReservation = SerialPortReservation::acquire(
+                config.radio.devicePath, SerialPortUse::Existing, error);
+            if (!m_serialReservation) {
+                disconnect();
+                return false;
+            }
+        }
         const int result = rig_open(m_rig);
         if (result != RIG_OK) {
             if (error != nullptr) {
@@ -534,6 +550,7 @@ public:
         m_completionPollingReady = false;
         rig_cleanup(m_rig);
         m_rig = nullptr;
+        m_serialReservation.reset();
     }
 
     bool sendText(const QString &text, int transmitVfo, QString *error) override
@@ -647,6 +664,7 @@ private:
         return false;
     }
 
+    std::unique_ptr<SerialPortReservation> m_serialReservation;
     RIG *m_rig = nullptr;
     bool m_open = false;
     bool m_completionPollingReady = false;

@@ -442,6 +442,18 @@ Autor: %3</translation></message>
     <message><source>To submit this file, attach the .log directly to an email to logs@supercheckpartial.com. Do not zip it.</source><translation>Aby zgłosić log, dołącz plik .log bezpośrednio do wiadomości e-mail na adres logs@supercheckpartial.com. Nie pakuj go do archiwum ZIP.</translation></message>
     <message><source>No data has been transmitted by Contest Logger.</source><translation>Contest Logger nie wysłał żadnych danych.</translation></message>
     <message><source>GTTY RTTY interface...</source><translation>Interfejs GTTY RTTY...</translation></message>
+    <message><source>Enable native RTTY RX</source><translation>Włącz natywny odbiór RTTY</translation></message>
+    <message><source>Native RTTY RX settings...</source><translation>Ustawienia natywnego odbioru RTTY...</translation></message>
+    <message><source>Native RTTY RX settings</source><translation>Ustawienia natywnego odbioru RTTY</translation></message>
+    <message><source>Native RTTY AFSK TX settings...</source><translation>Ustawienia natywnego nadawania RTTY AFSK...</translation></message>
+    <message><source>Native RTTY AFSK TX settings</source><translation>Ustawienia natywnego nadawania RTTY AFSK</translation></message>
+    <message><source>Native RTTY FSK TX settings...</source><translation>Ustawienia natywnego nadawania RTTY FSK...</translation></message>
+    <message><source>Native RTTY FSK TX settings</source><translation>Ustawienia natywnego nadawania RTTY FSK</translation></message>
+    <message><source>Enable experimental CAT PTT</source><translation>Włącz eksperymentalne PTT przez CAT</translation></message>
+    <message><source>Allows CAT PTT requests after reconnecting. Native RTTY TX is not yet available; this is not a hardware safety interlock.</source><translation>Umożliwia polecenia PTT przez CAT po ponownym połączeniu. Natywne nadawanie RTTY nie jest jeszcze dostępne; nie jest to sprzętowa blokada bezpieczeństwa.</translation></message>
+    <message><source>Could not save radio settings.</source><translation>Nie można zapisać ustawień radia.</translation></message>
+    <message><source>Defaults are shown for editing; save them to replace invalid settings.</source><translation>Wyświetlono ustawienia domyślne do edycji; zapisz je, aby zastąpić nieprawidłowe ustawienia.</translation></message>
+    <message><source>Could not save native RTTY settings.</source><translation>Nie można zapisać ustawień natywnego RTTY.</translation></message>
     <message><source>Abort GTTY transmission</source><translation>Przerwij nadawanie GTTY</translation></message>
     <message><source>GTTY RTTY interface</source><translation>Interfejs GTTY RTTY</translation></message>
     <message><source>Enable GTTY XML-RPC</source><translation>Włącz XML-RPC GTTY</translation></message>
@@ -533,5 +545,222 @@ Autor: %3</translation></message>
     <message><source>Pending CW messages cancelled.</source><translation>Oczekujące komunikaty CW anulowano.</translation></message>
     <message><source>CW message cancelled: TX permission changed.</source><translation>Anulowano komunikat CW: zmieniła się zgoda na TX.</translation></message>
     <message><source>CW queue stopped: TX permission expired.</source><translation>Zatrzymano kolejkę CW: zgoda na TX wygasła.</translation></message>
+</context>
+<context>
+    <name>logger::NativeRttyPanels</name>
+    <message><source>RTTY XY scope</source><translation>Oscyloskop XY RTTY</translation></message>
+    <message><source>RTTY text - GTTY Matched</source><translation>Tekst RTTY - GTTY Matched</translation></message>
+    <message><source>RTTY text - %1</source><translation>Tekst RTTY - %1</translation></message>
+    <message><source>RX only. Native TX is not available; configured GTTY TX remains active.</source><translation>Tylko odbiór. Natywne nadawanie nie jest dostępne; skonfigurowane nadawanie przez GTTY pozostaje aktywne.</translation></message>
+    <message><source>Clear text</source><translation>Wyczyść tekst</translation></message>
+    <message><source>RTTY RX stopped</source><translation>Odbiór RTTY zatrzymany</translation></message>
+    <message><source>RTTY RX starting</source><translation>Uruchamianie odbioru RTTY</translation></message>
+    <message><source>RTTY RX active (%1 Hz)</source><translation>Odbiór RTTY aktywny (%1 Hz)</translation></message>
+    <message><source>RTTY RX stopping</source><translation>Zatrzymywanie odbioru RTTY</translation></message>
+    <message><source>RTTY RX error: %1</source><translation>Błąd odbioru RTTY: %1</translation></message>
+    <message><source>RTTY RX error: %1 | retrying input</source><translation>Błąd odbioru RTTY: %1 | ponawianie wejścia</translation></message>
+    <message><source>RTTY RX restarting after error: %1</source><translation>Ponowne uruchamianie odbioru RTTY po błędzie: %1</translation></message>
+    <message><source> | Reception was interrupted; text may be missing: %1</source><translation> | Odbiór został przerwany; tekst może być niepełny: %1</translation></message>
+    <message><source>RTTY settings error: %1</source><translation>Błąd ustawień RTTY: %1</translation></message>
+    <message><source> | RTTY RX error: %1</source><translation> | Błąd odbioru RTTY: %1</translation></message>
+    <message><source> | Gaps: %1, discarded samples: %2</source><translation> | Przerwy: %1, odrzucone próbki: %2</translation></message>
+    <message><source> | Older text was removed</source><translation> | Starszy tekst został usunięty</translation></message>
+    <message><source>TX output progress, not confirmation of RF.</source><translation>Postęp wyjścia TX; nie jest potwierdzeniem sygnału radiowego.</translation></message>
+    <message><source> | Progress characters lost: %1</source><translation> | Utracone znaki postępu: %1</translation></message>
+    <message><source> | Older TX progress was removed</source><translation> | Starszy postęp TX został usunięty</translation></message>
+</context>
+<context>
+    <name>logger::NativeRttySettings</name>
+    <message><source>Unsupported RTTY decoder engine.</source><translation>Nieobsługiwany silnik dekodera RTTY.</translation></message>
+    <message><source>Unsupported or duplicate RTTY decoder engine.</source><translation>Nieobsługiwany lub powtórzony silnik dekodera RTTY.</translation></message>
+    <message><source>Unsupported or duplicate RTTY decoder profile.</source><translation>Nieobsługiwany lub powtórzony profil dekodera RTTY.</translation></message>
+    <message><source>Invalid RTTY decoder profile: %1.</source><translation>Nieprawidłowy profil dekodera RTTY: %1.</translation></message>
+    <message><source>Could not initialize RTTY decoder: %1</source><translation>Nie można uruchomić dekodera RTTY: %1</translation></message>
+    <message><source>Invalid RTTY audio input settings.</source><translation>Nieprawidłowe ustawienia wejścia audio RTTY.</translation></message>
+    <message><source>Invalid RTTY decoder settings; check baud and frequencies.</source><translation>Nieprawidłowe ustawienia dekodera RTTY; sprawdź szybkość i częstotliwości.</translation></message>
+    <message><source>Could not read native RTTY settings.</source><translation>Nie można odczytać ustawień natywnego RTTY.</translation></message>
+    <message><source>Native RTTY settings are incomplete or invalid.</source><translation>Ustawienia natywnego RTTY są niekompletne lub nieprawidłowe.</translation></message>
+    <message><source>Could not save native RTTY settings.</source><translation>Nie można zapisać ustawień natywnego RTTY.</translation></message>
+   <message><source>Invalid RTTY audio output settings.</source><translation>Nieprawidłowe ustawienia wyjścia audio RTTY.</translation></message>
+   <message><source>Invalid RTTY AFSK settings; check baud and frequencies.</source><translation>Nieprawidłowe ustawienia RTTY AFSK; sprawdź szybkość i częstotliwości.</translation></message>
+   <message><source>Could not initialize RTTY modulator: %1</source><translation>Nie można uruchomić modulatora RTTY: %1</translation></message>
+   <message><source>Could not read native RTTY TX settings.</source><translation>Nie można odczytać ustawień natywnego nadawania RTTY.</translation></message>
+   <message><source>Native RTTY TX settings are incomplete or invalid.</source><translation>Ustawienia natywnego nadawania RTTY są niekompletne lub nieprawidłowe.</translation></message>
+   <message><source>Could not save native RTTY TX settings.</source><translation>Nie można zapisać ustawień natywnego nadawania RTTY.</translation></message>
+   <message><source>Invalid RTTY FSK port or output.</source><translation>Nieprawidłowy port lub wyjście RTTY FSK.</translation></message>
+   <message><source>Invalid RTTY FSK timing.</source><translation>Nieprawidłowe parametry czasowe RTTY FSK.</translation></message>
+   <message><source>Invalid RTTY FSK Baudot settings.</source><translation>Nieprawidłowe ustawienia Baudot RTTY FSK.</translation></message>
+   <message><source>Could not read native RTTY FSK settings.</source><translation>Nie można odczytać ustawień natywnego RTTY FSK.</translation></message>
+   <message><source>Native RTTY FSK settings are incomplete or invalid.</source><translation>Ustawienia natywnego RTTY FSK są niekompletne lub nieprawidłowe.</translation></message>
+   <message><source>Could not save native RTTY FSK settings.</source><translation>Nie można zapisać ustawień natywnego RTTY FSK.</translation></message>
+</context>
+<context>
+   <name>logger::NativeRttyFskDialog</name>
+   <message><source>Native RTTY FSK TX settings</source><translation>Ustawienia natywnego nadawania RTTY FSK</translation></message>
+   <message><source>Configuration only: native TX is not available. Saving does not open the port or change GTTY. Opening a serial port can change DTR and RTS; verify that neither controls PTT. UART requires a verified five-bit interface.</source><translation>Tylko konfiguracja: natywne nadawanie nie jest dostępne. Zapis nie otwiera portu ani nie zmienia działania GTTY. Otwarcie portu szeregowego może zmienić DTR i RTS; sprawdź, czy żadna linia nie steruje PTT. UART wymaga sprawdzonego interfejsu pięciobitowego.</translation></message>
+   <message><source>Serial device</source><translation>Urządzenie szeregowe</translation></message>
+   <message><source>FSK output</source><translation>Wyjście FSK</translation></message>
+   <message><source>Mark asserts DTR/RTS</source><translation>Mark aktywuje DTR/RTS</translation></message>
+   <message><source>Baud</source><translation>Szybkość (bodów)</translation></message>
+   <message><source>Stop bits</source><translation>Bity stopu</translation></message>
+   <message><source>Preamble LTRS characters</source><translation>Znaki LTRS preambuły</translation></message>
+   <message><source>Unshift on space</source><translation>Powrót do liter po spacji</translation></message>
+   <message><source>Baudot variant</source><translation>Wariant Baudot</translation></message>
+   <message><source>Radio mode</source><translation>Tryb radia</translation></message>
+   <message><source>Maximum line lateness (µs)</source><translation>Maksymalne opóźnienie linii (µs)</translation></message>
+   <message><source>PTT method</source><translation>Metoda PTT</translation></message>
+   <message><source>CAT (experimental)</source><translation>CAT (eksperymentalne)</translation></message>
+   <message><source>PTT lead (ms)</source><translation>Opóźnienie po włączeniu PTT (ms)</translation></message>
+   <message><source>PTT tail (ms)</source><translation>Opóźnienie przed wyłączeniem PTT (ms)</translation></message>
+   <message><source>Command timeout (ms)</source><translation>Limit czasu polecenia (ms)</translation></message>
+   <message><source>Maximum PTT time (ms)</source><translation>Maksymalny czas PTT (ms)</translation></message>
+   <message><source>Select supported FSK options.</source><translation>Wybierz obsługiwane opcje FSK.</translation></message>
+</context>
+<context>
+   <name>logger::NativeRttyTxDialog</name>
+   <message><source>Native RTTY AFSK TX settings</source><translation>Ustawienia natywnego nadawania RTTY AFSK</translation></message>
+   <message><source>Configuration only: native TX is not available. Saving these settings does not change GTTY transmission.</source><translation>Tylko konfiguracja: natywne nadawanie nie jest dostępne. Zapis tych ustawień nie zmienia nadawania przez GTTY.</translation></message>
+   <message><source>Loading audio devices...</source><translation>Wczytywanie urządzeń audio...</translation></message>
+   <message><source>Output device</source><translation>Urządzenie wyjściowe</translation></message>
+   <message><source>Output channel (1-based)</source><translation>Kanał wyjściowy (numerowany od 1)</translation></message>
+   <message><source>Sample rate (Hz)</source><translation>Częstotliwość próbkowania (Hz)</translation></message>
+   <message><source>Baud</source><translation>Baud</translation></message>
+   <message><source>Mark frequency (Hz)</source><translation>Częstotliwość mark (Hz)</translation></message>
+   <message><source>Shift (Hz)</source><translation>Shift (Hz)</translation></message>
+   <message><source>Stop bits</source><translation>Bity stopu</translation></message>
+   <message><source>Final mark (bits)</source><translation>Końcowy mark (bity)</translation></message>
+   <message><source>Amplitude (0–1)</source><translation>Amplituda (0–1)</translation></message>
+   <message><source>Preamble LTRS characters</source><translation>Znaki LTRS preambuły</translation></message>
+   <message><source>Reverse</source><translation>Odwróć</translation></message>
+   <message><source>Unshift on space</source><translation>Powrót do liter po spacji</translation></message>
+   <message><source>Baudot variant</source><translation>Wariant Baudot</translation></message>
+   <message><source>Radio mode</source><translation>Tryb radia</translation></message>
+   <message><source>PTT method</source><translation>Metoda PTT</translation></message>
+   <message><source>CAT (experimental)</source><translation>CAT (eksperymentalne)</translation></message>
+   <message><source>PTT lead (ms)</source><translation>Opóźnienie po włączeniu PTT (ms)</translation></message>
+   <message><source>PTT tail (ms)</source><translation>Opóźnienie przed wyłączeniem PTT (ms)</translation></message>
+   <message><source>Command timeout (ms)</source><translation>Limit czasu polecenia (ms)</translation></message>
+   <message><source>Maximum PTT time (ms)</source><translation>Maksymalny czas PTT (ms)</translation></message>
+   <message><source>System default</source><translation>Domyślne urządzenie systemu</translation></message>
+   <message><source>Previously selected output is unavailable; select a device</source><translation>Poprzednio wybrane wyjście jest niedostępne; wybierz urządzenie</translation></message>
+   <message><source>Audio device enumeration failed: %1</source><translation>Nie można wyliczyć urządzeń audio: %1</translation></message>
+   <message><source>Wait for audio device enumeration.</source><translation>Poczekaj na wyliczenie urządzeń audio.</translation></message>
+   <message><source>Select an available, uniquely named audio output.</source><translation>Wybierz dostępne wyjście audio o jednoznacznej nazwie.</translation></message>
+   <message><source>The selected output channel is unavailable.</source><translation>Wybrany kanał wyjściowy jest niedostępny.</translation></message>
+   <message><source>Select a supported Baudot variant.</source><translation>Wybierz obsługiwany wariant Baudot.</translation></message>
+</context>
+<context>
+    <name>logger::NativeRttyDialog</name>
+    <message><source>Configure...</source><translation>Konfiguruj...</translation></message>
+    <message><source>Decoder settings: %1</source><translation>Ustawienia dekodera: %1</translation></message>
+    <message><source>Use shared decoder settings</source><translation>Używaj wspólnych ustawień dekodera</translation></message>
+    <message><source>All decoders share the audio input and sample rate. Some engines ignore AFC or ATC.</source><translation>Wszystkie dekodery korzystają ze wspólnego wejścia audio i częstotliwości próbkowania. Niektóre silniki ignorują AFC lub ATC.</translation></message>
+    <message><source>Native RTTY RX settings</source><translation>Ustawienia natywnego odbioru RTTY</translation></message>
+    <message><source>Loading audio devices...</source><translation>Wczytywanie urządzeń audio...</translation></message>
+    <message><source>Mix first two / mono</source><translation>Zmieszaj pierwsze dwa / mono</translation></message>
+    <message><source>Device default</source><translation>Domyślna urządzenia</translation></message>
+    <message><source> Hz</source><translation> Hz</translation></message>
+    <message><source>Decoder engine</source><translation>Silnik dekodera</translation></message>
+    <message><source>Additional decoder engines</source><translation>Dodatkowe silniki dekodera</translation></message>
+    <message><source>%1 (not available)</source><translation>%1 (niedostępny)</translation></message>
+    <message><source>Input device</source><translation>Urządzenie wejściowe</translation></message>
+    <message><source>Input channel (1-based)</source><translation>Kanał wejściowy (numerowany od 1)</translation></message>
+    <message><source>Sample rate</source><translation>Częstotliwość próbkowania</translation></message>
+    <message><source>Baud</source><translation>Szybkość (bodów)</translation></message>
+    <message><source>Mark frequency (Hz)</source><translation>Częstotliwość mark (Hz)</translation></message>
+    <message><source>Shift (Hz)</source><translation>Odstęp częstotliwości (Hz)</translation></message>
+    <message><source>AFC range (Hz)</source><translation>Zakres AFC (Hz)</translation></message>
+    <message><source>Squelch (0–1)</source><translation>Blokada szumów (0–1)</translation></message>
+    <message><source>Reverse</source><translation>Odwrócona polaryzacja</translation></message>
+    <message><source>AFC</source><translation>AFC</translation></message>
+    <message><source>ATC</source><translation>ATC</translation></message>
+    <message><source>Unshift on space</source><translation>Powrót do liter po spacji</translation></message>
+    <message><source>System default</source><translation>Domyślne urządzenie systemu</translation></message>
+    <message><source>Previously selected input is unavailable; select a device</source><translation>Wybrane wcześniej wejście jest niedostępne; wybierz urządzenie</translation></message>
+    <message><source>Audio device enumeration failed: %1</source><translation>Nie udało się odczytać listy urządzeń audio: %1</translation></message>
+    <message><source>Wait for audio device enumeration.</source><translation>Poczekaj na odczyt listy urządzeń audio.</translation></message>
+    <message><source>Select an available, uniquely named audio input.</source><translation>Wybierz dostępne wejście audio o jednoznacznej nazwie.</translation></message>
+    <message><source>The selected input channel is unavailable.</source><translation>Wybrany kanał wejściowy jest niedostępny.</translation></message>
+</context>
+<context>
+    <name>logger::RadioController</name>
+    <message><source>Cannot reconnect radio while RTTY TX owns it.</source><translation>Nie można ponownie połączyć radia podczas rezerwacji przez TX RTTY.</translation></message>
+    <message><source>Cannot disconnect radio while RTTY TX owns it.</source><translation>Nie można rozłączyć radia podczas rezerwacji przez TX RTTY.</translation></message>
+    <message><source>Cannot tune radio while RTTY TX owns it.</source><translation>Nie można przestrajać radia podczas rezerwacji przez TX RTTY.</translation></message>
+    <message><source>Cannot change VFO focus while RTTY TX owns the radio.</source><translation>Nie można zmienić aktywnego VFO podczas rezerwacji radia przez TX RTTY.</translation></message>
+    <message><source>Radio is already reserved for TX or the client is invalid.</source><translation>Radio jest już zarezerwowane do nadawania lub klient jest nieprawidłowy.</translation></message>
+    <message><source>Radio TX reservation is not owned by this client.</source><translation>Rezerwacja radia do nadawania nie należy do tego klienta.</translation></message>
+    <message><source>Radio is reserved for another TX client.</source><translation>Radio jest zarezerwowane przez innego klienta nadawania.</translation></message>
+</context>
+<context>
+    <name>logger::RadioWorker</name>
+    <message><source>Radio control or PTT state is not ready for TX.</source><translation>Stan sterowania radiem lub PTT nie pozwala na nadawanie.</translation></message>
+    <message><source>Cannot read radio before TX.</source><translation>Nie można odczytać radia przed nadawaniem.</translation></message>
+    <message><source>PTT ON was cancelled before dispatch.</source><translation>Włączenie PTT anulowano przed wysłaniem.</translation></message>
+    <message><source>Mode change was cancelled before dispatch.</source><translation>Zmianę trybu anulowano przed wysłaniem.</translation></message>
+    <message><source>Mode change was cancelled after dispatch; the radio state is unknown.</source><translation>Zmianę trybu anulowano po wysłaniu; stan radia pozostaje nieznany.</translation></message>
+    <message><source>Cannot enable PTT: radio control or PTT state requires recovery.</source><translation>Nie można włączyć PTT: sterowanie radiem lub stan PTT wymaga przywrócenia bezpieczeństwa.</translation></message>
+    <message><source>PTT state remains unknown until recovery.</source><translation>Stan PTT pozostaje nieznany do czasu przywrócenia bezpieczeństwa.</translation></message>
+    <message><source>Unable to create the radio backend.</source><translation>Nie można utworzyć sterownika radia.</translation></message>
+    <message><source>PTT command was rejected or failed.</source><translation>Polecenie PTT zostało odrzucone lub nie powiodło się.</translation></message>
+    <message><source>PTT ON was cancelled after dispatch; PTT OFF was attempted, but the physical state is unknown.</source><translation>Włączenie PTT anulowano po wysłaniu; podjęto próbę wyłączenia PTT, ale fizyczny stan pozostaje nieznany.</translation></message>
+    <message><source> PTT OFF failed or was rejected.</source><translation> Wyłączenie PTT nie powiodło się lub zostało odrzucone.</translation></message>
+</context>
+<context>
+    <name>logger::SerialPortReservation</name>
+    <message><source>Cannot reliably identify the serial port for RTTY FSK.</source><translation>Nie można jednoznacznie ustalić portu szeregowego dla RTTY FSK.</translation></message>
+    <message><source>The serial port conflicts with an active or unidentified port.</source><translation>Port szeregowy koliduje z aktywnym lub niezidentyfikowanym portem.</translation></message>
+    <message><source>The serial port conflicts with an active RTTY FSK reservation.</source><translation>Port szeregowy koliduje z aktywną rezerwacją RTTY FSK.</translation></message>
+    <message><source>RTTY FSK serial device changed or cannot be verified.</source><translation>Urządzenie szeregowe RTTY FSK zmieniło się lub nie można go zweryfikować.</translation></message>
+</context>
+<context>
+    <name>logger::RttyFskSerialPort</name>
+    <message><source>Confirm that neither serial modem line is connected to PTT before opening the port.</source><translation>Przed otwarciem portu potwierdź, że żadna z linii modemowych nie jest podłączona do PTT.</translation></message>
+    <message><source>Invalid RTTY FSK serial pin.</source><translation>Nieprawidłowa linia portu szeregowego RTTY FSK.</translation></message>
+    <message><source>RTTY FSK serial control is unavailable.</source><translation>Sterowanie linią portu szeregowego RTTY FSK jest niedostępne.</translation></message>
+    <message><source>Unable to open RTTY FSK serial port: %1</source><translation>Nie można otworzyć portu szeregowego RTTY FSK: %1</translation></message>
+    <message><source>RTTY FSK serial ports are unavailable on this platform.</source><translation>Porty szeregowe RTTY FSK są niedostępne na tej platformie.</translation></message>
+</context>
+<context>
+    <name>logger::RttyTxSafetyGuard</name>
+    <message><source>RTTY TX safety guard is already held.</source><translation>Blokada bezpieczeństwa TX RTTY jest już zajęta.</translation></message>
+    <message><source>RTTY TX safety directory must be an existing absolute directory.</source><translation>Katalog stanu bezpieczeństwa TX RTTY musi istnieć i mieć ścieżkę bezwzględną.</translation></message>
+    <message><source>RTTY TX safety state is locked by another session.</source><translation>Stan bezpieczeństwa TX RTTY jest zablokowany przez inną sesję.</translation></message>
+    <message><source>Permission denied while locking RTTY TX safety state.</source><translation>Brak uprawnień do zablokowania stanu bezpieczeństwa TX RTTY.</translation></message>
+    <message><source>Cannot lock RTTY TX safety state due to a file error.</source><translation>Nie można zablokować stanu bezpieczeństwa TX RTTY z powodu błędu pliku.</translation></message>
+    <message><source>Cannot write RTTY TX safety state: %1</source><translation>Nie można zapisać stanu bezpieczeństwa TX RTTY: %1</translation></message>
+    <message><source>Cannot commit RTTY TX safety state: %1</source><translation>Nie można zatwierdzić stanu bezpieczeństwa TX RTTY: %1</translation></message>
+    <message><source>RTTY TX safety state is unavailable; physical recovery is required: %1</source><translation>Stan bezpieczeństwa TX RTTY jest niedostępny; wymagane jest fizyczne przywrócenie bezpieczeństwa: %1</translation></message>
+    <message><source>RTTY TX safety state is not clean; physical recovery is required.</source><translation>Stan bezpieczeństwa TX RTTY nie jest potwierdzony; wymagane jest fizyczne przywrócenie bezpieczeństwa.</translation></message>
+    <message><source>RTTY TX safety guard is not held.</source><translation>Blokada bezpieczeństwa TX RTTY nie jest zajęta.</translation></message>
+</context>
+<context>
+    <name>logger::RttyAfskSession</name>
+    <message><source>RTTY TX operator gate must be set before the session starts.</source><translation>Blokadę operatorską RTTY TX należy ustawić przed rozpoczęciem sesji.</translation></message>
+    <message><source>RTTY TX was interrupted by an external PTT OFF.</source><translation>Nadawanie RTTY przerwano zewnętrznym żądaniem wyłączenia PTT.</translation></message>
+    <message><source>Radio is not ready for RTTY TX.</source><translation>Radio nie jest gotowe do nadawania RTTY.</translation></message>
+    <message><source>Radio control was lost.</source><translation>Utracono sterowanie radiem.</translation></message>
+    <message><source>RTTY TX is active or requires recovery.</source><translation>Nadawanie RTTY jest aktywne lub wymaga przywrócenia bezpiecznego stanu.</translation></message>
+    <message><source>Radio is not connected.</source><translation>Radio nie jest połączone.</translation></message>
+    <message><source>Radio A frequency or focus is unavailable.</source><translation>Częstotliwość radia A lub aktywny VFO nie są dostępne.</translation></message>
+    <message><source>Invalid RTTY TX timing or radio mode.</source><translation>Nieprawidłowy czas nadawania RTTY lub tryb radia.</translation></message>
+    <message><source>RTTY TX requires recovery.</source><translation>Nadawanie RTTY wymaga przywrócenia bezpiecznego stanu.</translation></message>
+    <message><source>RTTY PTT time limit was exceeded.</source><translation>Przekroczono limit czasu PTT dla RTTY.</translation></message>
+    <message><source>RTTY TX cleanup timed out; PTT state may be unknown.</source><translation>Przekroczono czas zamykania nadawania RTTY; stan PTT może być nieznany.</translation></message>
+    <message><source>RTTY TX preparation or radio command timed out.</source><translation>Przekroczono czas przygotowania nadawania RTTY lub polecenia radia.</translation></message>
+    <message><source>RTTY output latency is invalid.</source><translation>Opóźnienie wyjścia RTTY jest nieprawidłowe.</translation></message>
+    <message><source>RTTY PTT limit is too short for the configured audio latency.</source><translation>Limit PTT dla RTTY jest zbyt krótki w stosunku do opóźnienia wyjścia audio.</translation></message>
+    <message><source>Radio frequency or mode changed during RTTY TX.</source><translation>Częstotliwość lub tryb radia zmieniły się podczas nadawania RTTY.</translation></message>
+    <message><source>RTTY radio mode change failed.</source><translation>Nie udało się zmienić trybu radia dla RTTY.</translation></message>
+    <message><source>RTTY PTT ON failed.</source><translation>Nie udało się włączyć PTT dla RTTY.</translation></message>
+    <message><source>RTTY PTT OFF failed.</source><translation>Nie udało się wyłączyć PTT dla RTTY.</translation></message>
+</context>
+<context>
+    <name>logger::RttyTxGate</name>
+    <message><source>CW and GTTY are blocked while native RTTY TX is reserved or unsafe.</source><translation>CW i GTTY są zablokowane, gdy natywne RTTY TX ma rezerwację lub stan jest niebezpieczny.</translation></message>
+    <message><source>Native RTTY TX is already reserved or requires recovery.</source><translation>Natywne RTTY TX jest już zarezerwowane lub wymaga przywrócenia bezpiecznego stanu.</translation></message>
+    <message><source>CW or GTTY was used in this process; restart and verify physical safety before native TX.</source><translation>W tym procesie użyto CW lub GTTY; przed natywnym TX uruchom program ponownie i sprawdź fizyczne bezpieczeństwo.</translation></message>
+    <message><source>Native RTTY TX reservation cannot be released.</source><translation>Nie można zwolnić rezerwacji natywnego RTTY TX.</translation></message>
+    <message><source>Native RTTY TX cleanup is uncertain; restart and verify physical safety.</source><translation>Zakończenie natywnego RTTY TX jest niepewne; uruchom program ponownie i sprawdź fizyczne bezpieczeństwo.</translation></message>
 </context>
 </TS>

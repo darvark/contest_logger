@@ -10,6 +10,8 @@ Build a Linux AppImage for Contest Logger.
   --linuxdeploy PATH       Default: ./linuxdeploy-x86_64.AppImage
     --qt-plugin PATH         Optional Qt deployment plugin; otherwise deploy Qt plugins directly
   --no-hamlib              Build without hardware CAT/CW support
+  --no-rtty-audio          Build without native RTTY audio
+  --no-rtty-codec2         Build without the optional codec2 decoder
     --skip-tests             Accepted for compatibility (tests are always disabled)
   --build-dir PATH         Default: build-appimage
   --output-dir PATH        Default: packages/appimage
@@ -18,8 +20,8 @@ Build a Linux AppImage for Contest Logger.
   -h, --help               Show this help
 
 Build dependencies (CMake, C++20, Qt 6 development files, yaml-cpp, and
-optionally Hamlib) must already be installed. AppImage tooling does not
-install build dependencies.
+Hamlib, PortAudio, codec2 and libsamplerate) must already be installed
+unless explicitly disabled. AppImage tooling does not install dependencies.
 EOF
 }
 
@@ -39,6 +41,8 @@ build_dir="$PWD/build-appimage"
 output_dir="$PWD/packages/appimage"
 jobs=2
 hamlib=ON
+rtty_audio=ON
+rtty_codec2=ON
 overwrite=0
 
 while (($#)); do
@@ -55,6 +59,8 @@ while (($#)); do
             shift 2
             ;;
         --no-hamlib) hamlib=OFF; shift ;;
+        --no-rtty-audio) rtty_audio=OFF; shift ;;
+        --no-rtty-codec2) rtty_codec2=OFF; shift ;;
         --skip-tests) shift ;;
         --overwrite) overwrite=1; shift ;;
         -h|--help) usage; exit 0 ;;
@@ -110,7 +116,11 @@ cmake -S "$source_dir" -B "$build_dir" \
     -DBUILD_TESTING=OFF \
     -DCONTEST_LOGGER_BUILD_DOC_TOOLS=OFF \
     -DLOGGER_ENABLE_HAMLIB="$hamlib" \
-    -DLOGGER_REQUIRE_HAMLIB="$hamlib"
+    -DLOGGER_REQUIRE_HAMLIB="$hamlib" \
+    -DLOGGER_ENABLE_RTTY_AUDIO="$rtty_audio" \
+    -DLOGGER_REQUIRE_RTTY_AUDIO="$rtty_audio" \
+    -DLOGGER_ENABLE_RTTY_CODEC2="$rtty_codec2" \
+    -DLOGGER_REQUIRE_RTTY_CODEC2="$rtty_codec2"
 cmake --build "$build_dir" --config Release --parallel "$jobs"
 
 version=$(sed -n 's/^set(CPACK_PACKAGE_VERSION "\(.*\)")$/\1/p' \

@@ -57,7 +57,7 @@ if ($LASTEXITCODE -ne 0) {
 $env:VCPKG_ROOT = (Resolve-Path $VcpkgRoot).Path
 $env:PATH = "$qtBin;$vcpkgBin;$hamlibBin;$env:PATH"
 
-& $vcpkgExe install yaml-cpp --triplet $triplet
+& $vcpkgExe install yaml-cpp portaudio --triplet $triplet
 if ($LASTEXITCODE -ne 0) {
     throw "vcpkg dependency installation failed with exit code $LASTEXITCODE."
 }
@@ -71,6 +71,8 @@ cmake -S $repoRoot -B $buildPath -A x64 `
     "-DHAMLIB_RUNTIME_DIR=$hamlibBin" `
     -DLOGGER_ENABLE_HAMLIB=ON `
     -DLOGGER_REQUIRE_HAMLIB=ON `
+    -DLOGGER_ENABLE_RTTY_AUDIO=ON `
+    -DLOGGER_REQUIRE_RTTY_AUDIO=ON `
     -DBUILD_TESTING=OFF `
     -DCMAKE_BUILD_TYPE=Release
 if ($LASTEXITCODE -ne 0) {
@@ -102,6 +104,19 @@ $packagedHamlibDll = Get-ChildItem (Join-Path $packagePath "bin") -Filter "*haml
 if (-not $packagedHamlibDll) {
     throw "The installed application package does not contain a Hamlib runtime DLL."
 }
+
+$packagedPortAudioDll = Get-ChildItem (Join-Path $packagePath "bin") -Filter "*portaudio*.dll" |
+    Select-Object -First 1
+if (-not $packagedPortAudioDll) {
+    throw "The installed application package does not contain a PortAudio runtime DLL."
+}
+$portAudioCopyright = Join-Path $VcpkgRoot "installed\$triplet\share\portaudio\copyright"
+if (-not (Test-Path $portAudioCopyright)) {
+    throw "PortAudio copyright notice is missing: $portAudioCopyright"
+}
+$portAudioDoc = Join-Path $packagePath "share\doc\contest-logger\third-party\portaudio"
+New-Item -ItemType Directory -Force -Path $portAudioDoc | Out-Null
+Copy-Item $portAudioCopyright (Join-Path $portAudioDoc "copyright")
 
 $archive = Join-Path $repoRoot "ContestLogger-windows-x64-hamlib.zip"
 if (Test-Path $archive) {

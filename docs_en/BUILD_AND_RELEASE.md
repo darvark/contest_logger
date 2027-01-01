@@ -220,6 +220,10 @@ the system. Hamlib is required by default so packaging does not silently omit
 hardware CAT/CW support. Packaging scripts build a test-free Release
 configuration; tests can be run separately in the Debug configuration described
 above.
+Linux and AppImage packaging also requires PortAudio, codec2 and libsamplerate
+by default; the options below explicitly disable those features. Ordinary CMake
+builds keep them optional. `LOGGER_REQUIRE_RTTY_AUDIO` and
+`LOGGER_REQUIRE_RTTY_CODEC2` enforce their presence when enabled.
 Building a DEB also requires the `file` utility, used by CPack to determine
 library dependencies. The `--install-deps` option installs it.
 
@@ -228,6 +232,8 @@ Script options:
 - `--format auto|deb|rpm|slackware` — automatic selection based on
   `/etc/os-release`; an explicit format must match the host distribution.
 - `--no-hamlib` — intentionally omit Hamlib support and build dependencies.
+- `--no-rtty-audio` — build without native RTTY audio.
+- `--no-rtty-codec2` — build without the optional codec2 decoder.
 - `--skip-tests` — retained for compatibility; tests are always skipped.
 - `--build-dir PATH`, `--output-dir PATH` — paths relative to the current shell
   directory or absolute. Defaults are `build-package-<format>` and
@@ -238,7 +244,8 @@ Script options:
 
 Slackware requires CMake >= 3.21, a C++20 compiler (`gcc-g++`), `make` (or
 Ninja), Qt >= 6.2 (`qt6`, including development files, the QSQLITE plugin, and
-platform plugins), yaml-cpp >= 0.7, Hamlib development and runtime files,
+platform plugins), yaml-cpp >= 0.7, Hamlib, PortAudio, codec2 and libsamplerate
+development and runtime files (unless their features are disabled),
 GNU tar, and xz. Install official packages from the matching Slackware release
 through `slackpkg`; libraries unavailable in that release must be built with
 their dependencies. Qt 5 bundled with Slackware 15.0 does not meet the Qt 6
@@ -256,10 +263,13 @@ The required tools are x64 C++ tools from Visual Studio 2022, Qt 6 for MSVC
 2022 64-bit, CMake, and vcpkg. The Hamlib port in vcpkg does not support the
 `x64-windows` MSVC triplet. Download a Windows Hamlib package containing
 headers, the DLL library, and a `.def` file. The script creates an MSVC import
-library from the `.def`, installs yaml-cpp through vcpkg, requires Hamlib during
+library from the `.def`, installs yaml-cpp and PortAudio through vcpkg, requires
+Hamlib and PortAudio during
 configuration, builds the application in a test-free Release configuration,
-deploys Qt and runtime libraries, verifies the Hamlib DLL, and creates a ZIP
-archive:
+deploys Qt and runtime libraries, verifies the Hamlib and PortAudio DLLs, and
+creates a ZIP archive. The optional codec2 decoder is built only when codec2
+and libsamplerate are detected; the script does not install them. Windows
+packaging still requires verification on the target platform:
 
 ```powershell
 .\tools\package-windows.ps1 `

@@ -9,6 +9,10 @@ w sieci LAN.
 Integracja RTTY bazuje na [GTTY ](https://github.com/gjyoung1974/GTTY);
 szczegóły konfiguracji i wymagane interfejsy opisuje
 [instrukcja użytkownika](docs/Instrukcja_obslugi.md#gtty--rtty).
+Dostępny jest także eksperymentalny natywny odbiór RTTY z wyborem wejścia
+audio: **Radio → Enable native RTTY RX** oraz **Native RTTY RX settings...**.
+Natywne nadawanie nie jest jeszcze dostępne; włączenie odbioru nie wyłącza
+skonfigurowanego nadawania przez GTTY.
 Podczas zwykłego dopisywania chronologicznych QSO wynik i tabela logu są
 aktualizowane przyrostowo; edycje i operacje wymagające ponownego przeliczenia
 odświeżają stan logu.
@@ -32,6 +36,10 @@ zaimplementowanych funkcji znajduje się w [FUNKCJONALNOSCI.md](FUNKCJONALNOSCI.
 - yaml-cpp 0.7 lub nowszy; CMake nie sprawdza numeru wersji.
 - Hamlib do sprzętowej obsługi CAT i CW jest opcjonalna; zalecana wersja to
   4.6.3 lub nowsza. Bez niej backend Hamlib jest niedostępny.
+- PortAudio jest opcjonalne i wymagane do natywnego odbioru RTTY. Można je
+  wyłączyć przez `-DLOGGER_ENABLE_RTTY_AUDIO=OFF`.
+- Opcjonalny dekoder RTTY codec2 wymaga bibliotek codec2 i libsamplerate;
+  można go wyłączyć przez `-DLOGGER_ENABLE_RTTY_CODEC2=OFF`.
 
 Szczegóły, w tym ograniczenia starszych wersji Hamlib i weryfikację zależności,
 opisuje [instrukcja budowania](docs/Budowanie.md#wymagania-i-wersje).

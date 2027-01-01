@@ -6,6 +6,7 @@
 #include "logger/radio/otrsp_service.h"
 
 #include "logger/radio/band_plan.h"
+#include "logger/serial/serial_port_reservation.h"
 
 #include <QCoreApplication>
 #include <QIODevice>
@@ -138,10 +139,14 @@ OtrspProbeResult probeOtrsp(const OtrspConfig &config, int timeoutMs)
     }
     timeoutMs = qBound(100, timeoutMs, 30000);
 
+    std::unique_ptr<SerialPortReservation> serialReservation;
     QSerialPort serial;
     QTcpSocket socket;
     QIODevice *device = nullptr;
     if (config.transport == OtrspTransport::Serial) {
+        serialReservation = SerialPortReservation::acquire(
+            config.serialPort.trimmed(), SerialPortUse::Existing, &result.message);
+        if (!serialReservation) return result;
         serial.setPortName(config.serialPort.trimmed());
         serial.setBaudRate(QSerialPort::Baud9600);
         serial.setDataBits(QSerialPort::Data8);
@@ -281,6 +286,12 @@ void OtrspWorker::connectController(const OtrspConfig &config)
     setStatus(ConnectionState::Connecting, tr("Connecting to OTRSP controller..."));
 
     if (m_config.transport == OtrspTransport::Serial) {
+        m_serialReservation = SerialPortReservation::acquire(
+            m_config.serialPort.trimmed(), SerialPortUse::Existing, &error);
+        if (!m_serialReservation) {
+            setStatus(ConnectionState::Error, error);
+            return;
+        }
         m_serialPort = new QSerialPort(this);
         m_serialPort->setPortName(m_config.serialPort.trimmed());
         m_serialPort->setBaudRate(QSerialPort::Baud9600);
@@ -288,16 +299,17 @@ void OtrspWorker::connectController(const OtrspConfig &config)
         m_serialPort->setParity(QSerialPort::NoParity);
         m_serialPort->setStopBits(QSerialPort::OneStop);
         m_serialPort->setFlowControl(QSerialPort::NoFlowControl);
-        connect(m_serialPort, &QSerialPort::readyRead,
-                this, &OtrspWorker::readAvailableData);
-        connect(m_serialPort, &QSerialPort::errorOccurred,
-                this, &OtrspWorker::serialError);
         if (!m_serialPort->open(QIODevice::ReadWrite)) {
             const QString message = m_serialPort->errorString();
             closeTransport();
             setStatus(ConnectionState::Error, message);
             return;
         }
+        connect(m_serialPort, &QSerialPort::readyRead,
+                this, &OtrspWorker::readAvailableData);
+        // Do not release the reservation from inside a synchronous serial call.
+        connect(m_serialPort, &QSerialPort::errorOccurred,
+                this, &OtrspWorker::serialError, Qt::QueuedConnection);
         m_device = m_serialPort;
         transportConnected();
         return;
@@ -617,6 +629,7 @@ void OtrspWorker::closeTransport()
         m_serialPort->deleteLater();
         m_serialPort = nullptr;
     }
+    m_serialReservation.reset();
     if (m_tcpSocket != nullptr) {
         disconnect(m_tcpSocket, nullptr, this, nullptr);
         m_tcpSocket->abort();

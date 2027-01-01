@@ -19,6 +19,8 @@
 #include "logger/network/n1mm_udp_broadcaster.h"
 #include "logger/radio/otrsp_service.h"
 #include "logger/radio/radio_service.h"
+#include "logger/rtty/rtty_audio_input.h"
+#include "logger/rtty/rtty_tx_gate.h"
 #include "logger/ui/appearance_panel.h"
 #include "logger/ui/appearance_settings.h"
 
@@ -61,13 +63,15 @@ class OnlineScorePublisher;
 class GttyClient;
 class AppearanceDialog;
 class OtrspConfigDialog;
+class NativeRttyPanels;
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
 
 public:
     explicit MainWindow(SqliteRepository &repository, QWidget *parent = nullptr,
-                        QNetworkAccessManager *onlineScoreNetwork = nullptr);
+                        QNetworkAccessManager *onlineScoreNetwork = nullptr,
+                        std::unique_ptr<RttyAudioInput> rttyInput = nullptr);
 
     const QVector<AppearancePanel> &appearancePanels() const;
     bool applyAppearanceOverrides(const AppearanceOverrides &overrides, QString &error);
@@ -111,6 +115,9 @@ private slots:
     void sendDxClusterCommand();
     void configureCwKeyer();
     void configureGtty();
+    void configureNativeRtty();
+    void configureNativeRttyTx();
+    void configureNativeRttyFsk();
     void selectContest(int index);
     void createNewLog();
     void openLog();
@@ -210,7 +217,7 @@ private:
     void updateSerialFields();
     ContestEngine::MultiplierResolver multiplierResolver() const;
     bool radioCatStale(int radio) const;
-    void saveRadioConfig(int radio, const RadioConfig &config);
+    bool saveRadioConfig(int radio, const RadioConfig &config, QString &error);
     RadioConfig radioConfigFromSettings(int radio = 0) const;
     void loadSupportData();
     void rebuildCheckPartialIndex();
@@ -284,6 +291,8 @@ private:
     N1mmUdpBroadcaster m_n1mmBroadcaster;
     OnlineScorePublisher *m_onlineScorePublisher = nullptr;
     GttyClient *m_gtty = nullptr;
+    NativeRttyPanels *m_nativeRtty = nullptr;
+    bool m_nativeRttyEnabled = false;
     QTimer *m_gttyTimer = nullptr;
     QLabel *m_gttyStatus = nullptr;
     QStringList m_gttySnapshot;
@@ -327,6 +336,7 @@ private:
     QAction *m_hostModeAction = nullptr;
     QAction *m_hostImportAction = nullptr;
     CwKeyerController m_cwKeyerController;
+    RttyTxGate m_rttyTxGate;
     QTimer *m_txLeaseTimer = nullptr;
     QString m_txLeaseBand;
     QSet<int> m_txLeaseContexts;

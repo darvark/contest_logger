@@ -8,6 +8,10 @@ and optional synchronization of the currently open log across a LAN with plain
 TCP.
 RTTY integration uses [GTTY ](https://github.com/gjyoung1974/GTTY); see the [user guide](docs_en/USER_GUIDE.md#gtty--rtty) for setup and
 the required interfaces.
+Experimental native RTTY receive is available via **Radio → Enable native
+RTTY RX** and **Native RTTY RX settings...**, including audio input selection.
+Native TX is not implemented; enabling RX does not disable configured GTTY
+transmission.
 During normal chronological entry of new QSOs, the score and visible log table
 are updated incrementally; edits and operations requiring recalculation refresh
 the log state.
@@ -32,6 +36,10 @@ dependencies. An overview of implemented features is available in
 - yaml-cpp 0.7 or newer; CMake does not check the version number.
 - Hamlib for hardware CAT and CW support is optional; version 4.6.3 or newer
   is recommended. Without it, the Hamlib backend is unavailable.
+- PortAudio is optional and required for native RTTY receive. Disable it with
+  `-DLOGGER_ENABLE_RTTY_AUDIO=OFF`.
+- The optional codec2 RTTY decoder requires codec2 and libsamplerate; disable
+  it with `-DLOGGER_ENABLE_RTTY_CODEC2=OFF`.
 
 See the [build guide](docs_en/BUILD_AND_RELEASE.md#requirements-and-versions)
 for details, including older Hamlib limitations and dependency checks.

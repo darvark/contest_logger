@@ -4,23 +4,75 @@
  */
 
 #include "logger/radio/otrsp_service.h"
+#include "logger/cw/cw_keyer_service.h"
+#include "logger/serial/rtty_fsk_serial_port.h"
+#include "logger/serial/serial_port_reservation.h"
+#include "../src/serial/rtty_fsk_serial_port_p.h"
 
 #include <QElapsedTimer>
+#include <QFile>
 #include <QHostAddress>
 #include <QSignalSpy>
 #include <QTcpServer>
 #include <QTcpSocket>
+#include <QTemporaryDir>
 #include <QtTest>
 
 #include <algorithm>
+#include <atomic>
+#include <condition_variable>
 #include <future>
+#include <mutex>
 #include <thread>
 
 #ifdef Q_OS_LINUX
+#include <fcntl.h>
 #include <poll.h>
 #include <pty.h>
 #include <termios.h>
 #include <unistd.h>
+#endif
+
+#ifdef Q_OS_LINUX
+namespace {
+struct TestPty {
+    int master = -1;
+    int slave = -1;
+    char name[256]{};
+    ~TestPty()
+    {
+        if (slave >= 0) close(slave);
+        if (master >= 0) close(master);
+    }
+};
+
+struct TestFskControlState {
+    std::mutex mutex;
+    std::condition_variable condition;
+    std::vector<bool> writes;
+    bool block = false;
+    bool entered = false;
+    bool release = false;
+    int fd = -1;
+};
+
+class TestFskControl final : public logger::RttyFskSerialControl {
+public:
+    explicit TestFskControl(std::shared_ptr<TestFskControlState> state) : m_state(std::move(state)) {}
+    bool setAsserted(bool asserted, std::string &error) override
+    {
+        std::unique_lock lock(m_state->mutex);
+        error.clear();
+        m_state->writes.push_back(asserted);
+        m_state->entered = true;
+        m_state->condition.notify_all();
+        if (m_state->block) m_state->condition.wait(lock, [this] { return m_state->release; });
+        return true;
+    }
+private:
+    std::shared_ptr<TestFskControlState> m_state;
+};
+} // namespace
 #endif
 
 class OtrspServiceTest final : public QObject {
@@ -35,6 +87,13 @@ private slots:
     void probesTcpController();
 #ifdef Q_OS_LINUX
     void probesSerialControllerThroughPseudoTerminal();
+    void serialReservationsDetectAliasesAndUnknownPorts();
+    void serialReservationsAreAtomic();
+    void fskReservationBlocksSerialServices();
+    void activeOtrspBlocksFskUntilDisconnect();
+    void fskSerialPortRetainsHandleUntilWorkerStops();
+    void fskSerialPortRejectsChangedDevice();
+    void fskSerialPortRejectsUnsafeOrUnsupportedOpen();
 #endif
 };
 
@@ -264,6 +323,258 @@ void OtrspServiceTest::probesTcpController()
 }
 
 #ifdef Q_OS_LINUX
+void OtrspServiceTest::fskSerialPortRetainsHandleUntilWorkerStops()
+{
+    TestPty pty;
+    QVERIFY(openpty(&pty.master, &pty.slave, pty.name, nullptr, nullptr) == 0);
+    const QString path = QString::fromLocal8Bit(pty.name);
+    logger::RttyFskSerialPortConfig config;
+    config.path = path;
+    config.confirmedNoPttWiring = true;
+    auto state = std::make_shared<TestFskControlState>();
+    state->block = true;
+    QString error;
+    auto line = logger::detail::openRttyFskSerialPort(
+        config, error, [state](std::intptr_t fd, logger::RttyFskSerialPin, std::string &) {
+            state->fd = static_cast<int>(fd);
+            return std::make_unique<TestFskControl>(state);
+        });
+    QVERIFY2(line, qPrintable(error));
+    auto transmitter = std::make_unique<logger::RttyFskLineTransmitter>(std::move(line));
+    std::string txError;
+    QVERIFY(transmitter->prepare({}, "E", 45.45, std::chrono::milliseconds(10), txError));
+    bool entered;
+    {
+        std::unique_lock lock(state->mutex);
+        entered = state->condition.wait_for(lock, std::chrono::seconds(2),
+                                             [&] { return state->entered; });
+        if (!entered) state->release = true;
+    }
+    if (!entered) state->condition.notify_all();
+    QVERIFY(entered);
+    transmitter->requestStop();
+    const bool fdOpen = fcntl(state->fd, F_GETFD) >= 0;
+    const bool stillReserved = !logger::SerialPortReservation::acquire(
+        path, logger::SerialPortUse::Existing, &error);
+    {
+        std::lock_guard lock(state->mutex);
+        state->release = true;
+    }
+    state->condition.notify_all();
+    QVERIFY(fdOpen);
+    QVERIFY(stillReserved);
+    QTRY_COMPARE(transmitter->snapshot().state, logger::RttyFskLineState::Stopped);
+    transmitter.reset();
+    QCOMPARE(fcntl(state->fd, F_GETFD), -1);
+    auto after = logger::SerialPortReservation::acquire(path, logger::SerialPortUse::Fsk, &error);
+    QVERIFY2(after, qPrintable(error));
+    std::lock_guard lock(state->mutex);
+    QVERIFY(state->writes == (std::vector<bool>{false}));
+}
+
+void OtrspServiceTest::fskSerialPortRejectsChangedDevice()
+{
+    TestPty pty;
+    QVERIFY(openpty(&pty.master, &pty.slave, pty.name, nullptr, nullptr) == 0);
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString alias = directory.filePath(QStringLiteral("serial-alias"));
+    QVERIFY(QFile::link(QString::fromLocal8Bit(pty.name), alias));
+    logger::RttyFskSerialPortConfig config;
+    config.path = alias;
+    config.confirmedNoPttWiring = true;
+    auto state = std::make_shared<TestFskControlState>();
+    QString error;
+    auto line = logger::detail::openRttyFskSerialPort(
+        config, error, [state](std::intptr_t fd, logger::RttyFskSerialPin, std::string &) {
+            state->fd = static_cast<int>(fd);
+            return std::make_unique<TestFskControl>(state);
+        });
+    QVERIFY2(line, qPrintable(error));
+    logger::RttyFskLineTransmitter transmitter(std::move(line));
+    std::string txError;
+    QVERIFY(transmitter.prepare({}, "E", 45.45, std::chrono::milliseconds(10), txError));
+    QTRY_COMPARE(transmitter.snapshot().state, logger::RttyFskLineState::Prepared);
+    QVERIFY(QFile::remove(alias));
+    QVERIFY(QFile::link(QStringLiteral("/dev/null"), alias));
+    QVERIFY(transmitter.start(txError));
+    QTRY_COMPARE(transmitter.snapshot().state, logger::RttyFskLineState::Error);
+    QVERIFY(transmitter.snapshot().error.find("changed") != std::string::npos);
+    std::lock_guard lock(state->mutex);
+    QVERIFY(state->writes == (std::vector<bool>{false}));
+}
+
+void OtrspServiceTest::fskSerialPortRejectsUnsafeOrUnsupportedOpen()
+{
+    TestPty pty;
+    QVERIFY(openpty(&pty.master, &pty.slave, pty.name, nullptr, nullptr) == 0);
+    logger::RttyFskSerialPortConfig config;
+    config.path = QString::fromLocal8Bit(pty.name);
+    QString error;
+    QVERIFY(!logger::openRttyFskSerialPort(config, error));
+    QVERIFY(error.contains(QStringLiteral("PTT")));
+    config.confirmedNoPttWiring = true;
+    config.pin = static_cast<logger::RttyFskSerialPin>(-1);
+    QVERIFY(!logger::openRttyFskSerialPort(config, error));
+    QVERIFY(error.contains(QStringLiteral("pin")));
+    config.pin = logger::RttyFskSerialPin::Dtr;
+    QVERIFY(!logger::openRttyFskSerialPort(config, error));
+    QVERIFY(!error.isEmpty());
+    auto after = logger::SerialPortReservation::acquire(
+        config.path, logger::SerialPortUse::Fsk, &error);
+    QVERIFY2(after, qPrintable(error));
+}
+
+void OtrspServiceTest::serialReservationsDetectAliasesAndUnknownPorts()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString alias = directory.filePath(QStringLiteral("serial-alias"));
+    QVERIFY(QFile::link(QStringLiteral("/dev/null"), alias));
+    QString error;
+    auto first = logger::SerialPortReservation::acquire(
+        QStringLiteral("/dev/null"), logger::SerialPortUse::Existing, &error);
+    auto second = logger::SerialPortReservation::acquire(
+        alias, logger::SerialPortUse::Existing, &error);
+    QVERIFY(first && second);
+    QVERIFY(!logger::SerialPortReservation::acquire(alias, logger::SerialPortUse::Fsk, &error));
+    first.reset();
+    QVERIFY(!logger::SerialPortReservation::acquire(alias, logger::SerialPortUse::Fsk, &error));
+    second.reset();
+    auto fsk = logger::SerialPortReservation::acquire(alias, logger::SerialPortUse::Fsk, &error);
+    QVERIFY2(fsk, qPrintable(error));
+    QVERIFY(!logger::SerialPortReservation::acquire(
+        QStringLiteral("/dev/null"), logger::SerialPortUse::Existing, &error));
+    QVERIFY(!logger::SerialPortReservation::acquire(alias, logger::SerialPortUse::Fsk, &error));
+    QVERIFY(!logger::SerialPortReservation::acquire(
+        QStringLiteral("unidentified"), logger::SerialPortUse::Existing, &error));
+    auto other = logger::SerialPortReservation::acquire(
+        QStringLiteral("/dev/zero"), logger::SerialPortUse::Fsk, &error);
+    QVERIFY2(other, qPrintable(error));
+    fsk.reset();
+    other.reset();
+    auto unknown = logger::SerialPortReservation::acquire(
+        QStringLiteral("unidentified"), logger::SerialPortUse::Existing, &error);
+    QVERIFY(unknown);
+    QVERIFY(!logger::SerialPortReservation::acquire(alias, logger::SerialPortUse::Fsk, &error));
+    unknown.reset();
+    QVERIFY(!logger::SerialPortReservation::acquire(
+        QStringLiteral("/dev/tty"), logger::SerialPortUse::Fsk, &error));
+    QVERIFY(!logger::SerialPortReservation::acquire(
+        QStringLiteral("unidentified"), logger::SerialPortUse::Fsk, &error));
+}
+
+void OtrspServiceTest::serialReservationsAreAtomic()
+{
+    std::atomic<int> ready{0};
+    std::atomic<int> attempted{0};
+    bool acquired[2]{};
+    auto attempt = [&](int index) {
+        ++ready;
+        while (ready.load() != 2) std::this_thread::yield();
+        QString error;
+        auto reservation = logger::SerialPortReservation::acquire(
+            QStringLiteral("/dev/null"), logger::SerialPortUse::Fsk, &error);
+        acquired[index] = bool(reservation);
+        ++attempted;
+        while (attempted.load() != 2) std::this_thread::yield();
+    };
+    std::thread first(attempt, 0);
+    std::thread second(attempt, 1);
+    first.join();
+    second.join();
+    QVERIFY(acquired[0] != acquired[1]);
+}
+
+void OtrspServiceTest::fskReservationBlocksSerialServices()
+{
+    QString error;
+    auto fsk = logger::SerialPortReservation::acquire(
+        QStringLiteral("/dev/null"), logger::SerialPortUse::Fsk, &error);
+    QVERIFY2(fsk, qPrintable(error));
+    logger::OtrspConfig otrsp;
+    otrsp.serialPort = QStringLiteral("/dev/null");
+    const auto probe = logger::probeOtrsp(otrsp, 100);
+    QVERIFY(!probe.ok);
+    QVERIFY(probe.message.contains(QStringLiteral("FSK")));
+
+    logger::OtrspWorker worker;
+    QSignalSpy otrspStatuses(&worker, &logger::OtrspWorker::statusChanged);
+    worker.connectController(otrsp);
+    const auto otrspStatus = qvariant_cast<logger::OtrspStatus>(otrspStatuses.last().first());
+    QCOMPARE(otrspStatus.state, logger::ConnectionState::Error);
+    QVERIFY(otrspStatus.message.contains(QStringLiteral("FSK")));
+
+    logger::CwKeyerWorker cw;
+    QSignalSpy cwStatuses(&cw, &logger::CwKeyerWorker::statusChanged);
+    logger::CwKeyerConfig cwConfig;
+    cwConfig.type = logger::CwKeyerType::Serial;
+    cwConfig.serialDevicePath = QStringLiteral("/dev/null");
+    cw.connectKeyer(cwConfig);
+    const auto cwStatus = qvariant_cast<logger::CwKeyerStatus>(cwStatuses.last().first());
+    QVERIFY(cwStatus.error.contains(QStringLiteral("FSK")));
+
+#ifdef LOGGER_WITH_HAMLIB
+    logger::RadioConfig radio;
+    radio.modelId = 1;
+    radio.devicePath = QStringLiteral("/dev/null");
+    const auto radioProbe = logger::probeRadio(radio);
+    QVERIFY(!radioProbe.ok);
+    QVERIFY(radioProbe.message.contains(QStringLiteral("FSK")));
+    if (logger::inspectHamlibCwCapabilities(1).sendText) {
+        cwConfig.type = logger::CwKeyerType::Hamlib;
+        cwConfig.radio = radio;
+        cw.connectKeyer(cwConfig);
+        const auto hamlibStatus = qvariant_cast<logger::CwKeyerStatus>(cwStatuses.last().first());
+        QVERIFY(hamlibStatus.error.contains(QStringLiteral("FSK")));
+    }
+#endif
+    fsk.reset();
+    otrsp.serialPort = QStringLiteral("/nonexistent/contest-logger-serial-port");
+    worker.connectController(otrsp);
+    auto afterFailure = logger::SerialPortReservation::acquire(
+        QStringLiteral("/dev/null"), logger::SerialPortUse::Fsk, &error);
+    QVERIFY2(afterFailure, qPrintable(error));
+#ifdef LOGGER_WITH_HAMLIB
+    afterFailure.reset();
+    logger::RadioWorker radioWorker;
+    QSignalSpy radioStatuses(&radioWorker, &logger::RadioWorker::snapshotChanged);
+    radioWorker.connectRadio(radio);
+    const auto radioStatus = qvariant_cast<logger::RadioSnapshot>(radioStatuses.last().first());
+    QCOMPARE(radioStatus.state, logger::ConnectionState::Connected);
+    QVERIFY(!logger::SerialPortReservation::acquire(
+        QStringLiteral("/dev/null"), logger::SerialPortUse::Fsk, &error));
+    radioWorker.disconnectRadio();
+    auto afterDisconnect = logger::SerialPortReservation::acquire(
+        QStringLiteral("/dev/null"), logger::SerialPortUse::Fsk, &error);
+    QVERIFY2(afterDisconnect, qPrintable(error));
+#endif
+}
+
+void OtrspServiceTest::activeOtrspBlocksFskUntilDisconnect()
+{
+    int master = -1;
+    int slave = -1;
+    char devicePath[256]{};
+    QVERIFY(openpty(&master, &slave, devicePath, nullptr, nullptr) == 0);
+    const QString path = QString::fromLocal8Bit(devicePath);
+    logger::OtrspConfig config;
+    config.serialPort = path;
+    logger::OtrspWorker worker;
+    QSignalSpy statuses(&worker, &logger::OtrspWorker::statusChanged);
+    worker.connectController(config);
+    const auto status = qvariant_cast<logger::OtrspStatus>(statuses.last().first());
+    QString error;
+    auto blocked = logger::SerialPortReservation::acquire(path, logger::SerialPortUse::Fsk, &error);
+    worker.disconnectController();
+    auto released = logger::SerialPortReservation::acquire(path, logger::SerialPortUse::Fsk, &error);
+    close(slave);
+    close(master);
+    QCOMPARE(status.state, logger::ConnectionState::Connected);
+    QVERIFY(!blocked);
+    QVERIFY2(released, qPrintable(error));
+}
+
 void OtrspServiceTest::probesSerialControllerThroughPseudoTerminal()
 {
     int master = -1;
@@ -280,7 +591,9 @@ void OtrspServiceTest::probesSerialControllerThroughPseudoTerminal()
     config.timeoutMs = 1000;
     std::promise<QByteArray> requestPromise;
     auto requestFuture = requestPromise.get_future();
-    std::thread responder([master, &requestPromise] {
+    std::promise<bool> reservationPromise;
+    auto reservationFuture = reservationPromise.get_future();
+    std::thread responder([master, path = config.serialPort, &requestPromise, &reservationPromise] {
         char buffer[16]{};
         QByteArray request;
         pollfd descriptor{master, POLLIN, 0};
@@ -292,6 +605,9 @@ void OtrspServiceTest::probesSerialControllerThroughPseudoTerminal()
             request.append(buffer, static_cast<qsizetype>(count));
         }
         requestPromise.set_value(request);
+        QString error;
+        auto fsk = logger::SerialPortReservation::acquire(path, logger::SerialPortUse::Fsk, &error);
+        reservationPromise.set_value(!fsk);
         if (request.contains("?\r")) {
             write(master, "?\r", 2);
         }
@@ -305,6 +621,7 @@ void OtrspServiceTest::probesSerialControllerThroughPseudoTerminal()
              qPrintable(QStringLiteral("%1 (%2; sent %3)")
                             .arg(result.message, config.serialPort,
                                  QString::fromLatin1(requestFuture.get()))));
+    QVERIFY(reservationFuture.get());
 }
 #endif
 

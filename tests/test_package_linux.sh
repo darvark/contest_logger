@@ -37,7 +37,8 @@ output=$(PATH="$tmp/bin" /bin/bash "$tmp/package.sh" --format deb 2>&1) || statu
 status=0
 PATH="$tmp/bin" /bin/bash "$tmp/package.sh" --install-deps >/dev/null 2>&1 || status=$?
 [[ $status == 42 ]]
-for package in file qt6-serialport-dev qt6-tools-dev qt6-l10n-tools; do
+for package in file qt6-serialport-dev qt6-tools-dev qt6-l10n-tools \
+    portaudio19-dev libcodec2-dev libsamplerate0-dev; do
     grep -Fxq "$package" "$PACKAGE_LOG"
 done
 
@@ -45,7 +46,15 @@ printf 'ID=fedora\n' > "$tmp/os-release"
 status=0
 PATH="$tmp/bin" /bin/bash "$tmp/package.sh" --install-deps >/dev/null 2>&1 || status=$?
 [[ $status == 42 ]]
-for package in qt6-qtserialport-devel qt6-qttools-devel qt6-linguist; do
+for package in qt6-qtserialport-devel qt6-qttools-devel qt6-linguist \
+    portaudio-devel codec2-devel libsamplerate-devel; do
     grep -Fxq "$package" "$PACKAGE_LOG"
+done
+status=0
+PATH="$tmp/bin" /bin/bash "$tmp/package.sh" --install-deps \
+    --no-rtty-audio --no-rtty-codec2 >/dev/null 2>&1 || status=$?
+[[ $status == 42 ]]
+for package in portaudio-devel codec2-devel libsamplerate-devel; do
+    ! grep -Fxq "$package" "$PACKAGE_LOG"
 done
 printf 'Package dependency tests passed.\n'

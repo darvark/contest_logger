@@ -20,6 +20,10 @@
 #include "logger/ui/appearance_style.h"
 #include "logger/ui/appearance_dialog.h"
 #include "logger/ui/otrsp_config_dialog.h"
+#include "logger/ui/native_rtty_panels.h"
+#include "logger/ui/native_rtty_dialog.h"
+#include "logger/ui/native_rtty_settings.h"
+#include "logger/ui/native_rtty_tx_dialog.h"
 
 #include <QAction>
 #include <QActionGroup>
@@ -711,6 +715,18 @@ public:
         m_timeout->setSuffix(tr(" ms"));
         m_timeout->setValue(config.timeoutMs);
         advancedForm->addRow(tr("Connection timeout:"), m_timeout);
+        m_catPtt = new QCheckBox(QCoreApplication::translate(
+            "logger::MainWindow", "Enable experimental CAT PTT"), advancedGroup);
+        m_catPtt->setObjectName(QStringLiteral("radioCatPttEnabled"));
+        m_catPtt->setChecked(config.enableCatPtt);
+        m_catPtt->setToolTip(QCoreApplication::translate(
+            "logger::MainWindow",
+            "Allows CAT PTT requests after reconnecting. Native RTTY TX is not yet available; "
+            "this is not a hardware safety interlock."));
+        advancedForm->addRow(m_catPtt);
+        auto *catPttNotice = new QLabel(m_catPtt->toolTip(), advancedGroup);
+        catPttNotice->setWordWrap(true);
+        advancedForm->addRow(catPttNotice);
         advancedLayout->addWidget(advancedGroup);
         advancedLayout->addStretch();
         tabs->addTab(advancedTab, tr("Advanced"));
@@ -810,6 +826,7 @@ public:
             static_cast<SerialControlState>(m_dtrState->currentData().toInt());
         result.timeoutMs = m_timeout->value();
         result.pollIntervalMs = m_pollInterval->currentData().toInt();
+        result.enableCatPtt = m_catPtt->isChecked();
         return result;
     }
 
@@ -841,6 +858,7 @@ private:
     QComboBox *m_pollInterval = nullptr;
     QSpinBox *m_timeout = nullptr;
     QCheckBox *m_autoConnect = nullptr;
+    QCheckBox *m_catPtt = nullptr;
     QLabel *m_result = nullptr;
     Action m_action = Action::Save;
 };
@@ -2234,7 +2252,8 @@ QString clientSecretKey(const QString &host, quint16 port,
 } // namespace
 
 MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
-                       QNetworkAccessManager *onlineScoreNetwork)
+                       QNetworkAccessManager *onlineScoreNetwork,
+                       std::unique_ptr<RttyAudioInput> rttyInput)
     : QMainWindow(parent)
     , m_repository(repository)
 {
@@ -2495,6 +2514,8 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
                 this, [this, radio](const RadioSnapshot &snapshot) {
                     updateRadioSnapshotForRadio(radio, snapshot);
                 });
+        connect(&m_radioControllers[radio], &RadioController::controlRejected,
+                this, [this](const QString &message) { showOperatorMessage(message, true); });
     }
     connect(&m_otrspController, &OtrspController::statusChanged,
             this, &MainWindow::updateOtrspStatus);
@@ -2526,12 +2547,49 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
     auto *gttyAction = radioMenu->addAction(tr("GTTY RTTY interface..."));
     gttyAction->setObjectName(QStringLiteral("configureGttyAction"));
     connect(gttyAction, &QAction::triggered, this, &MainWindow::configureGtty);
+    auto *nativeRttyAction = radioMenu->addAction(tr("Enable native RTTY RX"));
+    nativeRttyAction->setObjectName(QStringLiteral("nativeRttyAction"));
+    nativeRttyAction->setCheckable(true);
+    m_nativeRttyEnabled = QSettings().value(
+        QStringLiteral("rtty/nativeRxEnabled"), false).toBool();
+    nativeRttyAction->setChecked(m_nativeRttyEnabled);
+    connect(nativeRttyAction, &QAction::toggled, this, [this, nativeRttyAction](bool enabled) {
+        QSettings settings;
+        settings.setValue(QStringLiteral("rtty/nativeRxEnabled"), enabled);
+        settings.sync();
+        if (settings.status() != QSettings::NoError) {
+            settings.setValue(QStringLiteral("rtty/nativeRxEnabled"), m_nativeRttyEnabled);
+            const QSignalBlocker blocker(nativeRttyAction);
+            nativeRttyAction->setChecked(m_nativeRttyEnabled);
+            showOperatorMessage(tr("Could not save native RTTY settings."), true);
+            return;
+        }
+        m_nativeRttyEnabled = enabled;
+        if (m_nativeRtty) {
+            m_nativeRtty->setActive(enabled && m_modeSelectors[0]->currentText().trimmed()
+                                        .compare(QStringLiteral("RTTY"), Qt::CaseInsensitive) == 0);
+        }
+    });
+    auto *nativeRttySettingsAction = radioMenu->addAction(tr("Native RTTY RX settings..."));
+    nativeRttySettingsAction->setObjectName(QStringLiteral("nativeRttySettingsAction"));
+    connect(nativeRttySettingsAction, &QAction::triggered, this, &MainWindow::configureNativeRtty);
+    auto *nativeRttyTxSettingsAction = radioMenu->addAction(tr("Native RTTY AFSK TX settings..."));
+    nativeRttyTxSettingsAction->setObjectName(QStringLiteral("nativeRttyTxSettingsAction"));
+    connect(nativeRttyTxSettingsAction, &QAction::triggered, this, &MainWindow::configureNativeRttyTx);
+    auto *nativeRttyFskSettingsAction = radioMenu->addAction(tr("Native RTTY FSK TX settings..."));
+    nativeRttyFskSettingsAction->setObjectName(QStringLiteral("nativeRttyFskSettingsAction"));
+    connect(nativeRttyFskSettingsAction, &QAction::triggered, this, &MainWindow::configureNativeRttyFsk);
     auto *abortGttyAction = radioMenu->addAction(tr("Abort GTTY transmission"));
     abortGttyAction->setObjectName(QStringLiteral("abortGttyAction"));
     connect(abortGttyAction, &QAction::triggered, this, &MainWindow::abortGtty);
         auto *reconnectCwAction = radioMenu->addAction(tr("Reconnect CW keyer"));
         reconnectCwAction->setObjectName(QStringLiteral("reconnectCwKeyerAction"));
         connect(reconnectCwAction, &QAction::triggered, this, [this] {
+            QString error;
+            if (!m_rttyTxGate.noteLegacyUse(error)) {
+                showOperatorMessage(error, true);
+                return;
+            }
             const int radioIndex = cwRadioForContext(currentEntryContext());
             QSettings settings;
             const CwKeyerConfig config = cwKeyerConfigFromSettings(
@@ -3284,6 +3342,12 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
                 });
         connect(m_modeSelectors[vfo], &QComboBox::currentTextChanged,
                 this, [this, vfo] {
+                    if (vfo == 0 && m_nativeRtty) {
+                        m_nativeRtty->setActive(
+                            m_nativeRttyEnabled
+                            && m_modeSelectors[0]->currentText().trimmed().compare(
+                                   QStringLiteral("RTTY"), Qt::CaseInsensitive) == 0);
+                    }
                     if (m_functionKeyButtons[0]) updateFunctionKeyButtons();
                     if (m_modeSelectors[vfo]->currentText().compare(
                             QStringLiteral("CW"), Qt::CaseInsensitive) != 0) {
@@ -3904,6 +3968,13 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
         }
     });
 
+    m_nativeRtty = new NativeRttyPanels(*this, rttyInput ? std::move(rttyInput)
+                                                         : makeRttyAudioInput());
+    NativeRttySettings nativeConfig;
+    QString nativeConfigError;
+    QSettings nativeSettings;
+    loadNativeRttySettings(nativeSettings, nativeConfig, nativeConfigError);
+    m_nativeRtty->setConfiguration(nativeConfig.receiver, nativeConfigError);
     applyDefaultDockLayout();
     m_defaultDockState = saveState(2);
     createWindowMenu();
@@ -3980,6 +4051,10 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
         dialog.exec();
     });
     restoreWindowLayout();
+    m_nativeRtty->loadVisibility(nativeSettings);
+    m_nativeRtty->setActive(nativeRttyAction->isChecked()
+                            && m_modeSelectors[0]->currentText().trimmed().compare(
+                                   QStringLiteral("RTTY"), Qt::CaseInsensitive) == 0);
     m_radioABandmapDock->hide();
     updateFunctionKeyButtons();
 
@@ -4062,7 +4137,8 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
                        radioMenu, settingsMenu, languageMenu, englishAction,
                        polishAction, operatorAction, operatorCallsignAction, radioAction,
                        radioBAction, clusterAction, undoQsoAction,
-                       gttyAction, abortGttyAction,
+                       gttyAction, abortGttyAction, nativeRttyAction, nativeRttySettingsAction,
+                       nativeRttyTxSettingsAction, nativeRttyFskSettingsAction,
                        allowDupeLoggingAction, configureEsmAction,
                        onlineScoreAction, appearanceAction,
                        exportCabrilloAction, exportAdifAction,
@@ -4088,6 +4164,11 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
         radioAction->setText(tr("Radio A CAT settings..."));
         radioBAction->setText(tr("Radio B CAT settings..."));
         gttyAction->setText(tr("GTTY RTTY interface..."));
+        nativeRttyAction->setText(tr("Enable native RTTY RX"));
+        nativeRttySettingsAction->setText(tr("Native RTTY RX settings..."));
+        nativeRttyTxSettingsAction->setText(tr("Native RTTY AFSK TX settings..."));
+        nativeRttyFskSettingsAction->setText(tr("Native RTTY FSK TX settings..."));
+        m_nativeRtty->retranslate();
         abortGttyAction->setText(tr("Abort GTTY transmission"));
         clusterAction->setText(tr("&DX cluster..."));
         undoQsoAction->setText(tr("Undo last QSO change"));
@@ -5009,6 +5090,10 @@ void MainWindow::createWindowMenu()
                               m_networkStationsDock}) {
         windowMenu->addAction(dock->toggleViewAction());
     }
+    windowMenu->addAction(m_nativeRtty->scopeDock()->toggleViewAction());
+    windowMenu->addAction(m_nativeRtty->textDock()->toggleViewAction());
+    for (auto *dock : m_nativeRtty->additionalTextDocks())
+        windowMenu->addAction(dock->toggleViewAction());
     windowMenu->addSeparator();
     QAction *resetAction = windowMenu->addAction(tr("Restore default layout"));
     resetAction->setObjectName(QStringLiteral("resetLayoutAction"));
@@ -5044,6 +5129,7 @@ void MainWindow::saveWindowLayout()
     QSettings settings;
     settings.setValue(QStringLiteral("ui/mainWindowGeometry"), saveGeometry());
     settings.setValue(QStringLiteral("ui/mainWindowStateV2"), saveState(2));
+    m_nativeRtty->saveVisibility(settings);
 }
 
 void MainWindow::resetWindowLayout()
@@ -5055,6 +5141,7 @@ void MainWindow::resetWindowLayout()
             tr("Unable to restore the default window layout."), 6000);
         return;
     }
+    m_nativeRtty->resetVisibility();
     saveWindowLayout();
 }
 
@@ -8406,8 +8493,18 @@ void MainWindow::configureRadioContext(int radio)
         return;
     }
     const RadioConfig config = dialog.config();
-    saveRadioConfig(radio, config);
-    QSettings().setValue(key, dialog.autoConnect());
+    QString error;
+    if (!saveRadioConfig(radio, config, error)) {
+        showOperatorMessage(error, true);
+        return;
+    }
+    QSettings settings;
+    settings.setValue(key, dialog.autoConnect());
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        showOperatorMessage(tr("Could not save radio settings."), true);
+        return;
+    }
     switch (dialog.action()) {
     case RadioConfigDialog::Action::Connect:
         m_radioControllers[radio].connectRadio(config);
@@ -8999,6 +9096,11 @@ void MainWindow::sendDxClusterCommand()
 
 void MainWindow::configureCwKeyer()
 {
+    QString gateError;
+    if (!m_rttyTxGate.legacyAllowed(gateError)) {
+        showOperatorMessage(gateError, true);
+        return;
+    }
     const int radioIndex = cwRadioForContext(currentEntryContext());
     QSettings settings;
     CwKeyerConfig config = cwKeyerConfigFromSettings(
@@ -9011,6 +9113,10 @@ void MainWindow::configureCwKeyer()
     if (config.serialDevicePath.isEmpty()) {
         QMessageBox::warning(this, tr("Serial device required"),
                              tr("Enter the serial device for the CW keyer."));
+        return;
+    }
+    if (!m_rttyTxGate.noteLegacyUse(gateError)) {
+        showOperatorMessage(gateError, true);
         return;
     }
     settings.setValue(QStringLiteral("cw/type"), static_cast<int>(config.type));
@@ -9190,6 +9296,11 @@ void MainWindow::releaseCwPermission()
 
 bool MainWindow::prepareCwTransmission(int context, QString *problem)
 {
+    QString gateError;
+    if (!m_rttyTxGate.legacyAllowed(gateError)) {
+        if (problem) *problem = gateError;
+        return false;
+    }
     if (m_modeSelectors[context]->currentText().compare(
             QStringLiteral("CW"), Qt::CaseInsensitive) != 0) {
         if (problem != nullptr) {
@@ -9216,6 +9327,10 @@ bool MainWindow::prepareCwTransmission(int context, QString *problem)
         CwKeyerConfig config = cwKeyerConfigFromSettings(
             settings, radio, radioConfigFromSettings(radio));
         config.wpm = m_cwWpm;
+        if (!m_rttyTxGate.noteLegacyUse(gateError)) {
+            if (problem) *problem = gateError;
+            return false;
+        }
         m_cwConfiguredRadio = radio;
         m_cwKeyerController.connectKeyer(config);
     } else if (m_cwStatus.state != ConnectionState::Connected) {
@@ -9254,6 +9369,10 @@ bool MainWindow::prepareCwTransmission(int context, QString *problem)
         return false;
     }
     if (!ensureOtrspTransmitFocus(radio, problem)) {
+        return false;
+    }
+    if (!m_rttyTxGate.legacyAllowed(gateError)) {
+        if (problem) *problem = gateError;
         return false;
     }
     if (m_networkLogId != 0) {
@@ -9416,8 +9535,62 @@ void MainWindow::sendFunctionKey(int index)
     sendFunctionKeyForContext(index, currentEntryContext());
 }
 
+void MainWindow::configureNativeRtty()
+{
+    QSettings settings;
+    NativeRttySettings config;
+    QString error;
+    if (!loadNativeRttySettings(settings, config, error)) {
+        error += QLatin1Char(' ');
+        error += tr("Defaults are shown for editing; save them to replace invalid settings.");
+    }
+    NativeRttyDialog dialog(config, error, this);
+    if (dialog.exec() != QDialog::Accepted) return;
+    config = dialog.config();
+    if (!saveNativeRttySettings(settings, config, error)) {
+        QMessageBox::warning(this, tr("Native RTTY RX settings"), error);
+        return;
+    }
+    m_nativeRtty->setConfiguration(config.receiver);
+}
+
+void MainWindow::configureNativeRttyTx()
+{
+    QSettings settings;
+    NativeRttyTxSettings config;
+    QString error;
+    if (!loadNativeRttyTxSettings(settings, config, error)) {
+        error += QLatin1Char(' ');
+        error += tr("Defaults are shown for editing; save them to replace invalid settings.");
+    }
+    NativeRttyTxDialog dialog(config, error, this);
+    if (dialog.exec() != QDialog::Accepted) return;
+    if (!saveNativeRttyTxSettings(settings, dialog.config(), error))
+        QMessageBox::warning(this, tr("Native RTTY AFSK TX settings"), error);
+}
+
+void MainWindow::configureNativeRttyFsk()
+{
+    QSettings settings;
+    NativeRttyFskSettings config;
+    QString error;
+    if (!loadNativeRttyFskSettings(settings, config, error)) {
+        error += QLatin1Char(' ');
+        error += tr("Defaults are shown for editing; save them to replace invalid settings.");
+    }
+    NativeRttyFskDialog dialog(config, error, this);
+    if (dialog.exec() != QDialog::Accepted) return;
+    if (!saveNativeRttyFskSettings(settings, dialog.config(), error))
+        QMessageBox::warning(this, tr("Native RTTY FSK TX settings"), error);
+}
+
 void MainWindow::configureGtty()
 {
+    QString gateError;
+    if (!m_rttyTxGate.legacyAllowed(gateError)) {
+        showOperatorMessage(gateError, true);
+        return;
+    }
     if (m_gttySending || m_gttyAbortPending || m_gttyAborting) {
         showOperatorMessage(tr("Wait for the GTTY command to finish before changing settings."), true);
         return;
@@ -9484,6 +9657,12 @@ void MainWindow::startGtty()
     QSettings settings;
     if (!settings.value(QStringLiteral("gtty/enabled"), false).toBool()) {
         m_gttyStatus->setText(tr("GTTY: disabled"));
+        return;
+    }
+    QString gateError;
+    if (!m_rttyTxGate.noteLegacyUse(gateError)) {
+        m_gttyStatus->setText(tr("GTTY: disabled"));
+        showOperatorMessage(gateError, true);
         return;
     }
     QUrl endpoint;
@@ -9655,6 +9834,11 @@ bool MainWindow::gttyContextValid() const
 
 bool MainWindow::sendGttyMacro(int index, int context)
 {
+    QString gateError;
+    if (!m_rttyTxGate.legacyAllowed(gateError)) {
+        showOperatorMessage(gateError, true);
+        return false;
+    }
     if (!m_gttyIdentified || m_gttySending || m_gttyAbortPending || m_gttyAborting) {
         showOperatorMessage(tr("GTTY is disconnected or busy; macro not sent."), true);
         return false;
@@ -9684,6 +9868,10 @@ bool MainWindow::sendGttyMacro(int index, int context)
     }
     if (!gttyContextValid()) {
         showOperatorMessage(tr("GTTY TX requires local SO1R on Radio A, without OTRSP."), true);
+        return false;
+    }
+    if (!m_rttyTxGate.noteLegacyUse(gateError)) {
+        showOperatorMessage(gateError, true);
         return false;
     }
     m_gttySending = true;
@@ -14577,6 +14765,13 @@ RadioConfig MainWindow::radioConfigFromSettings(int radio) const
     config.timeoutMs = settings.value(QStringLiteral("timeoutMs"), config.timeoutMs).toInt();
     config.pollIntervalMs =
         settings.value(QStringLiteral("pollIntervalMs"), config.pollIntervalMs).toInt();
+    const QVariant catPtt = settings.value(QStringLiteral("enableCatPtt"), false);
+    const QString catPttText = catPtt.toString().trimmed().toLower();
+    if (catPttText == QLatin1String("true") || catPttText == QLatin1String("1")) {
+        config.enableCatPtt = true;
+    } else if (catPttText != QLatin1String("false") && catPttText != QLatin1String("0")) {
+        qWarning() << "Invalid CAT PTT setting; keeping it disabled for radio" << radio;
+    }
     settings.endGroup();
     if (radio == 0 && !hasDedicatedSettings) {
         settings.beginGroup(QStringLiteral("radio"));
@@ -14613,8 +14808,9 @@ RadioConfig MainWindow::radioConfigFromSettings(int radio) const
     return config;
 }
 
-void MainWindow::saveRadioConfig(int radio, const RadioConfig &config)
+bool MainWindow::saveRadioConfig(int radio, const RadioConfig &config, QString &error)
 {
+    error.clear();
     radio = qBound(0, radio, 1);
     QSettings settings;
     settings.beginGroup(QStringLiteral("radio/%1").arg(radio == 0 ? 'A' : 'B'));
@@ -14633,7 +14829,14 @@ void MainWindow::saveRadioConfig(int radio, const RadioConfig &config)
     settings.setValue(QStringLiteral("dtrState"), static_cast<int>(config.dtrState));
     settings.setValue(QStringLiteral("timeoutMs"), config.timeoutMs);
     settings.setValue(QStringLiteral("pollIntervalMs"), config.pollIntervalMs);
+    settings.setValue(QStringLiteral("enableCatPtt"), config.enableCatPtt);
     settings.endGroup();
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        error = tr("Could not save radio settings.");
+        return false;
+    }
+    return true;
 }
 
 void MainWindow::updateDxClusterStatus(DxClusterController *controller,

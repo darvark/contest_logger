@@ -618,6 +618,78 @@ danych CTY stacji, ich brak blokuje wysłanie komunikatu używającego tych pól
 Powyższe komunikaty F1–F8 są wysyłane w emisji CW lub RTTY, z kontekstu aktywnego panelu.
 `Esc` przerywa nadawanie natychmiast i czyści kolejkę.
 
+### Eksperymentalny natywny odbiór RTTY
+
+Wybierz **Radio → Enable native RTTY RX** (po polsku **Włącz natywny odbiór
+RTTY**) i ustaw emisję RTTY w panelu A. Przy pierwszym uruchomieniu pojawią się
+panele oscyloskopu XY i tekstu RX; później odtwarzana jest ich zapisana
+widoczność. Można je ponownie otworzyć z menu **Window**. Po opuszczeniu RTTY odbiór
+zatrzymuje się, a tekst pozostaje zachowany do czasu wyczyszczenia lub
+zamknięcia programu. Położenie i widoczność paneli są zachowywane również
+po zmianie emisji i ponownym uruchomieniu programu; **Window → Restore
+default layout** przywraca domyślną widoczność. Błędy wejścia są pokazywane
+w panelu tekstu.
+Po przejściowej awarii jawnie wybranego wejścia program ponawia próbę co
+około dwie sekundy, pokazuje błąd i ostrzega o możliwym braku tekstu po
+wznowieniu. Nie ponawia automatycznie wejścia domyślnego, błędnej konfiguracji,
+błędu zamykania ani zmienionej listy urządzeń. W takich przypadkach sprawdź
+ustawienia i w razie potrzeby ponownie wybierz wejście; można też wyłączyć i
+włączyć natywny odbiór albo opuścić i ponownie wybrać RTTY.
+
+W **Radio → Native RTTY RX settings...** ustaw wejście, kanał (numerowany od 1)
+i częstotliwość próbkowania oraz parametry dekodera:
+baud, mark, shift, reverse, AFC, ATC, squelch i powrót do liter po spacji.
+Podstawowy GTTY Matched (Selective) działa zawsze. Dodatkowo można włączyć
+Matched Normal, Correlator, ML oraz codec2; każdy ma osobny panel tekstowy
+i można go ponownie otworzyć z menu **Window**. Korzystają z jednego wejścia
+audio i częstotliwości próbkowania, a oscyloskop XY pochodzi z podstawowego
+dekodera. Przy każdym dodatkowym silniku przycisk **Konfiguruj...** pozwala
+wybrać wspólne parametry lub zapisać osobne baud, mark, shift, AFC, ATC,
+squelch, reverse i USOS. Profil jest zachowywany również po wyłączeniu silnika.
+Silniki różnią się obsługą parametrów: ML nie korzysta z ATC, a codec2
+stosuje własne śledzenie częstotliwości niezależnie od przełącznika AFC i
+nie korzysta z ATC. codec2 wymaga bibliotek codec2 i libsamplerate
+obecnych podczas budowania; w przeciwnym razie jest niedostępny.
+Wartość domyślna kanału miesza pierwsze dwa kanały lub używa mono. Zapis
+ustawień podczas odbioru zatrzymuje i ponownie uruchamia RX.
+
+Odbiór wymaga PortAudio. Urządzenie inne niż domyślne jest sprawdzane według
+indeksu, nazwy i host API; po zmianie listy może wymagać ponownego wyboru.
+Urządzeń o identycznej nazwie i host API nie można jednoznacznie rozróżnić;
+wybór takiego wejścia zostanie odrzucony. Nazwa, host API i indeks nie są
+trwałą tożsamością fizycznego urządzenia: po ponownym podłączeniu należy
+sprawdzić właściwe źródło dźwięku. Natywne TX/PTT nie jest
+udostępnione. Włączenie tego
+odbioru **nie wyłącza** wcześniej skonfigurowanego nadawania przez GTTY.
+Fizyczne wejście audio nie zostało jeszcze zweryfikowane; dodatkowe silniki
+przetestowano jedynie na sygnałach syntetycznych.
+
+**Radio → Native RTTY AFSK TX settings...** zapisuje wyłącznie eksperymentalną
+konfigurację przyszłego nadajnika: wyjście i kanał audio, częstotliwość
+próbkowania, parametry AFSK/Baudot, tryb radia oraz czasy PTT. Zapis
+**nie uruchamia ani nie udostępnia nadawania** i nie zmienia ustawień GTTY.
+Wybór urządzenia wymaga poprawnej enumeracji PortAudio; niejednoznaczne lub
+niedostępne wyjścia są odrzucane. Indeks, nazwa i host API nie są trwałą
+tożsamością fizycznego urządzenia.
+
+**Radio → Native RTTY FSK TX settings...** zapisuje wyłącznie konfigurację
+przyszłego nadajnika: ścieżkę portu, DTR/RTS lub UART/TXD, polaryzację
+mark dla DTR/RTS, parametry Baudot, tryb radia i czasy PTT. Limit spóźnienia
+linii dotyczy tylko DTR/RTS; UART używa własnego zegara i zaokrągla baud do
+liczby całkowitej. Zapis nie otwiera portu, nie sprawdza urządzenia ani
+okablowania i nie zmienia działania GTTY. Natywne TX pozostaje niedostępne.
+Otwarcie portu może zmienić DTR i RTS: przed przyszłym użyciem trzeba
+fizycznie sprawdzić, że żadna z tych linii nie steruje PTT. UART wymaga
+zweryfikowanej obsługi pięciu bitów; obecny eksperymentalny backend odrzuca
+`ftdi_sio`. Ustawienia nie zastępują sprzętowego interlocku ani testów.
+
+W ustawieniach CAT każdego radia znajduje się domyślnie wyłączona opcja
+**Enable experimental CAT PTT**. Zapisanie opcji nie uruchamia nadawania;
+zmiana dotyczy następnego połączenia CAT. Pozwala jedynie przyszłemu
+nadajnikowi wysyłać żądania PTT przez CAT i nie jest sprzętową blokadą
+bezpieczeństwa. Natywne TX nadal nie jest dostępne, a opcja nie zmienia PTT
+ani nadawania przez GTTY.
+
 ### GTTY — RTTY
 
 Contest Logger integruje się ze zmodyfikowaną wersją
@@ -987,6 +1059,7 @@ wymianę nadaną i odebraną.
 | | DX cluster… / Disconnect DX cluster | |
 | | CW keyer… / Reconnect CW keyer / Disconnect CW keyer | |
 | | GTTY RTTY interface… / Abort GTTY transmission | |
+| | Enable native RTTY RX / Native RTTY RX settings... / Native RTTY AFSK TX settings... | |
 | | Abort CW transmission | `Ctrl+Esc` (także `Esc` podczas nadawania) |
 | **Options** | Operator and station… | |
 | | N1MM UDP broadcast settings… | |
@@ -1445,8 +1518,8 @@ END-OF-LOG:
 - Brak własnego sterowania PTT, DVK (komunikaty głosowe) oraz komunikatów FT8.
   Komunikaty RTTY mogą być nadawane przez zewnętrzne GTTY z ograniczeniami
   opisanymi w [sekcji GTTY](#gtty--rtty).
-- Profile zawodów mogą dopuszczać RTTY, ale logger nie dekoduje ani nie nadaje RTTY
-  i nie komunikuje się obecnie z MMTTY.
+- Natywny odbiór RTTY i dodatkowe dekodery są eksperymentalne;
+  natywne nadawanie RTTY oraz integracja z MMTTY nie są dostępne.
 
 #### RTTY i MMTTY
 

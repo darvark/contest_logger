@@ -221,6 +221,10 @@ Budowanie odbywa się z uprawnieniami bieżącego użytkownika. Tylko opcja
 proces działa jako root). Bez niej brakujące narzędzia i biblioteki powodują
 komunikat o błędzie, a skrypt nie zmienia systemu. Domyślnie Hamlib jest
 wymagana, aby pakowanie nie pomijało po cichu sprzętowej obsługi CAT/CW.
+Skrypty Linux i AppImage wymagają również PortAudio, codec2 i libsamplerate;
+można je pominąć odpowiednimi opcjami. Są opcjonalne w zwykłej kompilacji
+CMake. `LOGGER_REQUIRE_RTTY_AUDIO` i `LOGGER_REQUIRE_RTTY_CODEC2` wymuszają
+ich obecność.
 Skrypty pakujące budują konfigurację Release bez testów; testy można uruchomić
 osobno w konfiguracji Debug opisanej powyżej.
 Do tworzenia pakietu DEB wymagane jest także narzędzie `file`, używane przez
@@ -231,6 +235,8 @@ Opcje skryptu:
 - `--format auto|deb|rpm|slackware` — automatyczny wybór na podstawie
   `/etc/os-release`; jawny format musi pasować do dystrybucji hosta.
 - `--no-hamlib` — celowe pominięcie obsługi Hamlib i zależności budowania.
+- `--no-rtty-audio` — kompilacja bez natywnego audio RTTY.
+- `--no-rtty-codec2` — kompilacja bez opcjonalnego dekodera codec2.
 - `--skip-tests` — zachowane dla zgodności; testy są zawsze pomijane.
 - `--build-dir PATH`, `--output-dir PATH` — ścieżki względne względem
   bieżącego katalogu powłoki lub bezwzględne. Domyślnie
@@ -243,7 +249,8 @@ Opcje skryptu:
 Slackware wymaga CMake >= 3.21, kompilatora C++20 (`gcc-g++`), `make` (lub
 Ninja), Qt >= 6.2 (`qt6`, w tym plików deweloperskich, wtyczki QSQLITE
 i wtyczek platformy), yaml-cpp >= 0.7,
-plików deweloperskich i wykonawczych Hamlib, GNU tar i xz. Oficjalne pakiety
+plików deweloperskich i wykonawczych Hamlib, PortAudio, codec2 i libsamplerate
+(chyba że wyłączono odpowiednie funkcje), GNU tar i xz. Oficjalne pakiety
 instaluj z pasującego wydania Slackware przez `slackpkg`; bibliotek
 niedostępnych w tym wydaniu niezbędne będzie zbudowanie wraz z ich zależnościami.
 Qt 5 dołączone do Slackware 15.0 nie spełnia wymagania Qt 6. Opcja
@@ -261,9 +268,11 @@ Wymagane są narzędzia C++ x64 z Visual Studio 2022, Qt 6 dla MSVC 2022 64-bit,
 CMake i vcpkg. Port Hamlib w vcpkg nie obsługuje tripletu MSVC `x64-windows`.
 Pobierz więc pakiet Hamlib dla Windows zawierający nagłówki, bibliotekę DLL
 i plik `.def`. Skrypt tworzy bibliotekę importową MSVC na podstawie `.def`,
-instaluje yaml-cpp przez vcpkg, wymaga Hamlib podczas konfiguracji, buduje
-i buduje program w konfiguracji Release bez testów, wdraża Qt oraz biblioteki wykonawcze, sprawdza obecność
-DLL Hamlib i tworzy archiwum ZIP:
+instaluje yaml-cpp i PortAudio przez vcpkg, wymaga Hamlib i PortAudio podczas
+konfiguracji, buduje program Release bez testów, wdraża Qt oraz biblioteki
+wykonawcze, sprawdza DLL Hamlib i PortAudio i tworzy archiwum ZIP. Dekoder
+codec2 jest opcjonalny i zależy od wykrycia codec2 i libsamplerate; skrypt nie
+instaluje ich. Pakowanie Windows należy zweryfikować na docelowej platformie:
 
 ```powershell
 .\tools\package-windows.ps1 `
