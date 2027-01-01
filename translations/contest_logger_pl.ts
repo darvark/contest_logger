@@ -443,6 +443,44 @@ Autor: %3</translation></message>
     <message><source>No data has been transmitted by Contest Logger.</source><translation>Contest Logger nie wysłał żadnych danych.</translation></message>
     <message><source>GTTY RTTY interface...</source><translation>Interfejs GTTY RTTY...</translation></message>
     <message><source>Abort GTTY transmission</source><translation>Przerwij nadawanie GTTY</translation></message>
+    <message><source>Acknowledge uncertain GTTY TX...</source><translation>Potwierdź niepewny stan TX GTTY...</translation></message>
+    <message><source>Live RTTY input</source><translation>Nadawanie RTTY na żywo</translation></message>
+    <message><source>Type to transmit RTTY through GTTY</source><translation>Pisz, aby nadawać RTTY przez GTTY</translation></message>
+    <message><source>Text is sent as you type. Enter finishes transmission; Esc requests abort.</source><translation>Tekst jest wysyłany podczas pisania. Enter kończy nadawanie; Esc żąda przerwania.</translation></message>
+    <message><source>Select CAT mode</source><translation>Wybierz emisję CAT</translation></message>
+    <message><source>Radio CAT mode for RTTY:</source><translation>Emisja CAT radia dla RTTY:</translation></message>
+    <message><source>Select the radio CAT mode for RTTY.</source><translation>Wybierz emisję CAT radia dla RTTY.</translation></message>
+    <message><source>Select the radio CAT mode in GTTY settings.</source><translation>Wybierz emisję CAT radia w ustawieniach GTTY.</translation></message>
+    <message><source>Connect Radio A CAT and select VFO A before GTTY TX.</source><translation>Przed nadawaniem GTTY połącz CAT radia A i wybierz VFO A.</translation></message>
+    <message><source>CAT tuning is blocked while GTTY TX is active or uncertain.</source><translation>Strojenie CAT jest zablokowane podczas TX GTTY lub przy niepewnym stanie TX.</translation></message>
+    <message><source>Wait for the pending CAT tuning command before GTTY TX.</source><translation>Przed TX GTTY poczekaj na zakończenie oczekującego polecenia strojenia CAT.</translation></message>
+    <message><source>GTTY is disconnected or busy; message not sent.</source><translation>GTTY jest rozłączony lub zajęty; nie wysłano wiadomości.</translation></message>
+    <message><source>GTTY TX state is uncertain. Stop GTTY, verify PTT and acknowledge the warning.</source><translation>Stan TX GTTY jest niepewny. Zatrzymaj GTTY, sprawdź PTT i potwierdź ostrzeżenie.</translation></message>
+    <message><source>GTTY TX requires local SO1R on Radio A, without OTRSP, and a valid CAT frequency.</source><translation>TX GTTY wymaga lokalnej pracy SO1R na radiu A bez OTRSP i prawidłowej częstotliwości CAT.</translation></message>
+    <message><source>CAT mode could not be confirmed: %1. GTTY was not started.</source><translation>Nie potwierdzono emisji CAT: %1. GTTY nie został uruchomiony.</translation></message>
+    <message><source>CAT mode command timed out; its outcome is unknown. GTTY was not started.</source><translation>Przekroczono czas polecenia emisji CAT; jego wynik jest nieznany. GTTY nie został uruchomiony.</translation></message>
+    <message><source>The delayed CAT command finished. Verify the radio and acknowledge the uncertainty.</source><translation>Opóźnione polecenie CAT zakończyło się. Sprawdź radio i potwierdź niepewny stan.</translation></message>
+    <message><source>Mode changed; GTTY abort requested.</source><translation>Emisja zmieniła się; zażądano przerwania GTTY.</translation></message>
+    <message><source>Radio or operating context changed; GTTY abort requested.</source><translation>Radio lub kontekst pracy zmieniły się; zażądano przerwania GTTY.</translation></message>
+    <message><source>GTTY context changed; message not sent.</source><translation>Kontekst GTTY zmienił się; wiadomość nie została wysłana.</translation></message>
+    <message><source>GTTY context changed; abort requested.</source><translation>Kontekst GTTY zmienił się; zażądano przerwania.</translation></message>
+    <message><source>Wait for GTTY to finish the current message.</source><translation>Poczekaj, aż GTTY zakończy bieżącą wiadomość.</translation></message>
+    <message><source>GTTY live command failed: %1. Stop TX in GTTY and check PTT.</source><translation>Polecenie nadawania na żywo GTTY nie powiodło się: %1. Zatrzymaj TX w GTTY i sprawdź PTT.</translation></message>
+    <message><source>GTTY live command could not be started. Stop TX in GTTY and check PTT.</source><translation>Nie można uruchomić polecenia nadawania na żywo. Zatrzymaj TX w GTTY i sprawdź PTT.</translation></message>
+    <message><source>GTTY is finishing the live message.</source><translation>GTTY kończy wiadomość nadawaną na żywo.</translation></message>
+    <message><source>GTTY restarted during TX; verify PTT and acknowledge the uncertainty.</source><translation>GTTY uruchomiono ponownie podczas TX; sprawdź PTT i potwierdź niepewny stan.</translation></message>
+    <message><source>GTTY connection lost during TX; stop GTTY and verify PTT.</source><translation>Utracono połączenie z GTTY podczas TX; zatrzymaj GTTY i sprawdź PTT.</translation></message>
+    <message><source>Could not save GTTY TX state; transmission not started.</source><translation>Nie można zapisać stanu TX GTTY; nadawanie nie zostało uruchomione.</translation></message>
+    <message><source>Could not save GTTY TX state; verify PTT and acknowledge it manually.</source><translation>Nie można zapisać stanu TX GTTY; sprawdź PTT i potwierdź stan ręcznie.</translation></message>
+    <message><source>Could not save the uncertain CAT state; verify the radio manually.</source><translation>Nie można zapisać niepewnego stanu CAT; sprawdź radio ręcznie.</translation></message>
+    <message><source>Wait for the current GTTY operation to finish.</source><translation>Poczekaj na zakończenie bieżącej operacji GTTY.</translation></message>
+    <message><source>Uncertain GTTY TX</source><translation>Niepewny stan TX GTTY</translation></message>
+    <message><source>Stop GTTY, wait for any outstanding CAT command and verify the radio mode and physically that PTT is off before continuing. A delayed command may still execute until GTTY is stopped. Have you stopped GTTY and verified PTT?</source><translation>Przed kontynuowaniem zatrzymaj GTTY, poczekaj na zaległe polecenia CAT, sprawdź emisję radia i fizycznie sprawdź wyłączenie PTT. Opóźnione polecenie może zostać wykonane, dopóki GTTY działa. Czy zatrzymano GTTY i sprawdzono PTT?</translation></message>
+    <message><source>Could not save GTTY TX acknowledgement.</source><translation>Nie można zapisać potwierdzenia stanu TX GTTY.</translation></message>
+    <message><source>GTTY TX uncertainty acknowledged. Restart GTTY before transmitting.</source><translation>Potwierdzono niepewny stan TX GTTY. Uruchom GTTY ponownie przed nadawaniem.</translation></message>
+    <message><source>Restart GTTY before transmitting again.</source><translation>Uruchom GTTY ponownie przed kolejnym nadawaniem.</translation></message>
+    <message><source>GTTY abort requested. Verify TX is stopped before closing.</source><translation>Zażądano przerwania GTTY. Przed zamknięciem sprawdź, czy nadawanie się zakończyło.</translation></message>
+    <message><source>The modified GTTY click and text transmission interfaces and its XML-RPC server are required. Use a trusted network. RTTY TX is limited to local SO1R without OTRSP or network logging. Disable CAT in GTTY and configure its separate PTT. Select the radio CAT mode appropriate for the GTTY AFSK or FSK configuration.</source><translation>Wymagany jest zmodyfikowany interfejs kliknięć i nadawania GTTY oraz serwer XML-RPC. Używaj zaufanej sieci. TX RTTY jest ograniczony do lokalnego SO1R bez OTRSP i logu sieciowego. Wyłącz CAT w GTTY i skonfiguruj osobne PTT. Wybierz emisję CAT radia odpowiednią dla konfiguracji AFSK lub FSK w GTTY.</translation></message>
     <message><source>GTTY RTTY interface</source><translation>Interfejs GTTY RTTY</translation></message>
     <message><source>Enable GTTY XML-RPC</source><translation>Włącz XML-RPC GTTY</translation></message>
     <message><source>The modified GTTY click interface and its XML-RPC server are required. Use a trusted network. RTTY TX is limited to local SO1R without OTRSP or network logging. Configure GTTY macros without &lt;LOG&gt;, &lt;INCR&gt; or &lt;DECR&gt;.</source><translation>Wymagany jest zmodyfikowany interfejs kliknięć GTTY i włączony serwer XML-RPC. Używaj zaufanej sieci. TX RTTY jest ograniczony do lokalnego SO1R bez OTRSP i logu sieciowego. Skonfiguruj makra GTTY bez &lt;LOG&gt;, &lt;INCR&gt; i &lt;DECR&gt;.</translation></message>

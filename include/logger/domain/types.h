@@ -152,6 +152,7 @@ struct Vfo {
     qint64 frequencyHz = 0;
     QString mode;
     ConnectionState state = ConnectionState::Disconnected;
+    QString catMode;
 };
 
 struct Radio {

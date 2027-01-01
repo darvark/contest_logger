@@ -25,9 +25,27 @@ public:
     virtual bool read(RadioSnapshot &snapshot, QString *error) = 0;
     virtual bool setFrequency(qint64 frequencyHz, int vfo, QString *error) = 0;
     virtual bool setVfoFocus(int vfo, QString *error) = 0;
+    virtual bool supportsVfo(int vfo) const = 0;
+    virtual bool setMode(const QString &mode, int vfo, QString *error) = 0;
+    virtual bool readMode(int vfo, QString *mode, QString *error) = 0;
+    virtual bool readVfoFrequency(int vfo, qint64 *frequency, QString *error) = 0;
 };
 
 namespace {
+
+bool supportedCatMode(const QString &mode)
+{
+    return mode == QLatin1String("USB") || mode == QLatin1String("LSB")
+        || mode == QLatin1String("PKTUSB") || mode == QLatin1String("PKTLSB")
+        || mode == QLatin1String("RTTY") || mode == QLatin1String("RTTYR");
+}
+
+QString mockNormalizedMode(const QString &mode)
+{
+    if (mode == QLatin1String("PKTUSB") || mode == QLatin1String("PKTLSB"))
+        return QStringLiteral("DATA");
+    return mode;
+}
 
 QString serialControlStateName(SerialControlState state)
 {
@@ -69,6 +87,7 @@ public:
     bool open(const RadioConfig &config, QString *) override
     {
         m_dualReceiveSupported = config.mockDualReceiveSupported;
+        m_modeBehavior = config.mockModeCommandBehavior;
         m_open = true;
         return true;
     }
@@ -83,17 +102,30 @@ public:
             }
             return false;
         }
+        if (m_failModeRead || (m_modeWritten
+            && m_modeBehavior == MockModeCommandBehavior::SnapshotReadError)) {
+            if (error != nullptr) {
+                *error = QStringLiteral("Mock mode read failed.");
+            }
+            return false;
+        }
         snapshot.dualVfoSupported = true;
         snapshot.dualReceiveSupported = m_dualReceiveSupported;
         snapshot.focusVfo = m_focusVfo;
         snapshot.vfos = {
-            {QStringLiteral("A"), 0, m_frequencyHz[0], QStringLiteral("CW"),
-             ConnectionState::Connected},
-            {QStringLiteral("B"), 1, m_frequencyHz[1], QStringLiteral("CW"),
-             ConnectionState::Connected}
+            {QStringLiteral("A"), 0, m_frequencyHz[0], mockNormalizedMode(m_modes[0]),
+             ConnectionState::Connected, m_modes[0]},
+            {QStringLiteral("B"), 1, m_frequencyHz[1], mockNormalizedMode(m_modes[1]),
+             ConnectionState::Connected, m_modes[1]}
         };
+        if (m_modeWritten && m_modeBehavior == MockModeCommandBehavior::SnapshotReadMismatch) {
+            snapshot.vfos[m_writtenVfo].catMode = QStringLiteral("CW");
+        }
+        if (m_modeWritten && m_modeBehavior == MockModeCommandBehavior::SnapshotFrequencyInvalid) {
+            snapshot.vfos[m_writtenVfo].frequencyHz = 0;
+        }
         snapshot.frequencyHz = m_frequencyHz[m_focusVfo];
-        snapshot.mode = QStringLiteral("CW");
+        snapshot.mode = mockNormalizedMode(m_modes[m_focusVfo]);
         return true;
     }
 
@@ -121,11 +153,52 @@ public:
         return true;
     }
 
+    bool supportsVfo(int vfo) const override
+    {
+        return m_open && vfo >= 0 && vfo < 2;
+    }
+
+    bool setMode(const QString &mode, int vfo, QString *error) override
+    {
+        m_modeWritten = true;
+        m_writtenVfo = vfo;
+        if (m_modeBehavior != MockModeCommandBehavior::ReadMismatch) {
+            m_modes[vfo] = mode;
+        }
+        if (m_modeBehavior == MockModeCommandBehavior::WriteError) {
+            if (error != nullptr) *error = QStringLiteral("Mock mode write failed.");
+            return false;
+        }
+        m_failModeRead = m_modeBehavior == MockModeCommandBehavior::ReadError;
+        return true;
+    }
+
+    bool readMode(int vfo, QString *mode, QString *error) override
+    {
+        if (m_failModeRead) {
+            if (error != nullptr) *error = QStringLiteral("Mock mode read failed.");
+            return false;
+        }
+        *mode = m_modes[vfo];
+        return true;
+    }
+
+    bool readVfoFrequency(int vfo, qint64 *frequency, QString *) override
+    {
+        *frequency = m_frequencyHz[vfo];
+        return true;
+    }
+
 private:
     bool m_open = false;
     qint64 m_frequencyHz[2]{14'025'000, 7'025'000};
     int m_focusVfo = 0;
     bool m_dualReceiveSupported = true;
+    QString m_modes[2]{QStringLiteral("CW"), QStringLiteral("CW")};
+    MockModeCommandBehavior m_modeBehavior = MockModeCommandBehavior::Normal;
+    bool m_failModeRead = false;
+    bool m_modeWritten = false;
+    int m_writtenVfo = 0;
 };
 
 #ifdef LOGGER_WITH_HAMLIB
@@ -149,8 +222,26 @@ QString modeName(rmode_t mode)
     if (mode & RIG_MODE_FM) return QStringLiteral("FM");
     if (mode & RIG_MODE_AM) return QStringLiteral("AM");
     if (mode & RIG_MODE_RTTY) return QStringLiteral("RTTY");
-    if (mode & RIG_MODE_PKTUSB) return QStringLiteral("DATA");
+    if (mode & RIG_MODE_RTTYR) return QStringLiteral("RTTYR");
+    if (mode & (RIG_MODE_PKTUSB | RIG_MODE_PKTLSB)) return QStringLiteral("DATA");
     return QStringLiteral("Unknown");
+}
+
+QString catModeName(rmode_t mode)
+{
+    const char *name = rig_strrmode(mode);
+    return name != nullptr ? QString::fromLatin1(name) : QString();
+}
+
+rmode_t catModeValue(const QString &mode)
+{
+    if (mode == QLatin1String("USB")) return RIG_MODE_USB;
+    if (mode == QLatin1String("LSB")) return RIG_MODE_LSB;
+    if (mode == QLatin1String("PKTUSB")) return RIG_MODE_PKTUSB;
+    if (mode == QLatin1String("PKTLSB")) return RIG_MODE_PKTLSB;
+    if (mode == QLatin1String("RTTY")) return RIG_MODE_RTTY;
+    if (mode == QLatin1String("RTTYR")) return RIG_MODE_RTTYR;
+    return RIG_MODE_NONE;
 }
 
 class HamlibBackend final : public RadioWorker::Backend {
@@ -343,7 +434,7 @@ public:
             snapshot.vfos.append({
                 index == 0 ? QStringLiteral("A") : QStringLiteral("B"),
                 index, static_cast<qint64>(frequency), modeName(mode),
-                ConnectionState::Connected
+                ConnectionState::Connected, catModeName(mode)
             });
         }
         freq_t currentFrequency = 0;
@@ -396,6 +487,87 @@ public:
             return false;
         }
         m_focusVfo = vfo;
+        return true;
+    }
+
+    bool supportsVfo(int vfo) const override
+    {
+        return m_rig != nullptr && m_open && vfo >= 0
+            && vfo <= (m_dualVfoSupported ? 1 : 0);
+    }
+
+    bool setMode(const QString &mode, int vfo, QString *error) override
+    {
+        const int result = rig_set_mode(m_rig, vfoId(vfo), catModeValue(mode),
+                                        RIG_PASSBAND_NOCHANGE);
+        if (result != RIG_OK) {
+            if (error != nullptr) *error = QString::fromLocal8Bit(rigerror(result));
+            return false;
+        }
+        return true;
+    }
+
+    bool readMode(int vfo, QString *mode, QString *error) override
+    {
+        const int timeout = rig_get_cache_timeout_ms(m_rig, HAMLIB_CACHE_MODE);
+        if (timeout < 0 && timeout != HAMLIB_CACHE_ALWAYS) {
+            if (error != nullptr) *error = QStringLiteral("Cannot inspect Hamlib mode cache.");
+            return false;
+        }
+        const int cacheResult = rig_set_cache_timeout_ms(m_rig, HAMLIB_CACHE_MODE, 0);
+        if (cacheResult != RIG_OK) {
+            if (error != nullptr) *error = QString::fromLocal8Bit(rigerror(cacheResult));
+            return false;
+        }
+        rmode_t actual = RIG_MODE_NONE;
+        pbwidth_t passband = 0;
+        const int result = rig_get_mode(m_rig, vfoId(vfo), &actual, &passband);
+        const int restoreResult = rig_set_cache_timeout_ms(m_rig, HAMLIB_CACHE_MODE, timeout);
+        if (restoreResult != RIG_OK) {
+            if (error != nullptr) {
+                *error = QStringLiteral("Cannot restore Hamlib mode cache: %1")
+                             .arg(QString::fromLocal8Bit(rigerror(restoreResult)));
+            }
+            return false;
+        }
+        if (result != RIG_OK) {
+            if (error != nullptr) *error = QString::fromLocal8Bit(rigerror(result));
+            return false;
+        }
+        *mode = catModeName(actual);
+        return true;
+    }
+
+    bool readVfoFrequency(int vfo, qint64 *frequency, QString *error) override
+    {
+        const int timeout = rig_get_cache_timeout_ms(m_rig, HAMLIB_CACHE_FREQ);
+        if (timeout < 0 && timeout != HAMLIB_CACHE_ALWAYS) {
+            if (error != nullptr) *error = QStringLiteral("Cannot inspect Hamlib frequency cache.");
+            return false;
+        }
+        const int cacheResult = rig_set_cache_timeout_ms(m_rig, HAMLIB_CACHE_FREQ, 0);
+        if (cacheResult != RIG_OK) {
+            if (error != nullptr) *error = QString::fromLocal8Bit(rigerror(cacheResult));
+            return false;
+        }
+        freq_t actual = 0;
+        const int result = rig_get_freq(m_rig, vfoId(vfo), &actual);
+        const int restoreResult = rig_set_cache_timeout_ms(m_rig, HAMLIB_CACHE_FREQ, timeout);
+        if (restoreResult != RIG_OK) {
+            if (error != nullptr) {
+                *error = QStringLiteral("Cannot restore Hamlib frequency cache: %1")
+                             .arg(QString::fromLocal8Bit(rigerror(restoreResult)));
+            }
+            return false;
+        }
+        if (result != RIG_OK || actual <= 0) {
+            if (error != nullptr) {
+                *error = result != RIG_OK ? QString::fromLocal8Bit(rigerror(result))
+                                          : QStringLiteral("Invalid VFO frequency.");
+            }
+            return false;
+        }
+        *frequency = static_cast<qint64>(actual);
         return true;
     }
 
@@ -631,6 +803,53 @@ void RadioWorker::setVfoFocus(int vfo)
     emit snapshotChanged(snapshot);
 }
 
+void RadioWorker::setMode(quint64 requestId, quint64 generation, const QString &mode, int vfo)
+{
+    RadioCommandResult result = RadioCommandResult::Rejected;
+    QString error;
+    if (!supportedCatMode(mode)) {
+        error = tr("Unsupported CAT mode: %1").arg(mode);
+    } else if (m_backend == nullptr) {
+        error = tr("Cannot change mode: radio is disconnected.");
+    } else if (!m_backend->supportsVfo(vfo)) {
+        error = tr("Selected radio does not support the requested VFO.");
+    } else {
+        result = RadioCommandResult::Unknown;
+        if (m_backend->setMode(mode, vfo, &error)) {
+            QString actual;
+            if (m_backend->readMode(vfo, &actual, &error)) {
+                if (actual == mode) {
+                    RadioSnapshot snapshot;
+                    qint64 frequency = 0;
+                    if (m_backend->read(snapshot, &error)
+                        && vfo < snapshot.vfos.size()
+                        && snapshot.vfos.at(vfo).number == vfo
+                        && snapshot.vfos.at(vfo).catMode == mode
+                        && snapshot.vfos.at(vfo).frequencyHz > 0
+                        && m_backend->readVfoFrequency(vfo, &frequency, &error)
+                        && frequency > 0) {
+                        snapshot.vfos[vfo].frequencyHz = frequency;
+                        if (snapshot.focusVfo == vfo) snapshot.frequencyHz = frequency;
+                        snapshot.state = ConnectionState::Connected;
+                        snapshot.message = tr("Radio mode changed.");
+                        emit snapshotChanged(snapshot);
+                        result = RadioCommandResult::Acknowledged;
+                    } else if (error.isEmpty()) {
+                        error = tr("Radio status did not confirm the requested VFO mode and frequency.");
+                    }
+                } else {
+                    error = tr("Mode readback did not match: requested %1, received %2.")
+                                .arg(mode, actual);
+                }
+            }
+        }
+        if (result == RadioCommandResult::Unknown && error.isEmpty()) {
+            error = tr("Radio mode could not be confirmed.");
+        }
+    }
+    emit modeCommandFinished(requestId, generation, result, error);
+}
+
 void RadioWorker::pollRadio()
 {
     if (m_backend == nullptr) {
@@ -656,6 +875,7 @@ RadioController::RadioController(QObject *parent)
 {
     qRegisterMetaType<RadioConfig>();
     qRegisterMetaType<RadioSnapshot>();
+    qRegisterMetaType<RadioCommandResult>();
     m_worker->moveToThread(&m_thread);
     connect(this, &RadioController::connectRequested,
             m_worker, &RadioWorker::connectRadio, Qt::QueuedConnection);
@@ -665,8 +885,21 @@ RadioController::RadioController(QObject *parent)
             m_worker, &RadioWorker::setFrequency, Qt::QueuedConnection);
     connect(this, &RadioController::focusRequested,
             m_worker, &RadioWorker::setVfoFocus, Qt::QueuedConnection);
+    connect(this, &RadioController::modeRequested,
+            m_worker, &RadioWorker::setMode, Qt::QueuedConnection);
     connect(m_worker, &RadioWorker::snapshotChanged,
             this, &RadioController::snapshotChanged, Qt::QueuedConnection);
+    connect(m_worker, &RadioWorker::modeCommandFinished, this,
+            [this](quint64 requestId, quint64 generation, RadioCommandResult result,
+                   const QString &error) {
+                if (generation != m_connectionGeneration
+                    && result != RadioCommandResult::Rejected) {
+                    emit modeCommandFinished(requestId, RadioCommandResult::Unknown,
+                                             tr("Radio connection changed before completion."));
+                } else {
+                    emit modeCommandFinished(requestId, result, error);
+                }
+            }, Qt::QueuedConnection);
     connect(&m_thread, &QThread::finished, m_worker, &QObject::deleteLater);
     m_thread.start();
 }
@@ -684,11 +917,13 @@ RadioController::~RadioController()
 
 void RadioController::connectRadio(const RadioConfig &config)
 {
+    ++m_connectionGeneration;
     emit connectRequested(config);
 }
 
 void RadioController::disconnectRadio()
 {
+    ++m_connectionGeneration;
     emit disconnectRequested();
 }
 
@@ -700,6 +935,13 @@ void RadioController::setFrequency(qint64 frequencyHz, int vfo)
 void RadioController::setVfoFocus(int vfo)
 {
     emit focusRequested(vfo);
+}
+
+quint64 RadioController::setMode(const QString &mode, int vfo)
+{
+    if (++m_nextRequestId == 0) ++m_nextRequestId;
+    emit modeRequested(m_nextRequestId, m_connectionGeneration, mode, vfo);
+    return m_nextRequestId;
 }
 
 } // namespace logger

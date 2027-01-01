@@ -19,6 +19,22 @@ enum class RadioBackendType {
     Mock
 };
 
+enum class RadioCommandResult {
+    Acknowledged,
+    Rejected,
+    Unknown
+};
+
+enum class MockModeCommandBehavior {
+    Normal,
+    WriteError,
+    ReadError,
+    ReadMismatch,
+    SnapshotReadError,
+    SnapshotReadMismatch,
+    SnapshotFrequencyInvalid
+};
+
 enum class RadioTransport {
     Serial,
     Tcp
@@ -64,6 +80,7 @@ struct RadioConfig {
     SerialControlState rtsState = SerialControlState::Unchanged;
     SerialControlState dtrState = SerialControlState::Unchanged;
     bool mockDualReceiveSupported = true;
+    MockModeCommandBehavior mockModeCommandBehavior = MockModeCommandBehavior::Normal;
     int timeoutMs = 3000;
     int pollIntervalMs = 1000;
 };
@@ -105,9 +122,12 @@ public slots:
     void disconnectRadio();
     void setFrequency(qint64 frequencyHz, int vfo = 0);
     void setVfoFocus(int vfo);
+    void setMode(quint64 requestId, quint64 generation, const QString &mode, int vfo);
 
 signals:
     void snapshotChanged(const logger::RadioSnapshot &snapshot);
+    void modeCommandFinished(quint64 requestId, quint64 generation,
+                             logger::RadioCommandResult result, const QString &error);
 
 private slots:
     void pollRadio();
@@ -128,20 +148,29 @@ public:
     void disconnectRadio();
     void setFrequency(qint64 frequencyHz, int vfo = 0);
     void setVfoFocus(int vfo);
+    // CAT names are case-sensitive. Acknowledged follows a matching VFO snapshot;
+    // Unknown means the operation may have taken effect without confirmation.
+    quint64 setMode(const QString &mode, int vfo = 0);
 
 signals:
     void connectRequested(const logger::RadioConfig &config);
     void disconnectRequested();
     void tuneRequested(qint64 frequencyHz, int vfo);
     void focusRequested(int vfo);
+    void modeRequested(quint64 requestId, quint64 generation, const QString &mode, int vfo);
     void snapshotChanged(const logger::RadioSnapshot &snapshot);
+    void modeCommandFinished(quint64 requestId, logger::RadioCommandResult result,
+                             const QString &error);
 
 private:
     QThread m_thread;
     RadioWorker *m_worker = nullptr;
+    quint64 m_nextRequestId = 0;
+    quint64 m_connectionGeneration = 0;
 };
 
 } // namespace logger
 
 Q_DECLARE_METATYPE(logger::RadioConfig)
 Q_DECLARE_METATYPE(logger::RadioSnapshot)
+Q_DECLARE_METATYPE(logger::RadioCommandResult)

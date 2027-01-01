@@ -2496,6 +2496,38 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
                     updateRadioSnapshotForRadio(radio, snapshot);
                 });
     }
+    connect(&m_radioControllers[0], &RadioController::modeCommandFinished,
+            this, [this](quint64 id, RadioCommandResult result, const QString &error) {
+        if (id != 0 && id == m_gttyPendingCatResolution) {
+            m_gttyPendingCatResolution = 0;
+            showOperatorMessage(tr("The delayed CAT command finished. Verify the radio and acknowledge the uncertainty."), true);
+            return;
+        }
+        if (id != m_gttyModeCommand || id == 0) return;
+        m_gttyModeCommand = 0;
+        m_gttyPendingCatResolution = 0;
+        if (!m_gttySending) return;
+        if (result != RadioCommandResult::Acknowledged) {
+            m_gttySending = false;
+            m_gttyLive = false;
+            if (result == RadioCommandResult::Unknown) {
+                m_gttyUncertain = true;
+                QSettings settings;
+                settings.setValue(QStringLiteral("gtty/txUncertain"), true);
+                settings.setValue(QStringLiteral("gtty/lastTxSession"), m_gttySession);
+                settings.sync();
+                if (settings.status() != QSettings::NoError) {
+                    showOperatorMessage(tr("Could not save the uncertain CAT state; verify the radio manually."), true);
+                    return;
+                }
+            }
+            showOperatorMessage(tr("CAT mode could not be confirmed: %1. GTTY was not started.")
+                                    .arg(error), true);
+            return;
+        }
+        m_gttyCatReady = true;
+        sendGttyStep(2);
+    });
     connect(&m_otrspController, &OtrspController::statusChanged,
             this, &MainWindow::updateOtrspStatus);
     connect(&m_otrspController, &OtrspController::abortRequested, this, [this] {
@@ -2529,6 +2561,9 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
     auto *abortGttyAction = radioMenu->addAction(tr("Abort GTTY transmission"));
     abortGttyAction->setObjectName(QStringLiteral("abortGttyAction"));
     connect(abortGttyAction, &QAction::triggered, this, &MainWindow::abortGtty);
+    auto *clearGttyAction = radioMenu->addAction(tr("Acknowledge uncertain GTTY TX..."));
+    clearGttyAction->setObjectName(QStringLiteral("clearGttyUncertaintyAction"));
+    connect(clearGttyAction, &QAction::triggered, this, &MainWindow::clearGttyUncertainty);
         auto *reconnectCwAction = radioMenu->addAction(tr("Reconnect CW keyer"));
         reconnectCwAction->setObjectName(QStringLiteral("reconnectCwKeyerAction"));
         connect(reconnectCwAction, &QAction::triggered, this, [this] {
@@ -2562,6 +2597,12 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
         if (m_gtty && QSettings().value(QStringLiteral("gtty/enabled"), false).toBool()
             && m_modeSelectors[currentEntryContext()]->currentText().compare(
                    QStringLiteral("RTTY"), Qt::CaseInsensitive) == 0) {
+            if (m_cwInputWindow->isVisible() && !m_gttySending && !m_gttyAwaitRx && !m_gttyUncertain
+                && !QSettings().value(QStringLiteral("gtty/txUncertain"), false).toBool()) {
+                m_cwInputWindow->hide();
+                m_callsignEdits[currentEntryContext()]->setFocus();
+                return;
+            }
             abortGtty();
             return;
         }
@@ -3284,6 +3325,12 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
                 });
         connect(m_modeSelectors[vfo], &QComboBox::currentTextChanged,
                 this, [this, vfo] {
+                    if (vfo == 0 && (m_gttySending || m_gttyAwaitRx)
+                        && m_modeSelectors[vfo]->currentText().compare(
+                               QStringLiteral("RTTY"), Qt::CaseInsensitive) != 0) {
+                        abortGtty();
+                        showOperatorMessage(tr("Mode changed; GTTY abort requested."), true);
+                    }
                     if (m_functionKeyButtons[0]) updateFunctionKeyButtons();
                     if (m_modeSelectors[vfo]->currentText().compare(
                             QStringLiteral("CW"), Qt::CaseInsensitive) != 0) {
@@ -3388,10 +3435,12 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
     m_cwStatusLabel->setObjectName(QStringLiteral("cwKeyerStatus"));
     m_cwStatusLabel->setWordWrap(true);
     cwLayout->addWidget(m_cwMessageEdit);
-    cwLayout->addWidget(new QLabel(
+    auto *cwInputHelp = new QLabel(
         tr("Esc: stop CW; Esc when idle: hide. PageUp/PageDown: speed.\n"
            "Text is sent immediately; Enter clears the input for a new line."),
-        m_cwInputWindow));
+        m_cwInputWindow);
+    cwInputHelp->setObjectName(QStringLiteral("cwInputHelp"));
+    cwLayout->addWidget(cwInputHelp);
     cwLayout->addWidget(m_cwStatusLabel);
     m_cwInputWindow->resize(600, 140);
     m_cwInputWindow->addActions(
@@ -3406,8 +3455,25 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
         if (added.isEmpty()) {
             return;
         }
-        QString problem;
         const int context = currentEntryContext();
+        if (m_modeSelectors[context]->currentText().compare(
+                QStringLiteral("RTTY"), Qt::CaseInsensitive) == 0) {
+            if (m_gttyLiveFinish) {
+                m_cwMessageEdit->setText(m_cwTypedText);
+                showOperatorMessage(tr("Wait for GTTY to finish the current message."), true);
+                return;
+            }
+            if (m_gttyLive) {
+                m_gttyLiveQueue += added.toUpper();
+                pumpGttyLive();
+            } else if (!beginGttyTransmission(added.toUpper(), context, -1)) {
+                m_cwMessageEdit->setText(m_cwTypedText);
+                return;
+            }
+            m_cwTypedText = text;
+            return;
+        }
+        QString problem;
         if (!prepareCwTransmission(context, &problem)) {
             m_cwMessageEdit->setText(m_cwTypedText);
             showOperatorMessage(problem, true);
@@ -3423,6 +3489,10 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
     });
     connect(m_cwMessageEdit, &QLineEdit::returnPressed,
             this, [this] {
+                if (m_gttyLive) {
+                    finishGttyLive();
+                    return;
+                }
                 m_cwTypedText.clear();
                 m_cwMessageEdit->clear();
             });
@@ -3871,6 +3941,11 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
     connect(m_spotTuneTimer, &QTimer::timeout, this, [this] {
         if (m_pendingSpotTuneRadio < 0
             || m_pendingSpotTuneFrequencyHz <= 0) {
+            return;
+        }
+        if (gttyBlocksCatChange(m_pendingSpotTuneRadio)) {
+            m_pendingSpotTuneRadio = -1;
+            showOperatorMessage(tr("CAT tuning is blocked while GTTY TX is active or uncertain."), true);
             return;
         }
         m_radioControllers[m_pendingSpotTuneRadio].setFrequency(
@@ -5060,6 +5135,12 @@ void MainWindow::resetWindowLayout()
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+    if (m_gttySending || m_gttyAwaitRx || m_gttyAborting) {
+        abortGtty();
+        showOperatorMessage(tr("GTTY abort requested. Verify TX is stopped before closing."), true);
+        event->ignore();
+        return;
+    }
     if (m_appearanceDialog != nullptr && m_appearanceDialog->isVisible()) {
         m_appearanceDialog->reject();
         if (m_appearanceDialog != nullptr && m_appearanceDialog->isVisible()) {
@@ -9026,6 +9107,18 @@ void MainWindow::configureCwKeyer()
 
 void MainWindow::showCwInput()
 {
+    const bool rtty = m_modeSelectors[currentEntryContext()]->currentText().compare(
+        QStringLiteral("RTTY"), Qt::CaseInsensitive) == 0;
+    m_cwInputWindow->setWindowTitle(rtty ? tr("Live RTTY input") : tr("Live CW input"));
+    m_cwMessageEdit->setPlaceholderText(rtty
+        ? tr("Type to transmit RTTY through GTTY")
+        : tr("Type to transmit on the active radio/VFO"));
+    if (auto *help = m_cwInputWindow->findChild<QLabel *>(QStringLiteral("cwInputHelp"))) {
+        help->setText(rtty
+            ? tr("Text is sent as you type. Enter finishes transmission; Esc requests abort.")
+            : tr("Esc: stop CW; Esc when idle: hide. PageUp/PageDown: speed.\n"
+                 "Text is sent immediately; Enter clears the input for a new line."));
+    }
     m_cwInputWindow->show();
     m_cwInputWindow->raise();
     m_cwInputWindow->activateWindow();
@@ -9418,7 +9511,8 @@ void MainWindow::sendFunctionKey(int index)
 
 void MainWindow::configureGtty()
 {
-    if (m_gttySending || m_gttyAbortPending || m_gttyAborting) {
+    if (m_gttySending || m_gttyAbortPending || m_gttyAborting || m_gttyAwaitRx || m_gttyUncertain
+        || QSettings().value(QStringLiteral("gtty/txUncertain"), false).toBool()) {
         showOperatorMessage(tr("Wait for the GTTY command to finish before changing settings."), true);
         return;
     }
@@ -9437,14 +9531,26 @@ void MainWindow::configureGtty()
     port->setObjectName(QStringLiteral("gttyPort"));
     port->setRange(1, 65535);
     port->setValue(settings.value(QStringLiteral("gtty/port"), 7362).toInt());
+    auto *catMode = new QComboBox(&dialog);
+    catMode->setObjectName(QStringLiteral("gttyCatMode"));
+    catMode->addItem(tr("Select CAT mode"), QString());
+    for (const QString &mode : {QStringLiteral("RTTY"), QStringLiteral("RTTYR"),
+                                QStringLiteral("USB"), QStringLiteral("LSB"),
+                                QStringLiteral("PKTUSB"), QStringLiteral("PKTLSB")}) {
+        catMode->addItem(mode, mode);
+    }
+    const int catModeIndex = catMode->findData(settings.value(QStringLiteral("gtty/catMode")));
+    catMode->setCurrentIndex(qMax(0, catModeIndex));
     form->addRow(enabled);
     form->addRow(tr("Host:"), host);
     form->addRow(tr("Port:"), port);
+    form->addRow(tr("Radio CAT mode for RTTY:"), catMode);
     layout->addLayout(form);
     auto *notice = new QLabel(
         tr("The modified GTTY click and text transmission interfaces and its XML-RPC server are required. Use a trusted network. "
            "RTTY TX is limited to local SO1R without OTRSP or network logging. "
-           "Configure function-key messages in the logger."), &dialog);
+           "Disable CAT in GTTY and configure its separate PTT. Select the radio CAT mode "
+           "appropriate for the GTTY AFSK or FSK configuration."), &dialog);
     notice->setWordWrap(true);
     notice->setTextFormat(Qt::PlainText);
     layout->addWidget(notice);
@@ -9458,9 +9564,14 @@ void MainWindow::configureGtty()
         QMessageBox::warning(this, tr("GTTY settings"), tr("Enter a host name."));
         return;
     }
+    if (enabled->isChecked() && catMode->currentData().toString().isEmpty()) {
+        QMessageBox::warning(this, tr("GTTY settings"), tr("Select the radio CAT mode for RTTY."));
+        return;
+    }
     settings.setValue(QStringLiteral("gtty/enabled"), enabled->isChecked());
     settings.setValue(QStringLiteral("gtty/host"), host->text().trimmed());
     settings.setValue(QStringLiteral("gtty/port"), port->value());
+    settings.setValue(QStringLiteral("gtty/catMode"), catMode->currentData());
     settings.sync();
     if (settings.status() != QSettings::NoError) {
         QMessageBox::warning(this, tr("GTTY settings"), tr("Could not save GTTY settings."));
@@ -9476,6 +9587,13 @@ void MainWindow::startGtty()
     m_gttySending = false;
     m_gttyAbortPending = false;
     m_gttyAborting = false;
+    m_gttyLive = false;
+    m_gttyLiveStarted = false;
+    m_gttyLiveFinish = false;
+    m_gttyLiveQueue.clear();
+    m_gttyModeCommand = 0;
+    m_gttyCatReady = false;
+    m_gttyAwaitRx = false;
     m_gttyIdentified = false;
     m_gttySnapshot.clear();
     m_gttySession.clear();
@@ -9500,6 +9618,13 @@ void MainWindow::startGtty()
 
 void MainWindow::pollGtty()
 {
+    if ((m_gttySending || m_gttyAwaitRx) && !gttyContextValid()) {
+        if (m_gttyAbortPending || m_gttyAborting) return;
+        m_gttyAwaitRx = false;
+        abortGtty();
+        showOperatorMessage(tr("Radio or operating context changed; GTTY abort requested."), true);
+        return;
+    }
     if (m_gtty->busy() || m_gttySending) return;
     m_gttySnapshot.clear();
     pollGttyStep(0);
@@ -9514,6 +9639,7 @@ void MainWindow::pollGttyStep(int step)
     if (step == methods.size()) {
         if (m_gttySnapshot.at(0).compare(QStringLiteral("gtty"), Qt::CaseInsensitive) != 0) {
             m_gttyIdentified = false;
+            m_gttyAwaitRx = false;
             m_gttyStatus->setText(tr("GTTY: unexpected server"));
             m_gttyCursorSet = false;
             return;
@@ -9521,18 +9647,37 @@ void MainWindow::pollGttyStep(int step)
         if (m_gttySnapshot.at(1) != QLatin1String("RX")
             && m_gttySnapshot.at(1) != QLatin1String("TX")) {
             m_gttyIdentified = false;
+            m_gttyAwaitRx = false;
             m_gttyStatus->setText(tr("GTTY: invalid TX state"));
             m_gttyCursorSet = false;
             return;
         }
+        const QString previousSession = m_gttySession;
         if (!applyGttyClicks(m_gttySnapshot.at(2))) {
             m_gttyIdentified = false;
             m_gttyCursorSet = false;
+            m_gttyAwaitRx = false;
             m_gttyStatus->setText(tr("GTTY: invalid click events"));
             showOperatorMessage(tr("Invalid GTTY click events; check the entry manually."), true);
             return;
         }
         m_gttyIdentified = true;
+        if (m_gttyAwaitRx && previousSession != m_gttySession) {
+            m_gttyAwaitRx = false;
+            showOperatorMessage(tr("GTTY restarted during TX; verify PTT and acknowledge the uncertainty."), true);
+        }
+        if (m_gttyAwaitRx && m_gttySnapshot.at(1) == QLatin1String("RX")) {
+            QSettings settings;
+            settings.setValue(QStringLiteral("gtty/txUncertain"), false);
+            settings.sync();
+            if (settings.status() != QSettings::NoError) {
+                showOperatorMessage(tr("Could not save GTTY TX state; verify PTT and acknowledge it manually."), true);
+            } else {
+                m_gttyAwaitRx = false;
+                m_gttyCatReady = false;
+                m_gttyUncertain = false;
+            }
+        }
         m_gttyStatus->setText(tr("GTTY: %1").arg(m_gttySnapshot.at(1)));
         m_gttyStatus->setToolTip(QString());
         return;
@@ -9545,6 +9690,10 @@ void MainWindow::pollGttyStep(int step)
                                                          const QString &error) {
         if (!error.isEmpty()) {
             m_gttyIdentified = false;
+            if (m_gttyAwaitRx) {
+                m_gttyAwaitRx = false;
+                showOperatorMessage(tr("GTTY connection lost during TX; stop GTTY and verify PTT."), true);
+            }
             if (m_gttyCursorSet) {
                 showOperatorMessage(tr("GTTY connection interrupted; clicks may have been lost. "
                                        "Check the entry manually."), true);
@@ -9642,24 +9791,63 @@ bool MainWindow::applyGttyClicks(const QString &response)
 bool MainWindow::gttyContextValid() const
 {
     const Contest *contest = activeContest();
+    const RadioSnapshot &radio = m_radioSnapshots[0];
+    const auto vfo = std::find_if(radio.vfos.cbegin(), radio.vfos.cend(), [this](const Vfo &item) {
+        return item.number == m_gttyVfo;
+    });
     return QSettings().value(QStringLiteral("gtty/enabled"), false).toBool()
         && contest && activeDefinition() && contest->id == m_gttyContest
         && m_networkLogId == 0 && !m_so2rToggle->isChecked() && !m_so2vToggle->isChecked()
         && !otrspConfigFromSettings().enabled
         && currentEntryContext() == 0 && m_activeRadioSelector->currentData().toInt() == 0
+        && radio.state == ConnectionState::Connected && radio.focusVfo == m_gttyVfo
+        && !radioCatStale(0)
+        && vfo != radio.vfos.cend() && vfo->frequencyHz == m_gttyFrequency
+        && (!m_gttyCatReady || vfo->catMode.compare(m_gttyCatMode, Qt::CaseInsensitive) == 0)
         && m_modeSelectors[0]->currentText().compare(QStringLiteral("RTTY"), Qt::CaseInsensitive) == 0
         && m_bandSelectors[0]->currentText() == m_gttyBand
         && m_callsignEdits[0]->text().trimmed().toUpper() == m_gttyCall
-        && expandMessageTemplate(functionKeyText(m_repository, m_gttyKey), 0) == m_gttyMessage;
+        && (m_gttyKey < 0
+            || expandMessageTemplate(functionKeyText(m_repository, m_gttyKey), 0) == m_gttyMessage);
+}
+
+bool MainWindow::gttyBlocksCatChange(int radio) const
+{
+    return radio == 0 && (m_gttySending || m_gttyAwaitRx || m_gttyAborting
+        || m_gttyUncertain
+        || QSettings().value(QStringLiteral("gtty/txUncertain"), false).toBool());
 }
 
 bool MainWindow::sendGttyMacro(int index, int context)
 {
-    if (!m_gttyIdentified || m_gttySending || m_gttyAbortPending || m_gttyAborting) {
-        showOperatorMessage(tr("GTTY is disconnected or busy; macro not sent."), true);
+    QString problem;
+    const QString message = expandMessageTemplate(functionKeyText(m_repository, index), context, {}, &problem);
+    if (message.isEmpty()) {
+        showOperatorMessage(problem.isEmpty()
+                                ? tr("The message is empty after substituting macros.")
+                                : problem, true);
         return false;
     }
-    if (m_gtty->busy()) m_gtty->cancel();
+    return beginGttyTransmission(message, context, index);
+}
+
+bool MainWindow::beginGttyTransmission(const QString &message, int context, int key)
+{
+    QSettings settings;
+    if ((m_gttyUncertain || settings.value(QStringLiteral("gtty/txUncertain"), false).toBool()) && !m_gttyAwaitRx
+        && !m_gttySending && !m_gttyAborting) {
+        showOperatorMessage(tr("GTTY TX state is uncertain. Stop GTTY, verify PTT and acknowledge the warning."), true);
+        return false;
+    }
+    if (!settings.value(QStringLiteral("gtty/restartRequiredSession")).toString().isEmpty()
+        && settings.value(QStringLiteral("gtty/restartRequiredSession")).toString() == m_gttySession) {
+        showOperatorMessage(tr("Restart GTTY before transmitting again."), true);
+        return false;
+    }
+    if (!m_gttyIdentified || m_gttySending || m_gttyAbortPending || m_gttyAborting || m_gttyAwaitRx) {
+        showOperatorMessage(tr("GTTY is disconnected or busy; message not sent."), true);
+        return false;
+    }
     const Contest *contest = activeContest();
     const ContestDefinition *definition = activeDefinition();
     if (!contest || !definition || context != 0) {
@@ -9670,22 +9858,41 @@ bool MainWindow::sendGttyMacro(int index, int context)
         showOperatorMessage(tr("GTTY TX does not support server-reserved serials."), true);
         return false;
     }
+    m_gttyCatMode = settings.value(QStringLiteral("gtty/catMode")).toString();
+    static const QStringList permittedModes{QStringLiteral("RTTY"), QStringLiteral("RTTYR"),
+                                            QStringLiteral("USB"), QStringLiteral("LSB"),
+                                            QStringLiteral("PKTUSB"), QStringLiteral("PKTLSB")};
+    if (!permittedModes.contains(m_gttyCatMode)) {
+        showOperatorMessage(tr("Select the radio CAT mode in GTTY settings."), true);
+        return false;
+    }
+    const RadioSnapshot &radio = m_radioSnapshots[0];
+    if (radio.state != ConnectionState::Connected || radio.focusVfo != 0
+        || radio.frequencyHz <= 0 || radioCatStale(0)) {
+        showOperatorMessage(tr("Connect Radio A CAT and select VFO A before GTTY TX."), true);
+        return false;
+    }
+    if (m_spotTuneTimer->isActive()) {
+        showOperatorMessage(tr("Wait for the pending CAT tuning command before GTTY TX."), true);
+        return false;
+    }
     m_gttyContest = contest->id;
     m_gttyBand = m_bandSelectors[0]->currentText();
     m_gttyCall = m_callsignEdits[0]->text().trimmed().toUpper();
-    m_gttyKey = index;
-    QString problem;
-    m_gttyMessage = expandMessageTemplate(functionKeyText(m_repository, index), context, {}, &problem);
-    if (m_gttyMessage.isEmpty()) {
-        showOperatorMessage(problem.isEmpty()
-                                ? tr("The message is empty after substituting macros.")
-                                : problem, true);
-        return false;
-    }
+    m_gttyKey = key;
+    m_gttyMessage = message;
+    m_gttyVfo = radio.focusVfo;
+    m_gttyFrequency = radio.frequencyHz;
     if (!gttyContextValid()) {
-        showOperatorMessage(tr("GTTY TX requires local SO1R on Radio A, without OTRSP."), true);
+        showOperatorMessage(tr("GTTY TX requires local SO1R on Radio A, without OTRSP, and a valid CAT frequency."), true);
         return false;
     }
+    if (m_gtty->busy()) m_gtty->cancel();
+    m_gttyLive = key < 0;
+    m_gttyLiveStarted = false;
+    m_gttyLiveFinish = false;
+    m_gttyLiveQueue = m_gttyLive ? message : QString();
+    m_gttyCatReady = false;
     m_gttySending = true;
     sendGttyStep(0);
     return true;
@@ -9694,27 +9901,59 @@ bool MainWindow::sendGttyMacro(int index, int context)
 void MainWindow::sendGttyStep(int step)
 {
     if (!m_gttySending) return;
-    if (step == 2) {
-        m_gttySending = false;
-        statusBar()->showMessage(tr("GTTY accepted F%1; check TX status.").arg(m_gttyKey + 1), 3000);
-        return;
-    }
     if (!gttyContextValid()) {
         m_gttySending = false;
-        showOperatorMessage(tr("GTTY context changed; macro not sent."), true);
+        m_gttyLive = false;
+        showOperatorMessage(tr("GTTY context changed; message not sent."), true);
+        return;
+    }
+    if (step == 1) {
+        m_gttyModeCommand = m_radioControllers[0].setMode(m_gttyCatMode, m_gttyVfo);
+        const quint64 id = m_gttyModeCommand;
+        QTimer::singleShot(5000, this, [this, id] {
+            if (id == 0 || id != m_gttyModeCommand) return;
+            m_gttyPendingCatResolution = id;
+            m_gttyModeCommand = 0;
+            m_gttySending = false;
+            m_gttyLive = false;
+            m_gttyUncertain = true;
+            QSettings settings;
+            settings.setValue(QStringLiteral("gtty/txUncertain"), true);
+            settings.setValue(QStringLiteral("gtty/lastTxSession"), m_gttySession);
+            settings.sync();
+            if (settings.status() != QSettings::NoError) {
+                showOperatorMessage(tr("Could not save the uncertain CAT state; verify the radio manually."), true);
+                return;
+            }
+            showOperatorMessage(tr("CAT mode command timed out; its outcome is unknown. GTTY was not started."), true);
+        });
         return;
     }
     QString method;
     QVariantList args;
     switch (step) {
     case 0: method = QStringLiteral("modem.get_mode"); break;
-    case 1: method = QStringLiteral("gtty.transmit_text"); args = {m_gttyMessage}; break;
+    case 2:
+        method = m_gttyLive ? QStringLiteral("gtty.live_start") : QStringLiteral("gtty.transmit_text");
+        args = {m_gttyLive ? m_gttyLiveQueue : m_gttyMessage};
+        if (m_gttyLive) m_gttyLiveQueue.clear();
+        {
+            if (!markGttyUncertain()) {
+                m_gttySending = false;
+                m_gttyLive = false;
+                showOperatorMessage(tr("Could not save GTTY TX state; transmission not started."), true);
+                return;
+            }
+        }
+        break;
     default: return;
     }
     if (!m_gtty->call(method, args, [this, step](const QVariant &result, const QString &error) {
         if (m_gttyAbortPending) {
             m_gttyAbortPending = false;
             m_gttySending = false;
+            m_gttyLive = false;
+            if (step == 2 && error.isEmpty()) m_gttyAwaitRx = true;
             abortGtty();
             if (!error.isEmpty()) {
                 showOperatorMessage(tr("GTTY command timed out; TX state is uncertain. Check GTTY."), true);
@@ -9723,20 +9962,139 @@ void MainWindow::sendGttyStep(int step)
         }
         if (!error.isEmpty()) {
             m_gttySending = false;
+            m_gttyLive = false;
             m_gttyIdentified = false;
             showOperatorMessage(tr("GTTY command failed: %1. TX state may be unknown.").arg(error), true);
+            if (step == 2) abortGtty();
             return;
         }
         if (step == 0 && result.toString().compare(QStringLiteral("RTTY"), Qt::CaseInsensitive) != 0) {
             m_gttySending = false;
+            m_gttyLive = false;
             showOperatorMessage(tr("GTTY is not in RTTY mode; macro not sent."), true);
+            return;
+        }
+        if (step == 2) {
+            if (m_gttyLive) {
+                m_gttyLiveStarted = true;
+                pumpGttyLive();
+            } else {
+                m_gttySending = false;
+                m_gttyAwaitRx = true;
+                statusBar()->showMessage(tr("GTTY accepted F%1; check TX status.").arg(m_gttyKey + 1), 3000);
+            }
             return;
         }
         sendGttyStep(step + 1);
     })) {
         m_gttySending = false;
+        m_gttyLive = false;
+        if (step == 2) {
+            QSettings settings;
+            settings.setValue(QStringLiteral("gtty/txUncertain"), false);
+            settings.sync();
+            if (settings.status() != QSettings::NoError) {
+                showOperatorMessage(tr("Could not save GTTY TX state; verify PTT and acknowledge it manually."), true);
+                return;
+            }
+            m_gttyUncertain = false;
+        }
         showOperatorMessage(tr("GTTY command could not be started."), true);
     }
+}
+
+void MainWindow::pumpGttyLive()
+{
+    if (!m_gttyLive || !m_gttyLiveStarted || m_gtty->busy() || m_gttyAborting) return;
+    if (!gttyContextValid()) {
+        showOperatorMessage(tr("GTTY context changed; abort requested."), true);
+        abortGtty();
+        return;
+    }
+    const bool ending = m_gttyLiveQueue.isEmpty() && m_gttyLiveFinish;
+    if (m_gttyLiveQueue.isEmpty() && !ending) return;
+    const QString text = std::exchange(m_gttyLiveQueue, {});
+    const QString method = ending ? QStringLiteral("gtty.live_end") : QStringLiteral("gtty.live_append");
+    const QVariantList args = ending ? QVariantList{} : QVariantList{text};
+    if (!m_gtty->call(method, args, [this, ending](const QVariant &, const QString &error) {
+        if (m_gttyAbortPending) {
+            m_gttyAbortPending = false;
+            m_gttyLive = false;
+            m_gttySending = false;
+            abortGtty();
+            return;
+        }
+        if (!error.isEmpty()) {
+            m_gttyLive = false;
+            m_gttySending = false;
+            m_gttyIdentified = false;
+            showOperatorMessage(tr("GTTY live command failed: %1. Stop TX in GTTY and check PTT.").arg(error), true);
+            abortGtty();
+            return;
+        }
+        if (ending) {
+            m_gttyLive = false;
+            m_gttyLiveFinish = false;
+            m_gttySending = false;
+            m_gttyAwaitRx = true;
+            m_cwTypedText.clear();
+            m_cwMessageEdit->clear();
+            statusBar()->showMessage(tr("GTTY is finishing the live message."), 3000);
+        } else {
+            pumpGttyLive();
+        }
+    })) {
+        m_gttyLive = false;
+        m_gttySending = false;
+        showOperatorMessage(tr("GTTY live command could not be started. Stop TX in GTTY and check PTT."), true);
+        abortGtty();
+    }
+}
+
+void MainWindow::finishGttyLive()
+{
+    if (!m_gttyLive) return;
+    m_gttyLiveFinish = true;
+    pumpGttyLive();
+}
+
+void MainWindow::clearGttyUncertainty()
+{
+    if (m_gttySending || m_gttyAborting || m_gttyAwaitRx || m_gttyPendingCatResolution != 0) {
+        showOperatorMessage(tr("Wait for the current GTTY operation to finish."), true);
+        return;
+    }
+    if (!m_gttyUncertain && !QSettings().value(QStringLiteral("gtty/txUncertain"), false).toBool()) return;
+    if (QMessageBox::warning(this, tr("Uncertain GTTY TX"),
+                             tr("Stop GTTY, wait for any outstanding CAT command and verify the radio mode "
+                                "and physically that PTT is off before continuing. "
+                                "A delayed command may still execute until GTTY is stopped. "
+                                "Have you stopped GTTY and verified PTT?"),
+                             QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return;
+    QSettings settings;
+    settings.setValue(QStringLiteral("gtty/txUncertain"), false);
+    settings.setValue(QStringLiteral("gtty/restartRequiredSession"),
+                      settings.value(QStringLiteral("gtty/lastTxSession"), m_gttySession));
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        showOperatorMessage(tr("Could not save GTTY TX acknowledgement."), true);
+        return;
+    }
+    m_gttyUncertain = false;
+    m_cwTypedText.clear();
+    m_cwMessageEdit->clear();
+    showOperatorMessage(tr("GTTY TX uncertainty acknowledged. Restart GTTY before transmitting."));
+}
+
+bool MainWindow::markGttyUncertain()
+{
+    m_gttyUncertain = true;
+    QSettings settings;
+    settings.setValue(QStringLiteral("gtty/txUncertain"), true);
+    if (!m_gttySession.isEmpty())
+        settings.setValue(QStringLiteral("gtty/lastTxSession"), m_gttySession);
+    settings.sync();
+    return settings.status() == QSettings::NoError;
 }
 
 void MainWindow::abortGtty()
@@ -9747,18 +10105,44 @@ void MainWindow::abortGtty()
         showOperatorMessage(tr("Waiting for GTTY command before abort; check TX in GTTY."), true);
         return;
     }
+    if (m_gttyModeCommand != 0) {
+        m_gttyPendingCatResolution = m_gttyModeCommand;
+        m_gttyUncertain = true;
+        QSettings settings;
+        settings.setValue(QStringLiteral("gtty/txUncertain"), true);
+        settings.setValue(QStringLiteral("gtty/lastTxSession"), m_gttySession);
+        settings.sync();
+        if (settings.status() != QSettings::NoError) {
+            showOperatorMessage(tr("Could not save the uncertain CAT state; verify the radio manually."), true);
+        }
+    }
     m_gttySending = false;
+    m_gttyModeCommand = 0;
+    m_gttyLive = false;
+    m_gttyLiveStarted = false;
+    m_gttyLiveFinish = false;
+    m_gttyLiveQueue.clear();
     m_gtty->cancel();
     m_gttyAborting = true;
     if (!m_gtty->call(QStringLiteral("main.abort"), {}, [this](const QVariant &, const QString &error) {
         m_gttyAborting = false;
         if (!error.isEmpty()) {
+            m_gttyAwaitRx = false;
+            if (!markGttyUncertain()) {
+                showOperatorMessage(tr("Could not save GTTY TX state; verify PTT and acknowledge it manually."), true);
+                return;
+            }
             showOperatorMessage(tr("GTTY abort failed: %1. Stop TX in GTTY.").arg(error), true);
         } else {
             statusBar()->showMessage(tr("GTTY abort requested."), 3000);
         }
     })) {
         m_gttyAborting = false;
+        m_gttyAwaitRx = false;
+        if (!markGttyUncertain()) {
+            showOperatorMessage(tr("Could not save GTTY TX state; verify PTT and acknowledge it manually."), true);
+            return;
+        }
         showOperatorMessage(tr("GTTY abort could not be requested. Stop TX in GTTY."), true);
     }
 }
@@ -12453,7 +12837,8 @@ void MainWindow::setActiveEntryContext(int context)
         && !m_so2rToggle->isChecked()) {
         const int radio = m_activeRadioSelector->currentData().toInt();
         const RadioSnapshot &snapshot = m_radioSnapshots[radio];
-        if (snapshot.state == ConnectionState::Connected && snapshot.dualVfoSupported) {
+        if (snapshot.state == ConnectionState::Connected && snapshot.dualVfoSupported
+            && !gttyBlocksCatChange(radio)) {
             const auto vfo = std::find_if(
                 snapshot.vfos.cbegin(), snapshot.vfos.cend(),
                 [context](const Vfo &candidate) { return candidate.number == context; });
@@ -13100,6 +13485,10 @@ bool MainWindow::tuneFrequencyFromCallsign(int context)
 
     const int radio = m_so2rToggle->isChecked()
         ? context : m_activeRadioSelector->currentData().toInt();
+    if (gttyBlocksCatChange(radio)) {
+        showOperatorMessage(tr("CAT tuning is blocked while GTTY TX is active or uncertain."), true);
+        return true;
+    }
     const int radioVfo = m_so2rToggle->isChecked()
         ? m_radioSnapshots[radio].focusVfo : context;
     m_radioControllers[radio].setFrequency(*frequencyHz, radioVfo);
@@ -14483,10 +14872,20 @@ void MainWindow::updateRadioSnapshotForRadio(int radio, const RadioSnapshot &sna
                 } else if (entryMode == QLatin1String("RTTYR")) {
                     entryMode = QStringLiteral("RTTY");
                 }
-                const int modeIndex = m_modeSelectors[context]->findText(
-                    entryMode, Qt::MatchFixedString);
-                if (modeIndex >= 0) {
-                    m_modeSelectors[context]->setCurrentIndex(modeIndex);
+                const QSettings settings;
+                const bool gttyRtty = context == 0 && contextRadio == 0
+                    && settings.value(QStringLiteral("gtty/enabled"), false).toBool()
+                    && m_modeSelectors[context]->currentText().compare(
+                           QStringLiteral("RTTY"), Qt::CaseInsensitive) == 0
+                    && !vfo->catMode.isEmpty()
+                    && vfo->catMode.compare(settings.value(QStringLiteral("gtty/catMode")).toString(),
+                                            Qt::CaseInsensitive) == 0;
+                if (!gttyRtty) {
+                    const int modeIndex = m_modeSelectors[context]->findText(
+                        entryMode, Qt::MatchFixedString);
+                    if (modeIndex >= 0) {
+                        m_modeSelectors[context]->setCurrentIndex(modeIndex);
+                    }
                 }
                 m_lastRadioModes[context] = vfo->mode;
             }
@@ -14540,6 +14939,12 @@ void MainWindow::updateRadioSnapshotForRadio(int radio, const RadioSnapshot &sna
     if (frequencyChanged || previousSnapshot.focusVfo != snapshot.focusVfo
         || previousSnapshot.state != snapshot.state) {
         refreshBandmap();
+    }
+    if (radio == 0 && m_gttyCatReady && (m_gttySending || m_gttyAwaitRx)
+        && !m_gttyAbortPending && !m_gttyAborting && !gttyContextValid()) {
+        m_gttyAwaitRx = false;
+        abortGtty();
+        showOperatorMessage(tr("Radio or operating context changed; GTTY abort requested."), true);
     }
 }
 
@@ -15082,6 +15487,10 @@ void MainWindow::activateSpotId(qint64 spotId, int radio, int context)
     }
     if (radio < 0) {
         radio = m_activeRadioSelector->currentData().toInt();
+    }
+    if (gttyBlocksCatChange(radio)) {
+        showOperatorMessage(tr("CAT tuning is blocked while GTTY TX is active or uncertain."), true);
+        return;
     }
     if (context < 0) {
         context = m_so2rToggle->isChecked()

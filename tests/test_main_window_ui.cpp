@@ -14,6 +14,7 @@
 #include "logger/network/sync_server.h"
 #include "logger/network/station_presence.h"
 #include "logger/network/online_score_publisher.h"
+#include "logger/network/gtty_client.h"
 
 #include <QElapsedTimer>
 #include <QApplication>
@@ -50,6 +51,7 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QPlainTextEdit>
+#include <QProcess>
 #include <QRegularExpression>
 #include <QPalette>
 #include <QPushButton>
@@ -98,6 +100,7 @@ public:
     QStringList arguments;
     QString mode = QStringLiteral("RTTY");
     bool faultMacro = false;
+    bool faultAbort = false;
     bool holdMacro = false;
     bool holdMode = false;
     bool noClickInterface = false;
@@ -177,11 +180,13 @@ public:
                     if (method == QLatin1String("log.set_call")) call = argument;
                     const bool mutating = method.startsWith(QLatin1String("log.set_"))
                         || method == QLatin1String("gtty.transmit_text")
+                        || method.startsWith(QLatin1String("gtty.live_"))
                         || method == QLatin1String("main.abort");
                     QByteArray response = QByteArrayLiteral("<methodResponse><params><param><value>")
                         + (mutating ? QByteArrayLiteral("<nil/>") : result.toHtmlEscaped().toUtf8())
                         + QByteArrayLiteral("</value></param></params></methodResponse>");
                     if ((faultMacro && method == QLatin1String("gtty.transmit_text"))
+                        || (faultAbort && method == QLatin1String("main.abort"))
                         || (noClickInterface && method == QLatin1String("gtty.get_contest_clicks"))) {
                         response = QByteArrayLiteral("<methodResponse><fault><value><struct>"
                                                      "<member><name>faultString</name><value>failure</value></member>"
@@ -310,6 +315,9 @@ private slots:
     void cwKeyerDialogPersistsSerialDeviceAndOutputLine();
     void functionKeyMessagesAreManuallyConfigurable();
     void gttyClicksAndRunsMacros();
+    void gttyLiveInput();
+    void gttyUncertainSurvivesRestart();
+    void realGttyRpcInterop();
     void gttyClickMultipleExchangeFields();
     void gttyConditionalExchange_data();
     void gttyConditionalExchange();
@@ -415,6 +423,7 @@ private:
     AppearanceDialog *appearanceEditor(const QString &panelId);
     void enterQso(const QString &call, const QString &report, const QString &serial);
     void runWhenModalAppears(const std::function<void(QDialog *)> &action);
+    void connectMockGttyRadio();
 
     QTemporaryDir m_settingsDir;
     QTemporaryDir m_dataDir;
@@ -423,6 +432,16 @@ private:
     std::unique_ptr<SqliteRepository> m_repository;
     std::unique_ptr<MainWindow> m_window;
 };
+
+void MainWindowUiTest::connectMockGttyRadio()
+{
+    QSettings().setValue(QStringLiteral("radio/A/backend"), static_cast<int>(RadioBackendType::Mock));
+    m_window->findChild<QAction *>(QStringLiteral("reconnectRadioAAction"))->trigger();
+    auto *status = m_window->findChild<QLabel *>(QStringLiteral("radioStatus"));
+    QTRY_VERIFY(status->text().contains(QStringLiteral("Radio A: "))
+                && status->text().contains(QStringLiteral(" MHz ")));
+    m_window->findChild<QComboBox *>(QStringLiteral("modeSelectorA"))->setCurrentText(QStringLiteral("RTTY"));
+}
 
 void MainWindowUiTest::initTestCase()
 {
@@ -1763,11 +1782,14 @@ void MainWindowUiTest::gttyClicksAndRunsMacros()
     runWhenModalAppears([&](QDialog *dialog) {
         dialog->findChild<QCheckBox *>(QStringLiteral("gttyEnabled"))->setChecked(true);
         dialog->findChild<QSpinBox *>(QStringLiteral("gttyPort"))->setValue(server.serverPort());
+        auto *mode = dialog->findChild<QComboBox *>(QStringLiteral("gttyCatMode"));
+        mode->setCurrentIndex(mode->findData(QStringLiteral("PKTUSB")));
         dialog->accept();
     });
     m_window->findChild<QAction *>(QStringLiteral("configureGttyAction"))->trigger();
     auto *status = m_window->findChild<QLabel *>(QStringLiteral("gttyStatus"));
     QTRY_COMPARE(status->text(), QStringLiteral("GTTY: RX"));
+    connectMockGttyRadio();
     server.call = QStringLiteral("SP6ABC");
     server.exchange = QStringLiteral("123");
     QTest::qWait(1200);
@@ -1816,6 +1838,9 @@ void MainWindowUiTest::gttyClicksAndRunsMacros()
     QCOMPARE(server.requests.at(macroIndex - 1), QStringLiteral("modem.get_mode"));
     QCOMPARE(server.arguments.at(macroIndex), QStringLiteral("SP9MAN DE SP9TEST 001 001 001 001"));
     QTRY_VERIFY(m_window->statusBar()->currentMessage().contains(QStringLiteral("accepted")));
+    QTRY_VERIFY(!QSettings().value(QStringLiteral("gtty/txUncertain")).toBool());
+    QCOMPARE(m_window->findChild<QComboBox *>(QStringLiteral("modeSelectorA"))->currentText(),
+             QStringLiteral("RTTY"));
 
     server.holdMode = true;
     m_window->findChild<QPushButton *>(QStringLiteral("functionKey2"))->click();
@@ -1852,18 +1877,185 @@ void MainWindowUiTest::gttyClicksAndRunsMacros()
     server.releaseMacro();
     QTRY_COMPARE(server.requests.count(QStringLiteral("main.abort")), abortCount + 1);
     QTRY_VERIFY(m_window->statusBar()->currentMessage().contains(QStringLiteral("abort requested")));
+    QTRY_VERIFY(!QSettings().value(QStringLiteral("gtty/txUncertain")).toBool());
     server.faultMacro = true;
     m_window->findChild<QPushButton *>(QStringLiteral("functionKey1"))->click();
     QTRY_VERIFY(message().contains(QStringLiteral("XML-RPC fault")));
+    QVERIFY(QSettings().value(QStringLiteral("gtty/txUncertain")).toBool());
+    const int afterFault = server.requests.count(QStringLiteral("gtty.transmit_text"));
     server.faultMacro = false;
+    QTRY_VERIFY(m_window->statusBar()->currentMessage().contains(QStringLiteral("abort requested")));
+    QTRY_VERIFY(!m_window->findChild<GttyClient *>()->busy());
+    m_window->findChild<QPushButton *>(QStringLiteral("functionKey1"))->click();
+    QVERIFY2(message().contains(QStringLiteral("uncertain")), qPrintable(message()));
+    QCOMPARE(server.requests.count(QStringLiteral("gtty.transmit_text")), afterFault);
     m_window->findChild<QAction *>(QStringLiteral("abortGttyAction"))->trigger();
     QTRY_VERIFY(server.requests.contains(QStringLiteral("main.abort")));
+    QTRY_VERIFY(m_window->statusBar()->currentMessage().contains(QStringLiteral("abort requested")));
+    QTRY_VERIFY(!m_window->findChild<GttyClient *>()->busy());
+    runWhenModalAppears([](QDialog *dialog) {
+        auto *warning = qobject_cast<QMessageBox *>(dialog);
+        QVERIFY(warning);
+        warning->button(QMessageBox::Yes)->click();
+    });
+    m_window->findChild<QAction *>(QStringLiteral("clearGttyUncertaintyAction"))->trigger();
+    QVERIFY(!QSettings().value(QStringLiteral("gtty/txUncertain")).toBool());
+    m_window->findChild<QPushButton *>(QStringLiteral("functionKey1"))->click();
+    QVERIFY(message().contains(QStringLiteral("Restart GTTY")));
+    QCOMPARE(server.requests.count(QStringLiteral("gtty.transmit_text")), afterFault);
+    server.session = QStringLiteral("c3");
+    server.clicks.clear();
+    QTRY_VERIFY(message().contains(QStringLiteral("events were lost")));
+    m_window->findChild<QPushButton *>(QStringLiteral("functionKey2"))->click();
+    QTRY_COMPARE(server.requests.count(QStringLiteral("gtty.transmit_text")), afterFault + 1);
+    QTRY_VERIFY(!QSettings().value(QStringLiteral("gtty/txUncertain")).toBool());
     server.noClickInterface = true;
     QTRY_COMPARE(status->text(), QStringLiteral("GTTY: click interface unavailable"));
     server.click(QStringLiteral("call"), QStringLiteral("SP8OLD"));
     server.noClickInterface = false;
     QTRY_COMPARE(status->text(), QStringLiteral("GTTY: RX"));
     QCOMPARE(callEdit()->text(), QStringLiteral("SP9MAN"));
+}
+
+void MainWindowUiTest::gttyLiveInput()
+{
+    FakeGtty server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    auto *selector = m_window->findChild<QComboBox *>(QStringLiteral("contestSelector"));
+    selector->setCurrentIndex(selector->findText(QStringLiteral("Worked All Europe DX Contest (RTTY)")));
+    runWhenModalAppears([&](QDialog *dialog) {
+        dialog->findChild<QCheckBox *>(QStringLiteral("gttyEnabled"))->setChecked(true);
+        dialog->findChild<QSpinBox *>(QStringLiteral("gttyPort"))->setValue(server.serverPort());
+        auto *mode = dialog->findChild<QComboBox *>(QStringLiteral("gttyCatMode"));
+        mode->setCurrentIndex(mode->findData(QStringLiteral("PKTUSB")));
+        dialog->accept();
+    });
+    m_window->findChild<QAction *>(QStringLiteral("configureGttyAction"))->trigger();
+    QTRY_COMPARE(m_window->findChild<QLabel *>(QStringLiteral("gttyStatus"))->text(), QStringLiteral("GTTY: RX"));
+    m_window->findChild<QAction *>(QStringLiteral("cwInputAction"))->trigger();
+    auto *input = m_window->findChild<QLineEdit *>(QStringLiteral("cwMessageInput"));
+    QVERIFY(input);
+    QTest::keyClicks(input, "X");
+    QVERIFY(input->text().isEmpty());
+    QVERIFY(!server.requests.contains(QStringLiteral("gtty.live_start")));
+    connectMockGttyRadio();
+    QTest::keyClicks(input, "CQ");
+    QTRY_VERIFY(server.requests.contains(QStringLiteral("gtty.live_start")));
+    callEdit()->setText(QStringLiteral("14200"));
+    QTest::keyClick(callEdit(), Qt::Key_Return);
+    QVERIFY(message().contains(QStringLiteral("CAT tuning is blocked")));
+    QCOMPARE(callEdit()->text(), QStringLiteral("14200"));
+    callEdit()->clear();
+    input->setFocus();
+    QTest::keyClicks(input, " TEST");
+    QTRY_VERIFY(server.requests.contains(QStringLiteral("gtty.live_append")));
+    QTest::keyClick(input, Qt::Key_Return);
+    QTRY_VERIFY(server.requests.contains(QStringLiteral("gtty.live_end")));
+    QString sent;
+    for (int i = 0; i < server.requests.size(); ++i) {
+        if (server.requests.at(i) == QLatin1String("gtty.live_start")
+            || server.requests.at(i) == QLatin1String("gtty.live_append"))
+            sent += server.arguments.at(i);
+    }
+    QCOMPARE(sent, QStringLiteral("CQ TEST"));
+    QVERIFY(!server.requests.contains(QStringLiteral("gtty.transmit_text")));
+    QTRY_VERIFY(input->text().isEmpty());
+    QTRY_VERIFY(!QSettings().value(QStringLiteral("gtty/txUncertain")).toBool());
+    server.faultAbort = true;
+    m_window->findChild<QAction *>(QStringLiteral("abortGttyAction"))->trigger();
+    QTRY_VERIFY(message().contains(QStringLiteral("abort failed")));
+    QVERIFY(QSettings().value(QStringLiteral("gtty/txUncertain")).toBool());
+    m_window->findChild<QPushButton *>(QStringLiteral("functionKey2"))->click();
+    QVERIFY(message().contains(QStringLiteral("uncertain")));
+    QVERIFY(!server.requests.contains(QStringLiteral("gtty.transmit_text")));
+}
+
+void MainWindowUiTest::gttyUncertainSurvivesRestart()
+{
+    FakeGtty server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    QSettings settings;
+    settings.setValue(QStringLiteral("gtty/enabled"), true);
+    settings.setValue(QStringLiteral("gtty/host"), QStringLiteral("127.0.0.1"));
+    settings.setValue(QStringLiteral("gtty/port"), server.serverPort());
+    settings.setValue(QStringLiteral("gtty/catMode"), QStringLiteral("RTTY"));
+    settings.setValue(QStringLiteral("gtty/txUncertain"), true);
+    settings.setValue(QStringLiteral("gtty/lastTxSession"), server.session);
+    settings.sync();
+    m_window.reset();
+    m_window = std::make_unique<MainWindow>(*m_repository);
+    m_window->show();
+    auto *selector = m_window->findChild<QComboBox *>(QStringLiteral("contestSelector"));
+    selector->setCurrentIndex(selector->findText(QStringLiteral("Worked All Europe DX Contest (RTTY)")));
+    QTRY_COMPARE(m_window->findChild<QLabel *>(QStringLiteral("gttyStatus"))->text(), QStringLiteral("GTTY: RX"));
+    m_window->findChild<QPushButton *>(QStringLiteral("functionKey1"))->click();
+    QVERIFY(message().contains(QStringLiteral("uncertain")));
+    QVERIFY(!server.requests.contains(QStringLiteral("gtty.transmit_text")));
+    runWhenModalAppears([](QDialog *dialog) {
+        auto *warning = qobject_cast<QMessageBox *>(dialog);
+        QVERIFY(warning);
+        warning->button(QMessageBox::Yes)->click();
+    });
+    m_window->findChild<QAction *>(QStringLiteral("clearGttyUncertaintyAction"))->trigger();
+    m_window->findChild<QPushButton *>(QStringLiteral("functionKey1"))->click();
+    QVERIFY(message().contains(QStringLiteral("Restart GTTY")));
+    QVERIFY(!server.requests.contains(QStringLiteral("gtty.transmit_text")));
+}
+
+void MainWindowUiTest::realGttyRpcInterop()
+{
+    const QString executable = qEnvironmentVariable("GTTY_FLDIGI_TEST_SERVER");
+    if (executable.isEmpty()) QSKIP("Set GTTY_FLDIGI_TEST_SERVER to the GTTY test_fldigi_rpc executable.");
+    QTcpServer reserve;
+    QVERIFY(reserve.listen(QHostAddress::LocalHost));
+    const quint16 port = reserve.serverPort();
+    reserve.close();
+    QProcess server;
+    server.start(executable, {QStringLiteral("--interop-server"), QString::number(port)});
+    QVERIFY2(server.waitForStarted(), qPrintable(server.errorString()));
+    QVERIFY2(server.waitForReadyRead(5000), qPrintable(server.errorString()));
+    QVERIFY(server.readAllStandardOutput().contains("READY"));
+
+    auto *selector = m_window->findChild<QComboBox *>(QStringLiteral("contestSelector"));
+    selector->setCurrentIndex(selector->findText(QStringLiteral("Worked All Europe DX Contest (RTTY)")));
+    runWhenModalAppears([&](QDialog *dialog) {
+        dialog->findChild<QCheckBox *>(QStringLiteral("gttyEnabled"))->setChecked(true);
+        dialog->findChild<QSpinBox *>(QStringLiteral("gttyPort"))->setValue(port);
+        auto *mode = dialog->findChild<QComboBox *>(QStringLiteral("gttyCatMode"));
+        mode->setCurrentIndex(mode->findData(QStringLiteral("RTTY")));
+        dialog->accept();
+    });
+    m_window->findChild<QAction *>(QStringLiteral("configureGttyAction"))->trigger();
+    QTRY_COMPARE(m_window->findChild<QLabel *>(QStringLiteral("gttyStatus"))->text(), QStringLiteral("GTTY: RX"));
+    connectMockGttyRadio();
+    m_window->findChild<QAction *>(QStringLiteral("cwInputAction"))->trigger();
+    auto *input = m_window->findChild<QLineEdit *>(QStringLiteral("cwMessageInput"));
+    QTest::keyClicks(input, "CQ");
+    QTRY_VERIFY(QSettings().value(QStringLiteral("gtty/txUncertain")).toBool());
+    QTest::keyClicks(input, " TEST");
+    QTest::keyClick(input, Qt::Key_Return);
+    QTRY_VERIFY(m_window->statusBar()->currentMessage().contains(QStringLiteral("finishing the live message")));
+    QTRY_VERIFY(!QSettings().value(QStringLiteral("gtty/txUncertain")).toBool());
+    QSettings().setValue(QStringLiteral("cw/functionKeys/F2/text"), QStringLiteral("DE {MYCALL} TEST"));
+    m_window->findChild<QPushButton *>(QStringLiteral("functionKey2"))->click();
+    QTRY_VERIFY(m_window->statusBar()->currentMessage().contains(QStringLiteral("GTTY accepted F2")));
+    QTRY_VERIFY(!QSettings().value(QStringLiteral("gtty/txUncertain")).toBool());
+    GttyClient client;
+    client.setEndpoint(QUrl(QStringLiteral("http://127.0.0.1:%1").arg(port)));
+    bool completed = false;
+    QString received;
+    QString error;
+    QVERIFY(client.call(QStringLiteral("test.received_text"), {}, [&](const QVariant &value, const QString &failure) {
+        received = value.toString();
+        error = failure;
+        completed = true;
+    }));
+    QTRY_VERIFY(completed);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(received, QStringLiteral("CQ TESTDE SP9TEST TEST"));
+    server.terminate();
+    QVERIFY(server.waitForFinished(5000));
+    QCOMPARE(server.exitCode(), 0);
 }
 
 void MainWindowUiTest::gttyClickMultipleExchangeFields()
@@ -1897,6 +2089,8 @@ void MainWindowUiTest::gttyClickMultipleExchangeFields()
     runWhenModalAppears([&](QDialog *dialog) {
         dialog->findChild<QCheckBox *>(QStringLiteral("gttyEnabled"))->setChecked(true);
         dialog->findChild<QSpinBox *>(QStringLiteral("gttyPort"))->setValue(server.serverPort());
+        auto *mode = dialog->findChild<QComboBox *>(QStringLiteral("gttyCatMode"));
+        mode->setCurrentIndex(mode->findData(QStringLiteral("RTTY")));
         dialog->accept();
     });
     m_window->findChild<QAction *>(QStringLiteral("configureGttyAction"))->trigger();
@@ -1962,11 +2156,14 @@ void MainWindowUiTest::gttyConditionalExchange()
     runWhenModalAppears([&](QDialog *dialog) {
         dialog->findChild<QCheckBox *>(QStringLiteral("gttyEnabled"))->setChecked(true);
         dialog->findChild<QSpinBox *>(QStringLiteral("gttyPort"))->setValue(server.serverPort());
+        auto *mode = dialog->findChild<QComboBox *>(QStringLiteral("gttyCatMode"));
+        mode->setCurrentIndex(mode->findData(QStringLiteral("RTTY")));
         dialog->accept();
     });
     m_window->findChild<QAction *>(QStringLiteral("configureGttyAction"))->trigger();
     QTRY_COMPARE(m_window->findChild<QLabel *>(QStringLiteral("gttyStatus"))->text(),
                  QStringLiteral("GTTY: RX"));
+    connectMockGttyRadio();
     m_window->findChild<QPushButton *>(QStringLiteral("functionKey2"))->click();
     if (!withCty) {
         QVERIFY(message().contains(QStringLiteral("CTY")));
