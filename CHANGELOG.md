@@ -5,6 +5,12 @@ functionality present at that tag; it is not a complete pre-0.2.0 history.
 
 ## [Unreleased]
 
+## 0.2.4 - 2027-01-01
+
+- Integracja z GTTY. Logger controlkuje CAT, wysyla tekst do gtty ktore odpowiada za tx i rx rtty (66f015a)
+
+Linux packages use the distribution's Hamlib. Ubuntu 24.04 and Debian 13 may provide versions with a use-after-free; install Hamlib 4.6.3 or newer, or a distribution-patched version.
+
 ## 0.2.3 - 2026-12-31
 
 - porawka walidacji cty przy tworzeniu logu (88e293e)

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(ContestLogger
-    VERSION 0.2.3
+    VERSION 0.2.4
     DESCRIPTION "Cross-platform amateur radio contest logger"
     LANGUAGES CXX
 )
