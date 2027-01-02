@@ -422,7 +422,7 @@ QNetworkRequest supportDataRequest(const QUrl &url)
 {
     QNetworkRequest request(url);
     request.setHeader(QNetworkRequest::UserAgentHeader,
-                      QStringLiteral("ContestLogger/0.1"));
+                      QStringLiteral("LnxLog/0.1"));
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
     return request;
@@ -2252,7 +2252,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
     m_networkLastContactUtc = QDateTime::fromString(
         QSettings().value(QStringLiteral("network/client/lastContactUtc"))
             .toString(), Qt::ISODateWithMs).toUTC();
-    setWindowTitle(tr("Contest Logger"));
+    setWindowTitle(tr("LnxLog"));
     resize(1600, 960);
     setDockNestingEnabled(true);
     setDockOptions(QMainWindow::AnimatedDocks | QMainWindow::AllowNestedDocks
@@ -2411,7 +2411,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
             translator->setObjectName(QStringLiteral("uiTranslator"));
         }
         if (language == QLatin1String("pl") && translator->isEmpty()
-            && !translator->load(QStringLiteral(":/i18n/contest_logger_pl.qm"))) {
+            && !translator->load(QStringLiteral(":/i18n/lnxlog_pl.qm"))) {
             QMessageBox::critical(this, tr("Language settings error"),
                                  tr("The Polish translation catalog could not be loaded."));
             englishAction->setChecked(true);
@@ -3989,7 +3989,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
     connect(userGuideAction, &QAction::triggered, this, [this] {
         auto *dialog = new QDialog(this);
         dialog->setAttribute(Qt::WA_DeleteOnClose);
-        dialog->setWindowTitle(tr("Contest Logger Documentation"));
+        dialog->setWindowTitle(tr("LnxLog Documentation"));
         dialog->resize(1100, 750);
         auto *layout = new QGridLayout(dialog);
         auto *documents = new QListWidget(dialog);
@@ -4041,15 +4041,15 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
         layout->addWidget(buttons, 1, 0, 1, 2);
         dialog->show();
     });
-    auto *aboutAction = helpMenu->addAction(tr("&About Contest Logger"));
+    auto *aboutAction = helpMenu->addAction(tr("&About LnxLog"));
     aboutAction->setObjectName(QStringLiteral("aboutAction"));
     connect(aboutAction, &QAction::triggered, this, [this] {
         QMessageBox dialog(this);
-        dialog.setWindowTitle(tr("About Contest Logger"));
-        dialog.setText(tr("Contest Logger"));
+        dialog.setWindowTitle(tr("About LnxLog"));
+        dialog.setText(tr("LnxLog"));
         dialog.setInformativeText(
             tr("Version: %1\nBuild: %2\nAuthor: %3")
-                .arg(QStringLiteral(CONTEST_LOGGER_VERSION),
+                .arg(QStringLiteral(LNXLOG_VERSION),
                      QStringLiteral(__DATE__ " " __TIME__),
                      QStringLiteral("Marcin SP6MI")));
         dialog.exec();
@@ -4147,7 +4147,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
         contestMenu->setTitle(tr("&Contest"));
         operatingMenu->setTitle(tr("O&perating"));
         helpMenu->setTitle(tr("&Help"));
-        aboutAction->setText(tr("&About Contest Logger"));
+        aboutAction->setText(tr("&About LnxLog"));
         radioMenu->setTitle(tr("&Radio"));
         settingsMenu->setTitle(tr("Op&tions"));
         onlineScoreAction->setText(tr("Online scoreboard settings..."));
@@ -5394,7 +5394,7 @@ void MainWindow::sendOnlineScoreSnapshot()
         setOnlineScoreStatus(error, 60);
         return;
     }
-    const QByteArray xml = OnlineScoreboard::toXml(*snapshot, QStringLiteral(CONTEST_LOGGER_VERSION));
+    const QByteArray xml = OnlineScoreboard::toXml(*snapshot, QStringLiteral(LNXLOG_VERSION));
     if (!m_onlineScorePublisher->send(xml, m_onlineScoreUsername, m_onlineScorePassword, &error)) {
         setOnlineScoreStatus(error, 60);
         return;
@@ -8797,8 +8797,8 @@ void MainWindow::exportCurrentLog(LogExportFormat format)
     const ContestDefinition *definitionPtr =
         exportDefinition.has_value() ? &*exportDefinition : nullptr;
     LogExportOptions options;
-    options.createdBy = QStringLiteral("Contest Logger %1")
-                            .arg(QStringLiteral(CONTEST_LOGGER_VERSION));
+    options.createdBy = QStringLiteral("LnxLog %1")
+                            .arg(QStringLiteral(LNXLOG_VERSION));
     options.multiplierResolver = multiplierResolver();
     if (definitionPtr != nullptr) {
         options.claimedScore =
@@ -8813,7 +8813,7 @@ void MainWindow::exportCurrentLog(LogExportFormat format)
             QMessageBox::Information, tr("Export Cabrillo"),
             tr("Automatic upload to Super Check Partial is not available in this version. "
                "You can prepare a Cabrillo file for manual submission. "
-               "Contest Logger will not send any data to SCP."),
+               "LnxLog will not send any data to SCP."),
             QMessageBox::Ok | QMessageBox::Cancel, this);
         auto *submissionOption = new QCheckBox(
             tr("Prepare for manual submission to Super Check Partial"),
@@ -8863,7 +8863,7 @@ void MainWindow::exportCurrentLog(LogExportFormat format)
             + tr("To submit this file, attach the .log directly to an email to "
                  "logs@supercheckpartial.com. Do not zip it.")
             + QLatin1Char('\n')
-            + tr("No data has been transmitted by Contest Logger.");
+            + tr("No data has been transmitted by LnxLog.");
         QMessageBox::information(
             this, tr("Manual SCP submission"),
             instructions);
@@ -8876,7 +8876,7 @@ void MainWindow::backupDatabase()
 {
     const QString path = QFileDialog::getSaveFileName(
         this, tr("Back up SQLite database"),
-        QStringLiteral("contest-logger-backup-%1.sqlite")
+        QStringLiteral("lnxlog-backup-%1.sqlite")
             .arg(QDate::currentDate().toString(QStringLiteral("yyyy-MM-dd"))),
         tr("SQLite database (*.sqlite *.db)"));
     if (path.isEmpty()) {
@@ -11638,7 +11638,7 @@ void MainWindow::loadSupportData()
         }
     }
     bool masterPathsPruned = false;
-    // Paths saved by older versions pointed into the nested ContestLogger/ContestLogger directory.
+    // Paths saved by older versions pointed into a nested application data directory.
     for (QString &path : masterPaths) {
         if (!QFileInfo::exists(path)) {
             const QString relocated = QDir(applicationDataDirectory())

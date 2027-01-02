@@ -83,7 +83,7 @@ bool verifyLoggerDatabase(QSqlDatabase &database, QString *error)
     if (!schema.exec(QStringLiteral(
             "SELECT COALESCE(MAX(version), 0) FROM schema_migrations"))
         || !schema.next()) {
-        setError(error, QStringLiteral("File is not a Contest Logger database: %1")
+        setError(error, QStringLiteral("File is not a LnxLog database: %1")
                             .arg(queryError(schema)));
         return false;
     }

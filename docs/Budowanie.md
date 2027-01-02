@@ -113,7 +113,7 @@ i przykładowe definicje zawodów YAML. Biblioteki wykonawcze Qt, SQLite
 i yaml-cpp należy zainstalować za pomocą menedżera pakietów systemu.
 
 Kompilacja katalogu tłumaczeń używa komponentu Qt LinguistTools (Linguist/lrelease).
-Wersja aplikacji widoczna w oknie **Help > About Contest Logger** pochodzi z
+Wersja aplikacji widoczna w oknie **Help > About LnxLog** pochodzi z
 pola `VERSION` w deklaracji `project()` w `CMakeLists.txt`. Okno pokazuje
 również datę i godzinę kompilacji oraz autora.
 
@@ -137,7 +137,7 @@ w tym zgodność znaczników `%1`, `%2` itd.
 
 Instrukcja, plan wyglądu i powiązane listy funkcji/TODO są osadzone
 w zasobach aplikacji, więc Pomoc działa bez drzewa źródeł. Instalacja CMake
-dołącza również pliki do `share/doc/contest-logger/`, w tym
+dołącza również pliki do `share/doc/lnxlog/`, w tym
 `docs/Plan_implementacji.md`. Nie zawiera ustawień użytkownika
 `ui/appearance/` ani jego logów.
 
@@ -196,22 +196,22 @@ budowania dla każdej dystrybucji.
 ```sh
 # Debian / Ubuntu: instaluje kompilator, CMake, Qt 6, yaml-cpp, Hamlib i narzędzia DEB.
 bash tools/package-linux.sh --install-deps
-sudo apt install ./packages/deb/contest-logger_*.deb
+sudo apt install ./packages/deb/lnxlog_*.deb
 
 # Fedora: instaluje odpowiednie zależności budowania i narzędzia RPM.
 bash tools/package-linux.sh --install-deps
-sudo dnf install ./packages/rpm/contest-logger-*.rpm
+sudo dnf install ./packages/rpm/lnxlog-*.rpm
 
 # Slackware: najpierw zainstaluj opisane niżej zależności.
 bash tools/package-linux.sh
-sudo upgradepkg --install-new ./packages/slackware/contest-logger-*.txz
+sudo upgradepkg --install-new ./packages/slackware/lnxlog-*.txz
 ```
 
 Jeśli katalog wyjściowy zawiera kilka wersji, wybierz jedną nazwę pakietu.
 APT i DNF pobierają zależności bibliotek z włączonych repozytoriów. Pakiety
 wymagają także wtyczki SQLite dla Qt oraz wtyczek GUI/platformy, ładowanych
 dynamicznie i niewykrywanych przez skanery zależności ELF. Pakiet zawiera
-programy `contest_logger` i `contest_logger_server`, przykładowe definicje
+programy `lnxlog` i `lnxlog_server`, przykładowe definicje
 zawodów, wpis menu aplikacji (KDE/GNOME), dokumentację i licencję.
 Nie uruchamia automatycznie usługi, nie
 tworzy użytkownika systemowego i nie zawiera ustawień ani logów użytkownika.
@@ -252,7 +252,7 @@ Qt 5 dołączone do Slackware 15.0 nie spełnia wymagania Qt 6. Opcja
 Pakiet Slackware zawiera `install/slack-desc` oraz informacyjną listę
 `install/slack-required`. Polecenia `installpkg` i `upgradepkg` nie rozwiązują
 automatycznie zależności z tej listy; trzeba je zainstalować przed
-Contest Logger. Opcja `--install-deps` celowo kończy działanie w Slackware,
+LnxLog. Opcja `--install-deps` celowo kończy działanie w Slackware,
 zamiast sugerować, że zależności można rozwiązać automatycznie.
 
 ## Budowanie i pakowanie w Windows
@@ -408,10 +408,10 @@ Polecenie **File > Back up database...** tworzy i sprawdza spójny zrzut online.
 Aplikacja tworzy również jedną zweryfikowaną kopię automatyczną dziennie,
 zachowując 30 ostatnich kopii w katalogu danych Qt, w podkatalogu `backups/`.
 
-Aby odtworzyć kopię, zamknij Contest Logger i uruchom:
+Aby odtworzyć kopię, zamknij LnxLog i uruchom:
 
 ```text
-contest_logger --restore-backup <ścieżka-do-kopii.sqlite>
+lnxlog --restore-backup <ścieżka-do-kopii.sqlite>
 ```
 
 Aplikacja sprawdza integralność SQLite i schemat loggera przed zastąpieniem
@@ -421,7 +421,7 @@ instancja loggera. Po komunikacie o powodzeniu uruchom aplikację ponownie.
 
 ## Obsługa centralnego serwera synchronizacji
 
-Pakiet zawiera `contest_logger_server`, ale nie tworzy usługi ani konta
+Pakiet zawiera `lnxlog_server`, ale nie tworzy usługi ani konta
 systemowego. Serwer korzysta z osobnego pliku `central-log.sqlite` w katalogu
 `--data-dir`; interfejsowy Host i serwer CLI mogą mieć różne domyślne katalogi
 danych. Nie używaj lokalnego polecenia odtwarzania aplikacji do bazy serwera.
@@ -429,8 +429,8 @@ danych. Nie używaj lokalnego polecenia odtwarzania aplikacji do bazy serwera.
 Gdy serwer jest zatrzymany, odtwórz zweryfikowaną kopię centralną:
 
 ```sh
-contest_logger_server --restore-backup <kopia.sqlite> --data-dir <katalog-danych-serwera>
-contest_logger_server --check --data-dir <katalog-danych-serwera>
+lnxlog_server --restore-backup <kopia.sqlite> --data-dir <katalog-danych-serwera>
+lnxlog_server --check --data-dir <katalog-danych-serwera>
 ```
 
 Serwer zachowuje poprzednią bazę przed instalacją kopii. Automatyczne kopie

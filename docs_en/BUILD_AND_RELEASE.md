@@ -136,7 +136,7 @@ and other placeholder consistency.
 
 The user guide, appearance plan, and related feature/TODO lists are embedded
 in application resources, so Help works without a source tree. CMake installation
-also adds files to `share/doc/contest-logger/`, including
+also adds files to `share/doc/lnxlog/`, including
 `docs/APPEARANCE_IMPLEMENTATION_PLAN.md`. It does not include user settings
 under `ui/appearance/` or their logs.
 
@@ -193,22 +193,22 @@ for each distribution.
 ```sh
 # Debian / Ubuntu: installs compiler, CMake, Qt 6, yaml-cpp, Hamlib, and DEB tools.
 bash tools/package-linux.sh --install-deps
-sudo apt install ./packages/deb/contest-logger_*.deb
+sudo apt install ./packages/deb/lnxlog_*.deb
 
 # Fedora: installs the appropriate build dependencies and RPM tools.
 bash tools/package-linux.sh --install-deps
-sudo dnf install ./packages/rpm/contest-logger-*.rpm
+sudo dnf install ./packages/rpm/lnxlog-*.rpm
 
 # Slackware: install the dependencies described below first.
 bash tools/package-linux.sh
-sudo upgradepkg --install-new ./packages/slackware/contest-logger-*.txz
+sudo upgradepkg --install-new ./packages/slackware/lnxlog-*.txz
 ```
 
 If the output directory contains several versions, select one package filename.
 APT and DNF obtain library dependencies from enabled repositories. Packages
 also require the Qt SQLite plugin and GUI/platform plugins, which are loaded
 dynamically and are not detected by ELF dependency scanners. The package
-contains `contest_logger` and `contest_logger_server`, example contest
+contains `lnxlog` and `lnxlog_server`, example contest
 definitions, the application menu entry (KDE/GNOME), documentation, and the
 license. It does not automatically start a service, create a system user, or
 include user settings or logs.
@@ -247,7 +247,7 @@ requirement. `--no-hamlib` removes the Hamlib dependency.
 The Slackware package contains `install/slack-desc` and an informational
 `install/slack-required` list. The `installpkg` and `upgradepkg` commands do
 not resolve dependencies from that list automatically; they must be installed
-before Contest Logger. `--install-deps` intentionally stops on Slackware
+before LnxLog. `--install-deps` intentionally stops on Slackware
 instead of suggesting that dependencies can be resolved automatically.
 
 ## Building and packaging on Windows
@@ -400,10 +400,10 @@ error.
 snapshot. The application also creates one verified automatic copy per day,
 retaining the latest 30 copies in the Qt data directory under `backups/`.
 
-To restore a copy, close Contest Logger and run:
+To restore a copy, close LnxLog and run:
 
 ```text
-contest_logger --restore-backup <path-to-backup.sqlite>
+lnxlog --restore-backup <path-to-backup.sqlite>
 ```
 
 The application verifies SQLite integrity and the logger schema before replacing
@@ -414,7 +414,7 @@ application.
 
 ## Central synchronization server operation
 
-The package includes `contest_logger_server`, but does not create a service or
+The package includes `lnxlog_server`, but does not create a service or
 system account. The server uses a separate `central-log.sqlite` file in
 `--data-dir`; the GUI Host and CLI server may have different default data
 directories. Do not use the application's local restore command for the server
@@ -423,8 +423,8 @@ database.
 When the server is stopped, restore a verified central copy:
 
 ```sh
-contest_logger_server --restore-backup <backup.sqlite> --data-dir <server-data-directory>
-contest_logger_server --check --data-dir <server-data-directory>
+lnxlog_server --restore-backup <backup.sqlite> --data-dir <server-data-directory>
+lnxlog_server --check --data-dir <server-data-directory>
 ```
 
 The server preserves the previous database before installing a copy. Automatic

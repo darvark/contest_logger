@@ -367,7 +367,7 @@ bool CentralRepository::initialize(const QString &dataDirectory, QString *error)
         return false;
     }
 
-    m_connectionName = QStringLiteral("contest-logger-central-%1")
+    m_connectionName = QStringLiteral("lnxlog-central-%1")
         .arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
     m_database = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), m_connectionName);
     m_database.setDatabaseName(m_databasePath);

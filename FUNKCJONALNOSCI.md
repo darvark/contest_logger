@@ -1,6 +1,6 @@
 # Funkcjonalności programu
 
-Spis funkcji dostępnych w obecnej wersji Contest Logger. Funkcje wymagające fizycznego radia lub zewnętrznego kontrolera nie są tu traktowane jako zweryfikowane sprzętowo. Ograniczenia i prace do wykonania są zebrane w [TODO.md](TODO.md).
+Spis funkcji dostępnych w obecnej wersji LnxLog. Funkcje wymagające fizycznego radia lub zewnętrznego kontrolera nie są tu traktowane jako zweryfikowane sprzętowo. Ograniczenia i prace do wykonania są zebrane w [TODO.md](TODO.md).
 
 English version: [Program features](FEATURES.md).
 
@@ -71,7 +71,7 @@ English version: [Program features](FEATURES.md).
 
 ## Synchronizacja sieciowa i status stacji
 
-- Domyślna praca lokalna; **Opcje → Praca w sieci...** pozwala wybrać rolę serwer/klient i nazwę stacji. Serwer GUI udostępnia tylko aktualnie otwarty log, używając jego bazy SQLite, bez osobnego logu centralnego. Zmiana otwartego logu zatrzymuje pracę sieciową. Oddzielny serwer headless `contest_logger_server` pozostaje narzędziem legacy.
+- Domyślna praca lokalna; **Opcje → Praca w sieci...** pozwala wybrać rolę serwer/klient i nazwę stacji. Serwer GUI udostępnia tylko aktualnie otwarty log, używając jego bazy SQLite, bez osobnego logu centralnego. Zmiana otwartego logu zatrzymuje pracę sieciową. Oddzielny serwer headless `lnxlog_server` pozostaje narzędziem legacy.
 - Bieżące połączenie GUI Client/Host i serwera CLI używa trusted TCP bez TLS i uwierzytelniania klientów. Wszystkie osiągalne stacje mają odczyt i zapis; bezpieczeństwo zależy wyłącznie od zaufanej sieci LAN/VPN i firewall. Nie wystawiać serwera do Internetu.
 - Kod zachowuje wewnętrzną ścieżkę TLS/tokenów, magazyn sekretów i role `read`/`write`/`admin`, ale nie są one dostępne w bieżącej konfiguracji GUI ani CLI i nie opisują aktualnego trybu wdrożeniowego.
 - Trwały outbox, idempotentny replay, synchronizacja przyrostowa, snapshot, retencja zdarzeń i powiadomienia push z pollingiem awaryjnym.

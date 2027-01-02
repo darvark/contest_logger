@@ -24,7 +24,7 @@ class PrepareReleaseTest(unittest.TestCase):
         self.git("config", "user.email", "test@example.invalid")
         self.git("config", "user.name", "Test")
         (self.repo / "CMakeLists.txt").write_text(
-            "project(ContestLogger\n    VERSION 0.2.0\n    LANGUAGES CXX\n)\n",
+            "project(LnxLog\n    VERSION 0.2.0\n    LANGUAGES CXX\n)\n",
             encoding="utf-8",
         )
         (self.repo / "CHANGELOG.md").write_text("# Changelog\n\nExisting history.\n")

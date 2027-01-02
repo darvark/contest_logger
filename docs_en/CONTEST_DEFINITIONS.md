@@ -4,7 +4,7 @@ A contest definition is a YAML file that describes bands, modes, exchanges, and 
 
 To import a custom definition, use the application's File menu, then the contest-definition import option (files `*.yaml`, `*.yml`). The file is validated; errors include the path to the invalid setting (for example, `contest.exchange.sent[1].type`).
 
-On first launch, the application creates a `contests` subdirectory in the application data directory and saves missing built-in definitions there. The default path is `~/.local/share/ContestLogger/contests/` on Linux or `%APPDATA%\ContestLogger\contests\` on Windows. You may place your own `.yaml` and `.yml` files there; they are read at startup and when a new log window is opened. Existing files are not overwritten at startup.
+On first launch, the application creates a `contests` subdirectory in the application data directory and saves missing built-in definitions there. The default path is `~/.local/share/LnxLog/contests/` on Linux or `%APPDATA%\LnxLog\contests\` on Windows. You may place your own `.yaml` and `.yml` files there; they are read at startup and when a new log window is opened. Existing files are not overwritten at startup.
 Import from the **Contest** menu or **New log** window also saves the YAML file in this directory. Every definition in the directory must have a unique `id`.
 
 Create a new log with **File > New log...** (Ctrl+N): select a contest from the list of installed definitions (or use **Import YAML...**), set the station callsign and operators, club, start date, log name, Cabrillo categories, and sent exchange. Bands and modes in the categories come from the definition (`bands`, `modes`).

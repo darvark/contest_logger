@@ -198,7 +198,7 @@ QByteArray OnlineScoreboard::toXml(const OnlineScoreSnapshot &snapshot,
     if (!snapshot.club.isEmpty()) {
         writer.writeTextElement(QStringLiteral("club"), snapshot.club);
     }
-    writer.writeTextElement(QStringLiteral("soft"), QStringLiteral("Contest Logger"));
+    writer.writeTextElement(QStringLiteral("soft"), QStringLiteral("LnxLog"));
     writer.writeTextElement(QStringLiteral("version"), version);
     if (snapshot.grid.size() == 4 || snapshot.grid.size() == 6) {
         writer.writeStartElement(QStringLiteral("qth"));

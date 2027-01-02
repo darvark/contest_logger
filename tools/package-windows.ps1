@@ -90,7 +90,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "Installation failed with exit code $LASTEXITCODE."
 }
 
-$executable = Join-Path $packagePath "bin\contest_logger.exe"
+$executable = Join-Path $packagePath "bin\lnxlog.exe"
 & (Join-Path $qtBin "windeployqt.exe") --release --compiler-runtime $executable
 if ($LASTEXITCODE -ne 0) {
     throw "windeployqt failed with exit code $LASTEXITCODE."
@@ -103,7 +103,7 @@ if (-not $packagedHamlibDll) {
     throw "The installed application package does not contain a Hamlib runtime DLL."
 }
 
-$archive = Join-Path $repoRoot "ContestLogger-windows-x64-hamlib.zip"
+$archive = Join-Path $repoRoot "LnxLog-windows-x64-hamlib.zip"
 if (Test-Path $archive) {
     throw "Package archive already exists; move or remove it first: $archive"
 }

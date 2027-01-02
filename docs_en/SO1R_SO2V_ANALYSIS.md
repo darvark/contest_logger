@@ -8,7 +8,7 @@ shared radio). It does not treat Advanced SO2R features, multioperator
 operation, or control of two independent transmitters as requirements for
 this scope.
 
-Contest Logger's status was assessed from the current feature description,
+LnxLog's status was assessed from the current feature description,
 code, and tests in the repository. “Implemented” means a software feature;
 it does not mean confirmed operation on every radio model. Manufacturer
 documentation describes DXLog and N1MM capabilities; it is neither a list of
@@ -16,7 +16,7 @@ mandatory requirements nor a guarantee that every feature fits every contest.
 
 ## Comparison
 
-| Work area | DXLog / N1MM | Contest Logger | Assessment |
+| Work area | DXLog / N1MM | LnxLog | Assessment |
 |---|---|---|---|
 | Contest logging, dupe check, exchanges, scoring, multipliers, and export | Basic feature set of both loggers | Implemented, with YAML contest definitions, QSO editing and validation, and Cabrillo/ADIF export | Implemented |
 | Radio control and SO1R | CAT, one context, and band map | Hamlib CAT, radio status, tuning, and SO1R form | Implemented in software; radio-model coverage requires hardware tests |
@@ -31,7 +31,7 @@ mandatory requirements nor a guarantee that every feature fits every contest.
 
 ## Conclusions
 
-Contest Logger already has a usable core for SO1R and basic SO2V. The biggest
+LnxLog already has a usable core for SO1R and basic SO2V. The biggest
 gaps affecting operator pace and accuracy are call-sign error checking,
 working with deferred S&P stations, and lack of digital-mode support. In
 SO2V, it is essential to distinguish form/VFO focus from control of what the
@@ -115,5 +115,5 @@ on version and hardware configuration.
   Check Partial/N+1, S&P, rate, band map, and digital windows.
 - [DXLog — Radios and Peripherals](https://dxlog.net/docs/index.php?title=Radios_and_Peripherals) —
   radio-model and controller capability differences.
-- [Contest Logger — implemented features](../FEATURES.md) and
+- [LnxLog — implemented features](../FEATURES.md) and
   [current TODO](../TODO.md).

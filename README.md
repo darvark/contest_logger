@@ -1,4 +1,4 @@
-# Contest Logger
+# LnxLog
 
 Wieloplatformowy logger zawodów krótkofalarskich dla systemów Linux i Windows,
 napisany w C++20 i Qt 6. Obsługuje lokalne logi SQLite, definicje zawodów YAML,
@@ -15,7 +15,7 @@ odświeżają stan logu.
 
 English: [README](README.en.md) · [implemented features](FEATURES.md).
 
-![Contest logger](contest_logger.png)
+![LnxLog](lnxlog.png)
 
 **[Instrukcja użytkownika](docs/Instrukcja_obslugi.md)** zawiera zrzuty ekranu, opis
 konfiguracji, skróty klawiszowe i znane ograniczenia. **[Architektura
@@ -62,12 +62,15 @@ alokacje przy zamykaniu.
 
 Przy pierwszym uruchomieniu aplikacja tworzy katalog danych wyznaczony przez
 Qt. Znajdują się w nim konfiguracja
-`config/ContestLogger/ContestLogger.ini` (obsługiwana przez `QSettings`) oraz
+`config/LnxLog/LnxLog.ini` (obsługiwana przez `QSettings`) oraz
 katalog `contests/` z kopiami wbudowanych definicji YAML. Domyślny katalog w
-systemie Linux to `~/.local/share/ContestLogger/`, a w Windows:
-`%APPDATA%\ContestLogger\`. Istniejące ustawienia są jednorazowo
+systemie Linux to `~/.local/share/LnxLog/`, a w Windows:
+`%APPDATA%\LnxLog\`. Istniejące ustawienia są jednorazowo
 kopiowane do pliku INI, bez usuwania oryginału. Brakujące wbudowane definicje
 są odtwarzane przy uruchomieniu; istniejące pliki nie są nadpisywane.
+Przy aktualizacji z Contest Logger dane i ustawienia są kopiowane do katalogu
+LnxLog, a zapisane hasła pozostają dostępne. Serwer bez jawnego `--data-dir`
+nadal korzysta z istniejącego katalogu danych poprzedniej wersji.
 
 Każdy log jest osobnym plikiem SQLite w lokalizacji wybranej przez użytkownika.
 **File → New log…** po wyborze zawodów otwiera okno zapisu pliku, a

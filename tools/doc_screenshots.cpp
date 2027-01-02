@@ -129,8 +129,8 @@ int main(int argc, char *argv[])
 
     QTemporaryDir settingsDir;
     QTemporaryDir dataDir;
-    QCoreApplication::setOrganizationName(QStringLiteral("ContestLoggerDocs"));
-    QCoreApplication::setApplicationName(QStringLiteral("ContestLoggerDocs"));
+    QCoreApplication::setOrganizationName(QStringLiteral("LnxLogDocs"));
+    QCoreApplication::setApplicationName(QStringLiteral("LnxLogDocs"));
     QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDir.path());
     {

@@ -327,10 +327,10 @@
     <message><source>&amp;Help</source><translation>&amp;Pomoc</translation></message>
     <message><source>&amp;User Guide</source><translation>&amp;Podręcznik użytkownika</translation></message>
     <message><source>User Guide</source><translation>Podręcznik użytkownika</translation></message>
-    <message><source>Contest Logger Documentation</source><translation>Dokumentacja Contest Logger</translation></message>
+    <message><source>LnxLog Documentation</source><translation>Dokumentacja LnxLog</translation></message>
     <message><source>The user guide could not be loaded.</source><translation>Nie udało się wczytać podręcznika użytkownika.</translation></message>
-    <message><source>&amp;About Contest Logger</source><translation>&amp;O programie Contest Logger</translation></message>
-    <message><source>About Contest Logger</source><translation>O programie Contest Logger</translation></message>
+    <message><source>&amp;About LnxLog</source><translation>&amp;O programie LnxLog</translation></message>
+    <message><source>About LnxLog</source><translation>O programie LnxLog</translation></message>
     <message><source>Version: %1
 Build: %2
 Author: %3</source><translation>Wersja: %1
@@ -433,14 +433,14 @@ Autor: %3</translation></message>
     <message><source>Opened log: %1</source><translation>Otwarto log: %1</translation></message>
     <message><source>Export Cabrillo...</source><translation>Eksportuj Cabrillo...</translation></message>
     <message><source>Export ADIF...</source><translation>Eksportuj ADIF...</translation></message>
-    <message><source>Automatic upload to Super Check Partial is not available in this version. You can prepare a Cabrillo file for manual submission. Contest Logger will not send any data to SCP.</source><translation>Automatyczne wysyłanie do Super Check Partial nie jest dostępne w tej wersji. Możesz przygotować plik Cabrillo do ręcznego zgłoszenia. Contest Logger nie wyśle żadnych danych do SCP.</translation></message>
+    <message><source>Automatic upload to Super Check Partial is not available in this version. You can prepare a Cabrillo file for manual submission. LnxLog will not send any data to SCP.</source><translation>Automatyczne wysyłanie do Super Check Partial nie jest dostępne w tej wersji. Możesz przygotować plik Cabrillo do ręcznego zgłoszenia. LnxLog nie wyśle żadnych danych do SCP.</translation></message>
     <message><source>Prepare for manual submission to Super Check Partial</source><translation>Przygotuj do ręcznego zgłoszenia do Super Check Partial</translation></message>
     <message><source>Confirm manual SCP preparation</source><translation>Potwierdź przygotowanie zgłoszenia do SCP</translation></message>
     <message><source>The Cabrillo file contains the full QSO records, including callsigns, times, bands, modes, frequencies and exchanges where present. Super Check Partial states that it retains callsigns only and does not store QSO details; submitted files become its property. Continue to create a file for manual submission?</source><translation>Plik Cabrillo zawiera pełne rekordy QSO, w tym znaki, czas, pasmo, emisję, częstotliwość i wymianę, jeśli są dostępne. Super Check Partial informuje, że przechowuje tylko znaki korespondentów, a nie szczegóły QSO; przesłane pliki stają się jego własnością. Czy kontynuować tworzenie pliku do ręcznego zgłoszenia?</translation></message>
     <message><source>Manual SCP submission</source><translation>Ręczne zgłoszenie do SCP</translation></message>
     <message><source>Cabrillo log exported to:</source><translation>Wyeksportowano log Cabrillo:</translation></message>
     <message><source>To submit this file, attach the .log directly to an email to logs@supercheckpartial.com. Do not zip it.</source><translation>Aby zgłosić log, dołącz plik .log bezpośrednio do wiadomości e-mail na adres logs@supercheckpartial.com. Nie pakuj go do archiwum ZIP.</translation></message>
-    <message><source>No data has been transmitted by Contest Logger.</source><translation>Contest Logger nie wysłał żadnych danych.</translation></message>
+    <message><source>No data has been transmitted by LnxLog.</source><translation>LnxLog nie wysłał żadnych danych.</translation></message>
     <message><source>GTTY RTTY interface...</source><translation>Interfejs GTTY RTTY...</translation></message>
     <message><source>Abort GTTY transmission</source><translation>Przerwij nadawanie GTTY</translation></message>
     <message><source>Acknowledge uncertain GTTY TX...</source><translation>Potwierdź niepewny stan TX GTTY...</translation></message>

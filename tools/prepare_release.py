@@ -11,7 +11,7 @@ from pathlib import Path
 
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\Z")
 PROJECT = re.compile(
-    r"(?ms)(^project\(ContestLogger\s+VERSION\s+)"
+    r"(?ms)(^project\(LnxLog\s+VERSION\s+)"
     r"([0-9]+\.[0-9]+\.[0-9]+)(\s)"
 )
 HEADER = "# Changelog\n"
@@ -36,7 +36,7 @@ def prepare(version, notes_path):
     cmake = cmake_path.read_text(encoding="utf-8")
     matches = list(PROJECT.finditer(cmake))
     if len(matches) != 1:
-        raise ValueError("Expected exactly one ContestLogger project version")
+        raise ValueError("Expected exactly one LnxLog project version")
     if requested <= version_tuple(matches[0].group(2)):
         raise ValueError("Release version must be newer than the CMake version")
 

@@ -89,7 +89,7 @@ logger::ContestDefinition loadDefinition(const QString &yaml)
 logger::ContestDefinition loadExample(const QString &filename)
 {
     const QString path = QStringLiteral(
-        CONTEST_LOGGER_TEST_SOURCE_DIR "/contests/examples/%1").arg(filename);
+        LNXLOG_TEST_SOURCE_DIR "/contests/examples/%1").arg(filename);
     logger::ContestDefinition definition;
     QString error;
     if (!logger::ContestDefinitionLoader().loadFile(path, definition, &error)) {
@@ -256,7 +256,7 @@ void ContestDefinitionTest::rejectsDuplicateExchangeFields()
 void ContestDefinitionTest::loadsBundledExamples()
 {
     const QString examplesDirectory = QStringLiteral(
-        CONTEST_LOGGER_TEST_SOURCE_DIR "/contests/examples");
+        LNXLOG_TEST_SOURCE_DIR "/contests/examples");
     const QStringList filenames =
         QDir(examplesDirectory).entryList({QStringLiteral("*.yaml")},
                                          QDir::Files, QDir::Name);
@@ -378,7 +378,7 @@ void ContestDefinitionTest::loadsCtyMultiplierType()
 void ContestDefinitionTest::scoresSpdxProfiles()
 {
     const QString examplesDirectory = QStringLiteral(
-        CONTEST_LOGGER_TEST_SOURCE_DIR "/contests/examples");
+        LNXLOG_TEST_SOURCE_DIR "/contests/examples");
     logger::ContestDefinition polishProfile;
     logger::ContestDefinition dxProfile;
     QString error;
@@ -974,7 +974,7 @@ void ContestDefinitionTest::scoresAllBundledExamplesAgainstRegressionCases()
     }
 
     const QString examplesDirectory = QStringLiteral(
-        CONTEST_LOGGER_TEST_SOURCE_DIR "/contests/examples");
+        LNXLOG_TEST_SOURCE_DIR "/contests/examples");
     const QStringList filenames =
         QDir(examplesDirectory).entryList({QStringLiteral("*.yaml")},
                                          QDir::Files, QDir::Name);

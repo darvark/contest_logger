@@ -85,7 +85,7 @@ Obowiązują instrukcje powyżej.
 ### Dawne tryby i granica bezpieczeństwa
 
 - **Local** — domyślna praca bez połączenia z centralnym serwerem.
-- **Client/Host w GUI** oraz **`contest_logger_server --listen`** — bieżące
+- **Client/Host w GUI** oraz **`lnxlog_server --listen`** — bieżące
   ścieżki uruchamiają trusted TCP: transport nie ma TLS, szyfrowania ani
   uwierzytelniania klientów. Rejestracja przekazuje UUID i opis stacji, ale
   serwer ich nie weryfikuje; wszystkie połączone stacje otrzymują odczyt i
@@ -136,7 +136,7 @@ Proponuję więc centralny serwer jako jedyne źródło prawdy, z lokalną bazą
 Stan obecny loggera
 Aplikacja nadal obsługuje zwykłą pracę lokalną przez SQLite, a repozytorium
 zawiera transakcje, backup i migracje schematu (obecnie v21). Dostępny jest
-headless `contest_logger_server` oraz jawnie uruchamiany Host w UI, oba z
+headless `lnxlog_server` oraz jawnie uruchamiany Host w UI, oba z
 nieszyfrowanym TCP dla zaufanej sieci i oddzielnym centralnym SQLite. Aplikacja ma także klienta
 synchronizacji przyrostowej, hostowy import lokalnego logu i dołączanie Clienta
 do dostępnego centralnego logu bez lokalnego odpowiednika. Nie należy współdzielić
@@ -600,7 +600,7 @@ etapów i nie są jeszcze dostępne.
 otwiera własny plik SQLite w katalogu danych, blokuje równoległe uruchomienie
 drugiego procesu na tym samym katalogu, odrzuca rozpoznane udziały sieciowe,
 tworzy log ogólny oraz wykonuje backup przed migracją istniejącej bazy.
-Dostępny jest osobny headless target `contest_logger_server` oraz ręczny tryb
+Dostępny jest osobny headless target `lnxlog_server` oraz ręczny tryb
 Host w menu Options wybranej stacji:
 `--check [--data-dir <ścieżka>]` inicjalizuje i weryfikuje bazę, a `--listen`
 uruchamia długotrwały host TCP w zaufanej sieci. Host UI uruchamia ten sam typ
@@ -858,7 +858,7 @@ obsługiwane w trybie zgodności, bez regułowej walidacji punktacji i dupe.
 Menu Options udostępnia połączenie Client z adresem IP i portem, wyborem logu
 i opcjonalnym autostartem. Klient automatycznie rejestruje UUID, nazwę
 komputera, znak i operatora. Host wymaga tylko adresu nasłuchu i portu, a
-GUI oraz `contest_logger_server` używają nieszyfrowanego TCP bez poświadczeń.
+GUI oraz `lnxlog_server` używają nieszyfrowanego TCP bez poświadczeń.
 Każdy osiągalny klient otrzymuje odczyt/zapis; administracyjne tworzenie/
 import historycznych logów pozostaje operacją lokalną na Host. Local pozostaje
 domyślnym trybem. Centralna baza jest oddzielna, zapisywana w lokalnym katalogu

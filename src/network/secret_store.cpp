@@ -74,6 +74,7 @@ bool runSecretTool(const QStringList &arguments, const QByteArray &input,
 
 QStringList secretAttributes(const QString &key)
 {
+    // Keep the existing storage identifier so saved credentials remain accessible.
     return {QStringLiteral("service"), QStringLiteral("contest-logger"),
             QStringLiteral("key"), key};
 }
@@ -153,7 +154,7 @@ bool SecretStore::write(const QString &key, const QString &secret, QString *erro
     credential.CredentialBlob = reinterpret_cast<LPBYTE>(
         const_cast<char *>(value.constData()));
     credential.Persist = CRED_PERSIST_LOCAL_MACHINE;
-    credential.UserName = const_cast<LPWSTR>(L"Contest Logger");
+    credential.UserName = const_cast<LPWSTR>(L"LnxLog");
     if (!CredWriteW(&credential, 0)) {
         setError(error, QStringLiteral("Could not write the Windows credential store."));
         return false;
@@ -161,7 +162,7 @@ bool SecretStore::write(const QString &key, const QString &secret, QString *erro
     return true;
 #elif defined(Q_OS_LINUX)
     QStringList arguments{QStringLiteral("store"),
-                          QStringLiteral("--label=Contest Logger credential")};
+                          QStringLiteral("--label=LnxLog credential")};
     arguments.append(secretAttributes(key));
     return runSecretTool(arguments, secret.toUtf8(), nullptr, error);
 #else

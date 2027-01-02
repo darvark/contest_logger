@@ -38,7 +38,7 @@ hamlib=ON
 build_dir=
 output_dir=
 jobs=2
-maintainer='Contest Logger contributors'
+maintainer='LnxLog contributors'
 while (($#)); do
     case "$1" in
         --format|--build-dir|--output-dir|--jobs|--maintainer)
@@ -127,7 +127,7 @@ cmake -S "$source_dir" -B "$build_dir" \
     -DCPACK_PACKAGING_INSTALL_PREFIX=/usr \
     -DBUILD_SHARED_LIBS=OFF \
     -DBUILD_TESTING=OFF \
-    -DCONTEST_LOGGER_BUILD_DOC_TOOLS=OFF \
+    -DLNXLOG_BUILD_DOC_TOOLS=OFF \
     -DLOGGER_ENABLE_HAMLIB="$hamlib" \
     -DLOGGER_REQUIRE_HAMLIB="$hamlib" \
     "-DCPACK_PACKAGE_CONTACT=$maintainer"
@@ -145,17 +145,17 @@ else
     DESTDIR="$stage" cmake --install "$build_dir" --config Release
     mkdir -p "$stage/install"
     cat > "$stage/install/slack-desc" <<'EOF'
-contest-logger: contest-logger (amateur radio contest logger)
-contest-logger:
-contest-logger: Qt 6 application for logging amateur radio contests.
-contest-logger: Includes sync server, sample contests, and docs.
-contest-logger: Supports SQLite, Cabrillo/ADIF, and DX clusters.
-contest-logger:
-contest-logger: Requires Qt 6 and QSQLITE.
-contest-logger: Also requires yaml-cpp and the C++ runtime.
-contest-logger: Hamlib is needed for CAT/CW hardware control.
-contest-logger:
-contest-logger: License: GPL version 3.
+lnxlog: lnxlog (amateur radio contest logger)
+lnxlog:
+lnxlog: Qt 6 application for logging amateur radio contests.
+lnxlog: Includes sync server, sample contests, and docs.
+lnxlog: Supports SQLite, Cabrillo/ADIF, and DX clusters.
+lnxlog:
+lnxlog: Requires Qt 6 and QSQLITE.
+lnxlog: Also requires yaml-cpp and the C++ runtime.
+lnxlog: Hamlib is needed for CAT/CW hardware control.
+lnxlog:
+lnxlog: License: GPL version 3.
 EOF
     printf '%s\n' gcc-g++ qt6 yaml-cpp > "$stage/install/slack-required"
     [[ $hamlib == OFF ]] || printf '%s\n' hamlib >> "$stage/install/slack-required"
@@ -163,7 +163,7 @@ EOF
     [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Cannot determine package version."
     arch=$(uname -m)
     case "$arch" in i?86) arch=i586 ;; esac
-    archive="$output_dir/contest-logger-${version}-${arch}-1.txz"
+    archive="$output_dir/lnxlog-${version}-${arch}-1.txz"
     tar --sort=name --owner=0 --group=0 --numeric-owner \
         -cJf "$archive" -C "$stage" .
     printf 'Created: %s\n' "$archive"

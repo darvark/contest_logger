@@ -41,31 +41,10 @@ int main(int argc, char *argv[])
 #endif
     QApplication application(argc, argv);
     QApplication::setStyle(QStringLiteral("Fusion"));
-    QCoreApplication::setOrganizationName(QStringLiteral("ContestLogger"));
-    QCoreApplication::setApplicationName(QStringLiteral("ContestLogger"));
+    QCoreApplication::setOrganizationName(QStringLiteral("LnxLog"));
+    QCoreApplication::setApplicationName(QStringLiteral("LnxLog"));
     QCoreApplication::setApplicationVersion(
-        QStringLiteral(CONTEST_LOGGER_VERSION));
-    QSettings settings;
-    QString language = settings.value(
-        QStringLiteral("ui/language"), QStringLiteral("en")).toString();
-    if (language != QLatin1String("en") && language != QLatin1String("pl")) {
-        qWarning().noquote() << "Unsupported saved UI language; using English.";
-        language = QStringLiteral("en");
-    }
-    QLocale::setDefault(language == QLatin1String("pl")
-                            ? QLocale(QLocale::Polish, QLocale::Poland)
-                            : QLocale(QLocale::English, QLocale::UnitedStates));
-    auto *translator = new QTranslator(&application);
-    translator->setObjectName(QStringLiteral("uiTranslator"));
-    if (language == QLatin1String("pl")) {
-        if (!translator->load(QStringLiteral(":/i18n/contest_logger_pl.qm"))) {
-            QMessageBox::critical(
-                nullptr, QStringLiteral("Startup error"),
-                QStringLiteral("The Polish translation catalog could not be loaded."));
-            return 1;
-        }
-        application.installTranslator(translator);
-    }
+        QStringLiteral(LNXLOG_VERSION));
     QCommandLineParser parser;
     parser.setApplicationDescription(
         QStringLiteral("Cross-platform amateur radio contest logger"));
@@ -116,10 +95,10 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    QLockFile applicationLock(dataDirectory + QStringLiteral("/contest-logger.lock"));
+    QLockFile applicationLock(dataDirectory + QStringLiteral("/lnxlog.lock"));
     if (!applicationLock.tryLock(0)) {
         showStartupError(nullptr, QObject::tr("Application already running"),
-                         QObject::tr("Close the other Contest Logger instance first."));
+                         QObject::tr("Close the other LnxLog instance first."));
         return 1;
     }
     QString initializationError;
@@ -127,6 +106,25 @@ int main(int argc, char *argv[])
         || !logger::installBundledContestDefinitions(&initializationError)) {
         showStartupError(nullptr, QObject::tr("Startup error"), initializationError);
         return 1;
+    }
+    QString language = QSettings().value(
+        QStringLiteral("ui/language"), QStringLiteral("en")).toString();
+    if (language != QLatin1String("en") && language != QLatin1String("pl")) {
+        qWarning().noquote() << "Unsupported saved UI language; using English.";
+        language = QStringLiteral("en");
+    }
+    QLocale::setDefault(language == QLatin1String("pl")
+                            ? QLocale(QLocale::Polish, QLocale::Poland)
+                            : QLocale(QLocale::English, QLocale::UnitedStates));
+    auto *translator = new QTranslator(&application);
+    translator->setObjectName(QStringLiteral("uiTranslator"));
+    if (language == QLatin1String("pl")) {
+        if (!translator->load(QStringLiteral(":/i18n/lnxlog_pl.qm"))) {
+            showStartupError(nullptr, QStringLiteral("Startup error"),
+                             QStringLiteral("The Polish translation catalog could not be loaded."));
+            return 1;
+        }
+        application.installTranslator(translator);
     }
     const QString databasePath =
         QSettings().value(QStringLiteral("session/logFile")).toString();
@@ -146,11 +144,11 @@ int main(int argc, char *argv[])
         splash.hide();
         QMessageBox::information(nullptr, QObject::tr("Database restored"),
                                  QObject::tr("The verified backup was restored. "
-                                             "Start Contest Logger normally."));
+                                             "Start LnxLog normally."));
         return 0;
     }
 
-    const QString connectionName = QStringLiteral("contest-logger-main");
+    const QString connectionName = QStringLiteral("lnxlog-main");
     {
         updateSplash(QObject::tr("Opening database..."));
         QSqlDatabase database = QSqlDatabase::addDatabase(

@@ -100,7 +100,7 @@ bieżącego logu, brak zmiany wyglądu i ustawień trwałych.
 
 ### Weryfikacja etapu I (2026-12-03)
 
-- Zbudowano `ui_tests` i `contest_logger` przez preset `debug` w WSL.
+- Zbudowano `ui_tests` i `lnxlog` przez preset `debug` w WSL.
 - Nowe testy i bezpośrednie regresje: **9 passed, 0 failed**
   (łącznie z init/cleanup i dwoma wariantami testu mnożników).
 - Pełny przebieg `ui_tests`: **87 passed, 6 failed**. Wszystkie sześć
@@ -173,7 +173,7 @@ Odbiór: zapis/odczyt/reset i jawne błędy, bez migracji bazy/protokołu.
 
 ### Weryfikacja etapu II (2026-12-03)
 
-- Zbudowano `ui_tests` i `contest_logger` przez preset `debug` w WSL.
+- Zbudowano `ui_tests` i `lnxlog` przez preset `debug` w WSL.
 - Testy ukierunkowane: **24 passed, 0 failed** (z init/cleanup).
   Obejmują zapis/odczyt i reset, 12 wariantów błędnych wpisów, odrzucanie
   niepoprawnego modelu przed zapisem, fatalne błędy odczytu/zapisu,
@@ -235,7 +235,7 @@ Odbiór: wygląd pozostaje po nowym QSO, spocie, zmianie pasma i zawodów.
 
 ### Weryfikacja etapu III
 
-- Zbudowano `ui_tests` i `contest_logger` przez preset `debug` w WSL.
+- Zbudowano `ui_tests` i `lnxlog` przez preset `debug` w WSL.
 - Testy ukierunkowane: **29 passed, 0 failed** (z init/cleanup).
   Cztery nowe testy integracyjne obejmują start i diagnostykę, wszystkie
   16 paneli, niezależność A/B, przebudowę formularza, dopisanie QSO,
@@ -306,7 +306,7 @@ Nie należy dodawać osobnego, tymczasowego edytora w etapie IV.
 
 ### Weryfikacja etapu IV
 
-- Zbudowano `ui_tests` i `contest_logger` przez preset `debug` w WSL.
+- Zbudowano `ui_tests` i `lnxlog` przez preset `debug` w WSL.
 - Testy ukierunkowane: **40 passed, 0 failed** (z init/cleanup).
 - Pełny przebieg UI po końcowym uzupełnieniu obsługi przezroczystych pól:
   **117 passed, 6 failed**. To te same sześć niepowodzeń opisanych
@@ -379,7 +379,7 @@ Odbiór: brak przypadkowego zapisu i poprawne anulowanie zmian wielu paneli.
 
 ### Weryfikacja etapu V
 
-- Zbudowano `ui_tests` i `contest_logger` przez preset `debug` w WSL.
+- Zbudowano `ui_tests` i `lnxlog` przez preset `debug` w WSL.
 - Testy ukierunkowane: **48 passed, 0 failed** (z init/cleanup).
 - Pełny przebieg UI po uzupełnieniu podglądu palety i testu zachowania
   pływającego docka: **125 passed, 6 failed**. Niepowodzenia to te same
@@ -448,7 +448,7 @@ Przy dużych fontach dozwolone jest przewijanie, nie nakładanie tekstów.
 
 ### Weryfikacja etapu VI
 
-- Build `ui_tests` i `contest_logger`: poprawny w WSL/Qt 6.
+- Build `ui_tests` i `lnxlog`: poprawny w WSL/Qt 6.
 - Nowe przypadki przy 8/32 pt obejmują wszystkie role 16 paneli,
   pływający Summary, ukryty formularz B, przewijanie formularza i CW,
   niezależnie większy font nagłówka/nieważnego QSO, restart oraz CQ WW
@@ -528,7 +528,7 @@ Testy wykryły i doprowadziły do poprawienia dwóch problemów:
 
 Środowisko: Linux w WSL, Qt 6.10.2, GCC 15.2, platforma Qt `offscreen`.
 
-- Build `ui_tests` i `contest_logger`: poprawny.
+- Build `ui_tests` i `lnxlog`: poprawny.
 - Wszystkie testy appearance oraz bezpośrednio związane testy palety,
   punktacji, tworzenia logu i wydajności, w osobnych procesach dla
   `QT_SCALE_FACTOR=1`, `1.5`, `2`: za każdym razem **60 passed, 0 failed**.
@@ -564,7 +564,7 @@ macierzy na obu platformach:
 
 - `main_window.h/.cpp`: rejestr, integracja ustawień, odświeżanie i geometria.
 - `CMakeLists.txt`: nowe źródła w `logger_ui`, ekstrakcja tłumaczeń.
-- `translations/contest_logger_pl.ts`: nowe polskie teksty.
+- `translations/lnxlog_pl.ts`: nowe polskie teksty.
 - [Instrukcja_obslugi.md](Instrukcja_obslugi.md): obsługa, zapis i reset.
 - [Architektura.md](Architektura.md): model i lokalne przechowywanie.
 - [FUNKCJONALNOSCI.md](../FUNKCJONALNOSCI.md): tylko ukończone możliwości.
@@ -585,7 +585,7 @@ macierzy na obu platformach:
   i TODO, aby względne odnośniki z planu działały offline.
   Podręcznik otwiera się według nazwy pliku, niezależnie od kolejności
   dokumentów. Każde przełączenie ustawia właściwy adres źródłowy Markdown.
-- Build `ui_tests`, `contest_logger` i `contest_logger_server`: poprawny.
+- Build `ui_tests`, `lnxlog` i `lnxlog_server`: poprawny.
   Ukierunkowane testy pomocy, restartu z polskim katalogiem, rejestru,
   ról i edytora: **7 passed, 0 failed**.
 - Test pomocy obejmuje siedem dokumentów, otwarcie planu, względne

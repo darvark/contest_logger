@@ -451,8 +451,8 @@ void MainWindowUiTest::initTestCase()
 #ifdef Q_OS_LINUX
     qputenv("XDG_DATA_HOME", m_dataDir.path().toUtf8());
 #endif
-    QCoreApplication::setOrganizationName(QStringLiteral("ContestLoggerUiTest"));
-    QCoreApplication::setApplicationName(QStringLiteral("ContestLoggerUiTest"));
+    QCoreApplication::setOrganizationName(QStringLiteral("LnxLogUiTest"));
+    QCoreApplication::setApplicationName(QStringLiteral("LnxLogUiTest"));
     QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_settingsDir.path());
 }
@@ -2122,7 +2122,7 @@ void MainWindowUiTest::gttyConditionalExchange()
     QFETCH(QString, station);
     QFETCH(bool, withCty);
     QFETCH(QString, expected);
-    QFile source(QStringLiteral(CONTEST_LOGGER_TEST_SOURCE_DIR "/contests/examples/arrl-rtty-roundup.yaml"));
+    QFile source(QStringLiteral(LNXLOG_TEST_SOURCE_DIR "/contests/examples/arrl-rtty-roundup.yaml"));
     QVERIFY(source.open(QIODevice::ReadOnly));
     const QString yaml = QString::fromUtf8(source.readAll());
     ContestDefinition definition;
@@ -2884,14 +2884,14 @@ void MainWindowUiTest::onlineScoreboardCanBeEnabledAndDisabled()
     QTemporaryDir fixture;
     QVERIFY(fixture.isValid());
     const QByteArray oldPath = qgetenv("PATH");
-    const QByteArray oldSecretPath = qgetenv("CONTEST_LOGGER_TEST_SECRET");
-    const bool hadSecretPath = qEnvironmentVariableIsSet("CONTEST_LOGGER_TEST_SECRET");
+    const QByteArray oldSecretPath = qgetenv("LNXLOG_TEST_SECRET");
+    const bool hadSecretPath = qEnvironmentVariableIsSet("LNXLOG_TEST_SECRET");
     const auto restoreEnvironment = qScopeGuard([&] {
         qputenv("PATH", oldPath);
         if (hadSecretPath) {
-            qputenv("CONTEST_LOGGER_TEST_SECRET", oldSecretPath);
+            qputenv("LNXLOG_TEST_SECRET", oldSecretPath);
         } else {
-            qunsetenv("CONTEST_LOGGER_TEST_SECRET");
+            qunsetenv("LNXLOG_TEST_SECRET");
         }
     });
     QFile script(fixture.filePath(QStringLiteral("secret-tool")));
@@ -2899,15 +2899,15 @@ void MainWindowUiTest::onlineScoreboardCanBeEnabledAndDisabled()
     const QByteArray contents = QByteArrayLiteral(
         "#!/bin/sh\n"
         "case \"$1\" in\n"
-        "store) /bin/cat > \"$CONTEST_LOGGER_TEST_SECRET\" ;;\n"
-        "lookup) /bin/cat \"$CONTEST_LOGGER_TEST_SECRET\"; printf '\\n' ;;\n"
-        "clear) /bin/rm -f \"$CONTEST_LOGGER_TEST_SECRET\" ;;\n"
+        "store) /bin/cat > \"$LNXLOG_TEST_SECRET\" ;;\n"
+        "lookup) /bin/cat \"$LNXLOG_TEST_SECRET\"; printf '\\n' ;;\n"
+        "clear) /bin/rm -f \"$LNXLOG_TEST_SECRET\" ;;\n"
         "esac\n");
     QCOMPARE(script.write(contents), contents.size());
     script.close();
     QVERIFY(script.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
     const QString secretPath = fixture.filePath(QStringLiteral("secret"));
-    qputenv("CONTEST_LOGGER_TEST_SECRET", secretPath.toUtf8());
+    qputenv("LNXLOG_TEST_SECRET", secretPath.toUtf8());
     qputenv("PATH", fixture.path().toUtf8() + ':' + oldPath);
 
     auto *action = m_window->findChild<QAction *>(QStringLiteral("configureOnlineScoreboardAction"));
@@ -3576,7 +3576,7 @@ void MainWindowUiTest::bandmapBlacklistAndDeduplicatesSpots()
 void MainWindowUiTest::languagePreferenceIsPersisted()
 {
     QTranslator catalog;
-    QVERIFY(catalog.load(QStringLiteral(":/i18n/contest_logger_pl.qm")));
+    QVERIFY(catalog.load(QStringLiteral(":/i18n/lnxlog_pl.qm")));
     auto *newLog = m_window->findChild<QAction *>(QStringLiteral("newLogAction"));
     QVERIFY(newLog != nullptr);
     auto *bandmap = m_window->findChild<QTableWidget *>(QStringLiteral("dxBandmap"));
@@ -3620,7 +3620,7 @@ void MainWindowUiTest::polishCatalogTranslatesWindowAfterRestart()
     m_window.reset();
 
     QTranslator translator;
-    QVERIFY(translator.load(QStringLiteral(":/i18n/contest_logger_pl.qm")));
+    QVERIFY(translator.load(QStringLiteral(":/i18n/lnxlog_pl.qm")));
     QVERIFY(QCoreApplication::installTranslator(&translator));
     m_window = std::make_unique<MainWindow>(*m_repository);
     auto *newLog = m_window->findChild<QAction *>(QStringLiteral("newLogAction"));
@@ -3671,15 +3671,15 @@ void MainWindowUiTest::aboutDialogShowsVersionBuildAndAuthor()
     QVERIFY(english != nullptr);
     polish->trigger();
     QCOMPARE(helpMenu->title(), QString::fromUtf8("&Pomoc"));
-    QCOMPARE(action->text(), QString::fromUtf8("&O programie Contest Logger"));
+    QCOMPARE(action->text(), QString::fromUtf8("&O programie LnxLog"));
     english->trigger();
     QCOMPARE(helpMenu->title(), QStringLiteral("&Help"));
-    QCOMPARE(action->text(), QStringLiteral("&About Contest Logger"));
+    QCOMPARE(action->text(), QStringLiteral("&About LnxLog"));
 
     runWhenModalAppears([](QDialog *dialog) {
         auto *messageBox = qobject_cast<QMessageBox *>(dialog);
         QVERIFY(messageBox != nullptr);
-        QCOMPARE(messageBox->windowTitle(), QStringLiteral("About Contest Logger"));
+        QCOMPARE(messageBox->windowTitle(), QStringLiteral("About LnxLog"));
         const QStringList details = messageBox->informativeText().split(QLatin1Char('\n'));
         QCOMPARE(details.size(), 3);
         QVERIFY(details.at(0).startsWith(QStringLiteral("Version: ")));
@@ -3700,7 +3700,7 @@ void MainWindowUiTest::userGuideActionRendersMarkdown()
 
     auto *dialog = m_window->findChild<QDialog *>(QString(), Qt::FindDirectChildrenOnly);
     QVERIFY(dialog != nullptr);
-    QCOMPARE(dialog->windowTitle(), QStringLiteral("Contest Logger Documentation"));
+    QCOMPARE(dialog->windowTitle(), QStringLiteral("LnxLog Documentation"));
     auto *browser = dialog->findChild<QTextBrowser *>(QStringLiteral("userGuideBrowser"));
     QVERIFY(browser != nullptr);
     auto *documents = dialog->findChild<QListWidget *>(
@@ -3710,7 +3710,7 @@ void MainWindowUiTest::userGuideActionRendersMarkdown()
     QVERIFY(documents->currentItem() != nullptr);
     QCOMPARE(documents->currentItem()->data(Qt::UserRole).toString(),
              QStringLiteral("Instrukcja_obslugi.md"));
-    QVERIFY(browser->toPlainText().contains(QStringLiteral("Contest Logger")));
+    QVERIFY(browser->toPlainText().contains(QStringLiteral("LnxLog")));
     const int userGuideRow = documents->currentRow();
     QListWidgetItem *appearancePlan = nullptr;
     for (int row = 0; row < documents->count(); ++row) {
@@ -3733,7 +3733,7 @@ void MainWindowUiTest::userGuideActionRendersMarkdown()
     QVERIFY(browser->toPlainText().startsWith(QStringLiteral("Funkcjonalności programu")));
     documents->setCurrentRow(userGuideRow);
     QCOMPARE(browser->source(), QUrl(QStringLiteral("qrc:/docs/Instrukcja_obslugi.md")));
-    QVERIFY(browser->toPlainText().contains(QStringLiteral("Contest Logger")));
+    QVERIFY(browser->toPlainText().contains(QStringLiteral("LnxLog")));
     dialog->close();
 }
 
@@ -5625,7 +5625,7 @@ void MainWindowUiTest::newLogDialogRequiresCallsignAndContest()
 
 void MainWindowUiTest::newLogConditionalExchangeValidation()
 {
-    QFile source(QStringLiteral(CONTEST_LOGGER_TEST_SOURCE_DIR "/contests/examples/arrl-rtty-roundup.yaml"));
+    QFile source(QStringLiteral(LNXLOG_TEST_SOURCE_DIR "/contests/examples/arrl-rtty-roundup.yaml"));
     QVERIFY(source.open(QIODevice::ReadOnly));
     NewLogContestOption option;
     QString error;
@@ -5684,7 +5684,7 @@ void MainWindowUiTest::newLogConditionalExchangeUsesLoadedCty()
               "United States: 5: 8: NA: 40: 75: 5: K:\n K,W;\n");
     cty.close();
     QSettings().setValue(QStringLiteral("supportData/ctyDat"), ctyPath);
-    QFile source(QStringLiteral(CONTEST_LOGGER_TEST_SOURCE_DIR "/contests/examples/arrl-rtty-roundup.yaml"));
+    QFile source(QStringLiteral(LNXLOG_TEST_SOURCE_DIR "/contests/examples/arrl-rtty-roundup.yaml"));
     QVERIFY(source.open(QIODevice::ReadOnly));
     const QString yaml = QString::fromUtf8(source.readAll());
     ContestDefinition definition;

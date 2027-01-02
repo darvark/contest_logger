@@ -5,7 +5,7 @@
 > obecnie otwarty log, bez osobnej bazy centralnej. Instrukcja:
 > [praca w sieci](./Instrukcja_obslugi.md#praca-w-sieci--serwer-i-klienci).
 
-**Tryb sieciowy:** aktualne GUI Client/Host i `contest_logger_server --listen`
+**Tryb sieciowy:** aktualne GUI Client/Host i `lnxlog_server --listen`
 korzystają z trusted TCP. Połączenie jest nieszyfrowane i nie uwierzytelnia
 klientów; każda osiągalna stacja może się zarejestrować i uzyskuje odczyt oraz
 zapis. Nazwa komputera, znak stacji i operator są deklarowane przez klienta,
@@ -24,21 +24,21 @@ katalogu.
 
 ## Instalacja i pierwsze uruchomienie
 
-1. Zainstaluj pakiet Contest Logger dla docelowego systemu zgodnie z
+1. Zainstaluj pakiet LnxLog dla docelowego systemu zgodnie z
    [instrukcją budowania i pakowania](./Budowanie.md). Pakiet nie
    tworzy usługi ani użytkownika systemowego.
 2. Zainicjuj centralną bazę i sprawdź, czy katalog danych jest dostępny dla
    konta serwera:
 
    ```sh
-   contest_logger_server --check --data-dir /var/lib/contest-logger
+   lnxlog_server --check --data-dir /var/lib/lnxlog
    ```
 
 3. Uruchom serwer (port domyślny 7443/TCP, limit 16 klientów):
 
    ```sh
-   contest_logger_server --listen \
-     --data-dir /var/lib/contest-logger \
+   lnxlog_server --listen \
+     --data-dir /var/lib/lnxlog \
      --address 0.0.0.0 --port 7443 --max-connections 16
    ```
 
@@ -61,7 +61,7 @@ katalogu.
   jako administrator i zastąp przykładowy zakres własnym):
 
   ```powershell
-  New-NetFirewallRule -DisplayName "Contest Logger Server" `
+  New-NetFirewallRule -DisplayName "LnxLog Server" `
     -Direction Inbound -Action Allow -Protocol TCP -LocalPort 7443 `
     -RemoteAddress "10.20.30.0/24" -Profile Domain,Private
   ```
@@ -84,17 +84,17 @@ schematu. Nie jest to harmonogram backupu. Kopie wykonuj regularnie na innym
 nośniku; dla prostego i spójnego snapshotu zatrzymaj serwer:
 
 ```sh
-sudo systemctl stop contest-logger-server
-sudo install -d -m 700 /srv/contest-logger-backups
-sudo cp -a /var/lib/contest-logger/central-log.sqlite \
-  "/srv/contest-logger-backups/central-log-$(date -u +%Y%m%dT%H%M%SZ).sqlite"
-sudo systemctl start contest-logger-server
+sudo systemctl stop lnxlog-server
+sudo install -d -m 700 /srv/lnxlog-backups
+sudo cp -a /var/lib/lnxlog/central-log.sqlite \
+  "/srv/lnxlog-backups/central-log-$(date -u +%Y%m%dT%H%M%SZ).sqlite"
+sudo systemctl start lnxlog-server
 ```
 
 Zastąp nazwę jednostki i ścieżki wartościami z lokalnej instalacji. Poczekaj
 na pełne zatrzymanie procesu przed kopiowaniem; nie kopiuj aktywnego pliku
 SQLite bez jego WAL/SHM. W razie potrzeby osobno skopiuj katalog
-`/var/lib/contest-logger/backups/`, który zawiera automatyczne kopie sprzed
+`/var/lib/lnxlog/backups/`, który zawiera automatyczne kopie sprzed
 migracji. Backup i cały katalog `backups/` zawierają dane zawodów, identyfikatory i
 historię rezerwacji — chroń je jako dane operacyjne.
 W wariancie headless, jeśli używasz dodatkowego `wl_cty.dat`, zabezpiecz go osobno;
@@ -110,13 +110,13 @@ istnieje, a następnie waliduje otwartą bazę centralną. Użyj tej samej wersj
 aplikacji co backup lub nowszej:
 
 ```sh
-sudo systemctl stop contest-logger-server
-sudo -u contest-logger contest_logger_server \
-  --restore-backup /srv/contest-logger-backups/central-log-20261020T070000Z.sqlite \
-  --data-dir /var/lib/contest-logger
-sudo -u contest-logger contest_logger_server \
-  --check --data-dir /var/lib/contest-logger
-sudo systemctl start contest-logger-server
+sudo systemctl stop lnxlog-server
+sudo -u lnxlog lnxlog_server \
+  --restore-backup /srv/lnxlog-backups/central-log-20261020T070000Z.sqlite \
+  --data-dir /var/lib/lnxlog
+sudo -u lnxlog lnxlog_server \
+  --check --data-dir /var/lib/lnxlog
+sudo systemctl start lnxlog-server
 ```
 
 Jeśli serwer nie jest usługą systemd, zatrzymaj proces ręcznie i wykonaj
@@ -136,7 +136,7 @@ zachowaj je do czasu zatwierdzenia odtworzenia.
 ## Aktualizacje i utrata hosta
 
 Przed aktualizacją zatrzymaj serwer, wykonaj i zweryfikuj backup, zainstaluj
-nową wersję i uruchom `contest_logger_server --check --data-dir ...`. Przy
+nową wersję i uruchom `lnxlog_server --check --data-dir ...`. Przy
 migracji centralna baza tworzy dodatkowy backup przed zmianą schematu. Następnie
 uruchom serwer i sprawdź logi oraz testowy odczyt/zapis klienta. Protokół
 uzgadnia wersję podczas handshake; klient bez wspólnej wersji odmawia połączenia.

@@ -7,7 +7,7 @@ radiu: SO1R (jeden kontekst roboczy) i SO2V (dwa VFO, dwa konteksty QSO, wspóln
 radio). Nie traktuje funkcji Advanced SO2R, pracy wielooperatorskiej ani
 sterowania dwoma niezależnymi nadajnikami jako wymagań dla tego zakresu.
 
-Stan Contest Logger oceniono na podstawie bieżącego opisu funkcji, kodu i testów
+Stan LnxLog oceniono na podstawie bieżącego opisu funkcji, kodu i testów
 w repozytorium. „Zaimplementowane” oznacza funkcję programową; nie oznacza
 potwierdzenia działania na każdym modelu radia. Dokumentacja producentów opisuje
 możliwości DXLog i N1MM, nie jest listą obowiązkowych wymagań ani gwarancją, że
@@ -15,7 +15,7 @@ każda funkcja pasuje do wszystkich zawodów.
 
 ## Porównanie
 
-| Obszar pracy | DXLog / N1MM | Contest Logger | Ocena |
+| Obszar pracy | DXLog / N1MM | LnxLog | Ocena |
 |---|---|---|---|
 | Logowanie contestowe, dupe-check, wymiany, punktacja, mnożniki i eksport | Podstawowy zakres obu loggerów | Zaimplementowane, z definicjami contestów YAML, edycją i walidacją QSO oraz eksportem Cabrillo/ADIF | Zaimplementowane |
 | Sterowanie radiem i SO1R | CAT, pojedynczy kontekst i bandmapa | Hamlib CAT, status radia, strojenie i formularz SO1R | Zaimplementowane programowo; zakres modeli wymaga testów sprzętowych |
@@ -30,7 +30,7 @@ każda funkcja pasuje do wszystkich zawodów.
 
 ## Wnioski
 
-Contest Logger ma już użyteczny rdzeń do SO1R i podstawowego SO2V. Największe
+LnxLog ma już użyteczny rdzeń do SO1R i podstawowego SO2V. Największe
 braki wpływające na tempo i poprawność pracy operatora to kontrola pomyłek
 w znaku, praca z odkładanymi stacjami S&P oraz brak obsługi emisji cyfrowych.
 W SO2V istotne jest odróżnienie fokusu formularza/VFO od sterowania tym, co
@@ -113,5 +113,5 @@ zależne od wersji i konfiguracji sprzętu.
   Check Partial/N+1, S&P, rate, bandmapa i okna cyfrowe.
 - [DXLog — Radios and Peripherals](https://dxlog.net/docs/index.php?title=Radios_and_Peripherals) —
   różnice możliwości modeli radia i kontrolerów.
-- [Contest Logger — funkcje zaimplementowane](../FUNKCJONALNOSCI.md) oraz
+- [LnxLog — funkcje zaimplementowane](../FUNKCJONALNOSCI.md) oraz
   [bieżące TODO](../TODO.md).

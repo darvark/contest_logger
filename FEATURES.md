@@ -1,6 +1,6 @@
 # Program Features
 
-An inventory of features available in the current version of Contest Logger.
+An inventory of features available in the current version of LnxLog.
 Features requiring a physical radio or external controller are not considered
 hardware-verified here. Limitations and remaining work are collected in
 [TODO.md](TODO.md).
@@ -72,7 +72,7 @@ hardware-verified here. Limitations and remaining work are collected in
 
 ## Network Synchronization and Station Status
 
-- Local operation is the default; **Options → Network operation...** allows selecting server/client role and station name. The GUI server exposes only the currently open log, using its SQLite database, without a separate central log. Changing the open log stops network operation. The separate headless server `contest_logger_server` remains a legacy tool.
+- Local operation is the default; **Options → Network operation...** allows selecting server/client role and station name. The GUI server exposes only the currently open log, using its SQLite database, without a separate central log. Changing the open log stops network operation. The separate headless server `lnxlog_server` remains a legacy tool.
 - The current GUI Client/Host and CLI server connection uses trusted TCP without TLS or client authentication. Every reachable station has read and write access; security depends solely on a trusted LAN/VPN and firewall. Do not expose the server to the Internet.
 - The code retains an internal TLS/token path, secret store, and `read`/`write`/`admin` roles, but they are not available in the current GUI or CLI configuration and do not describe the current deployment mode.
 - Persistent outbox, idempotent replay, incremental synchronization, snapshot, event retention, push notifications, and polling fallback.

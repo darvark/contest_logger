@@ -1,4 +1,4 @@
-# Contest Logger
+# LnxLog
 
 Cross-platform contest logger for shortwave ham radio on Linux and Windows,
 written in C++20 and Qt 6. It supports local SQLite logs, YAML contest
@@ -12,7 +12,7 @@ During normal chronological entry of new QSOs, the score and visible log table
 are updated incrementally; edits and operations requiring recalculation refresh
 the log state.
 
-![Contest logger](contest_logger.png)
+![LnxLog](lnxlog.png)
 
 **[User guide (incomplete English draft)](docs_en/USER_GUIDE.md)** contains
 screenshots, configuration instructions, keyboard shortcuts, and known
@@ -61,12 +61,15 @@ sanitizer job because the Qt offscreen platform may retain allocations at exit.
 
 On first launch, the application creates the data directory determined by
 Qt. It contains the configuration
-`config/ContestLogger/ContestLogger.ini` (handled by `QSettings`) and a
+`config/LnxLog/LnxLog.ini` (handled by `QSettings`) and a
 `contests/` directory with copies of the built-in YAML definitions. The default
-directory is `~/.local/share/ContestLogger/` on Linux and
-`%APPDATA%\ContestLogger\` on Windows. Existing settings are copied one time
+directory is `~/.local/share/LnxLog/` on Linux and
+`%APPDATA%\LnxLog\` on Windows. Existing settings are copied one time
 into the INI file, without deleting the original. Missing built-in definitions
 are recreated at startup; existing files are not overwritten.
+When upgrading from Contest Logger, data and settings are copied to the
+LnxLog directory and saved credentials remain accessible. The headless server
+continues using an existing old data directory unless `--data-dir` is supplied.
 
 Each log is a separate SQLite file in a location selected by the user.
 **File → New log…** opens the save-file dialog after contest selection, and

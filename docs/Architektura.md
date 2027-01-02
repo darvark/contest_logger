@@ -1,17 +1,17 @@
 # Architektura aplikacji
 
-Contest Logger jest aplikacją C++20 zbudowaną w CMake i opartą na Qt 6.
+LnxLog jest aplikacją C++20 zbudowaną w CMake i opartą na Qt 6.
 Wspólna biblioteka `logger_core` udostępnia logikę domenową, trwały zapis,
 integracje radiowe i usługi sieciowe. Korzystają z niej dwa niezależne
-programy: interfejs graficzny `contest_logger` oraz bezinterfejsowy serwer
-`contest_logger_server`.
+programy: interfejs graficzny `lnxlog` oraz bezinterfejsowy serwer
+`lnxlog_server`.
 
 ## Architektura uruchomieniowa
 
 ```mermaid
 flowchart LR
     OP["Operator"]
-    GUI["contest_logger<br/>src/main.cpp"]
+    GUI["lnxlog<br/>src/main.cpp"]
     UI["logger_ui<br/>okno główne i dialogi"]
     CORE["logger_core<br/>logika i usługi wspólne"]
     LOCAL[("SQLite lokalne<br/>logi, konfiguracja, spoty")]
@@ -23,7 +23,7 @@ flowchart LR
 
     SYNC_CLIENT["Klient synchronizacji"]
     TRANSPORT["Trusted TCP<br/>bez TLS i logowania"]
-    SERVER["contest_logger_server<br/>src/server_main.cpp"]
+    SERVER["lnxlog_server<br/>src/server_main.cpp"]
     SYNC_SERVER["Serwer synchronizacji"]
     CENTRAL_REPO["CentralRepository"]
     CENTRAL_DB[("SQLite centralne")]
@@ -271,7 +271,7 @@ Modele `appearance_panel`, `appearance_settings`, generator
 `logger_ui`, współdzielonej przez aplikację i testy UI. Nie wymagają nowych
 zależności poza dotychczasowym Qt. Źródła i nagłówki interfejsu tłumaczeń
 są wymienione w `qt_add_translations()`; aplikacja i testy korzystają
-z tego samego katalogu `:/i18n/contest_logger_pl.qm`.
+z tego samego katalogu `:/i18n/lnxlog_pl.qm`.
 
 Nazwy paneli i ról używają trwałych kontekstów `logger::AppearancePanel`
 i `logger::AppearanceColorRole`; dialog i diagnostyka mają własne konteksty.
@@ -285,7 +285,7 @@ wyglądu, oraz listę funkcji i TODO pod ich ścieżkami głównymi. Pomoc wybie
 `QTextBrowser::setSource()` z `MarkdownResource` zachowuje adres dokumentu
 i poprawne rozwiązywanie odnośników względnych także po zmianie dokumentu.
 Brak podręcznika ma jawny komunikat. CMake instaluje kopie dokumentów
-w `share/doc/contest-logger/`; preferencje stanowiska nie są częścią zasobów
+w `share/doc/lnxlog/`; preferencje stanowiska nie są częścią zasobów
 ani instalacji.
 
 ## Zależności modułów
@@ -297,8 +297,8 @@ z każdego elementu biblioteki Qt.
 ```mermaid
 flowchart TB
     subgraph APPS["Programy"]
-        APP["contest_logger"]
-        SERVER_APP["contest_logger_server"]
+        APP["lnxlog"]
+        SERVER_APP["lnxlog_server"]
     end
 
     subgraph PRESENTATION["Warstwa prezentacji"]
@@ -401,8 +401,8 @@ Podział bibliotek z CMake:
   `yaml-cpp`. Obsługa Hamlib jest dodawana tylko wtedy, gdy biblioteka
   została włączona i wykryta.
 - `logger_ui` zawiera główne okno i zasoby Qt; linkuje `logger_core`.
-- `contest_logger` łączy punkt wejścia aplikacji z `logger_ui`.
-- `contest_logger_server` łączy punkt wejścia serwera z `logger_core`, bez
+- `lnxlog` łączy punkt wejścia aplikacji z `logger_ui`.
+- `lnxlog_server` łączy punkt wejścia serwera z `logger_core`, bez
   zależności od głównego okna.
 
 ## Odpowiedzialności modułów

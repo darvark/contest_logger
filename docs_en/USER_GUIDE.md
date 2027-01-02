@@ -1,4 +1,4 @@
-# Contest Logger — User Guide
+# LnxLog — User Guide
 
 > **Incomplete English translation:** Some sections still contain untranslated
 > Polish text. For reliable instructions, use the
@@ -6,7 +6,7 @@
 
 Document version: 0.2.0 (matches `project(VERSION 0.2.0)` in `CMakeLists.txt`).
 
-Contest Logger is a cross-platform (Linux, Windows) contest logger for amateur
+LnxLog is a cross-platform (Linux, Windows) contest logger for amateur
 radio, written in C++20/Qt 6. The window layout and operation are modeled on
 DXLog: a central log window, QSO-entry panel, F1–F8 keys, bandmap,
 Check callsign/Check partial windows, statistics, and contest-score summary.
@@ -75,7 +75,7 @@ sudo apt install cmake ninja-build g++ qt6-base-dev qt6-serialport-dev qt6-tools
   libqt6sql6-sqlite libyaml-cpp-dev libhamlib-dev
 cmake --preset release
 cmake --build --preset release
-./build/release/contest_logger
+./build/release/lnxlog
 ```
 
 Tests build i run in separate directory Debug:
@@ -103,25 +103,26 @@ Building without Hamlib: `-DLOGGER_ENABLE_HAMLIB=OFF`. Guide for Windows
 | `LOGGER_ENABLE_HAMLIB` | detected | Enables/disables support Hamlib. |
 | `HAMLIB_INCLUDE_DIR`, `HAMLIB_LIBRARY` | — | Manual selection Hamlib. |
 | `BUILD_TESTING` | `ON` in Debug, `OFF` in Release | Builds tests (`ctest`). |
-| `CONTEST_LOGGER_BUILD_DOC_TOOLS` | `OFF` | Builds tool `doc_screenshots` to generating screenshots ekranu documentation. |
+| `LNXLOG_BUILD_DOC_TOOLS` | `OFF` | Builds tool `doc_screenshots` to generating screenshots ekranu documentation. |
 
 ## 2. Application files and locations
 
 Application uses directory data Qt (`QStandardPaths::GenericDataLocation`) i name
-application `ContestLogger`:
+application `LnxLog`:
 
 | Data | Linux | Windows |
 |---|---|---|
 | Logs SQLite | pliki `.lcl` in selected locations | jw. |
 | Copies automatic | `…/backups/<identyfikator-file>/automatic-RRRR-MM-DD.sqlite` | jw. |
 | Downloaded `master.scp`, `wl_cty.dat` | directory data application | jw. |
-| Settings (QSettings, INI) | `…/config/ContestLogger/ContestLogger.ini` | jw. |
+| Settings (QSettings, INI) | `…/config/LnxLog/LnxLog.ini` | jw. |
 | Definitions contest YAML | `…/contests/*.yaml`, `…/contests/*.yml` | jw. |
 
 Przy first startup, also after installation package, application creates
 directory data, file configuration i subdirectory `contests`, ale not creates log. Old settings
-with `~/.config/ContestLogger/ContestLogger.conf` (Linux) or rejestru
-`HKEY_CURRENT_USER\Software\ContestLogger\ContestLogger` (Windows) are one time
+with `~/.config/ContestLogger/ContestLogger.conf` (Linux), rejestru
+`HKEY_CURRENT_USER\Software\ContestLogger\ContestLogger` (Windows), or the
+previous INI file are one time
 copied to new file INI. The originals remain without changes.
 
 New log contains copies currently used data SCP, call history i CTY and
@@ -627,9 +628,9 @@ These F1–F8 messages are sent in CW or RTTY using the active entry context.
 ### GTTY — RTTY
 
 For a complete configuration, safety procedure and source inventory, see the
-[Polish integration guide](../docs/Integracja_Contest_Logger_GTTY.md).
+[Polish integration guide](../docs/Integracja_LnxLog_GTTY.md).
 
-Contest Logger integrates with the modified
+LnxLog integrates with the modified
 [darvark/GTTY](https://github.com/darvark/GTTY) version through XML-RPC;
 GTTY handles reception, audio/FSK and PTT separately.
 
@@ -668,7 +669,7 @@ transmit-time radio mode switching in GTTY. Do not assign the same port
 independently to CAT, PTT and FSK.
 
 ```text
-Contest Logger -------- CAT: frequency and mode -----------> TRX
+LnxLog -------- CAT: frequency and mode -----------> TRX
        |
        +---- XML-RPC ----> GTTY ---- audio/FSK and PTT ------> TRX
 ```
@@ -808,7 +809,7 @@ Zapis updates partnerskie QSO in lokalnej database i trafia to queue
 synchronization.
 
 Export Cabrillo umieszcza row `QTC:` bezposrednio after partnerskim `QSO:`;
-eksport ADIF stores transfer in field `APP_CONTESTLOGGER_QTC`. Liczba zapisanych
+eksport ADIF stores transfer in field `APP_LNXLOG_QTC`. Liczba zapisanych
 messages QTC zwieksza points log. Punktacja WAE not is yet pelna
 implementacja regulaminu: multipliers jednostek WAE/DXCC zalezne from regionu station
 not are modelowane, dlatego score zgloszony jako `CLAIMED-SCORE` can be
@@ -848,7 +849,7 @@ wysylaniu duzego log datagramy are nadawane in order without potwierdzen.
 
 | Field | Zrodlo |
 |---|---|
-| `CREATED-BY` | `Contest Logger <version>` |
+| `CREATED-BY` | `LnxLog <version>` |
 | `CONTEST` | `cabrillo.contest` with definition YAML (np. `CQ-WPX-CW`), in przeciwnym razie identyfikator definition wielkimi literami |
 | `CALLSIGN` | callsign log (*New log*) or callsign station |
 | `LOCATION`, `CLUB`, `OPERATORS`, `SOAPBOX`, `CATEGORY-*` | wlasciwosci log (*New log* / *Log properties*) |
@@ -903,7 +904,7 @@ exchange nadana i odebrana.
 - Odtwarzanie (at closed programie):
 
   ```sh
-  contest_logger --restore-backup ~/.local/share/ContestLogger/backups/<identyfikator-file>/automatic-2026-10-16.sqlite
+  lnxlog --restore-backup ~/.local/share/LnxLog/backups/<identyfikator-file>/automatic-2026-10-16.sqlite
   ```
 
   Odtwarzany is ostatnio open file log. Poprzednia database is zachowywana
@@ -1273,7 +1274,7 @@ Bez header: wiersze rozdzielone spacjami in order `CALL NAME QTH EXCHANGE`.
 Rozpoznawane columns: `CALL`/`CALLSIGN`, `NAME`, `QTH`, `STATE`, `GRID`,
 `SECTION`, `SERIAL`, `REPORT`, `EXCHANGE` and name fields exchange.
 
-### 16.7 INI settings example (`…/config/ContestLogger/ContestLogger.ini`)
+### 16.7 INI settings example (`…/config/LnxLog/LnxLog.ini`)
 
 ```ini
 [station]
@@ -1318,7 +1319,7 @@ For log with window *New log* (CQ WPX CW, SINGLE-OP, LOW) i ustawien as wyzej:
 
 ```text
 START-OF-LOG: 3.0
-CREATED-BY: Contest Logger 0.2.0
+CREATED-BY: LnxLog 0.2.0
 CONTEST: CQ-WPX-CW
 CALLSIGN: SN6U
 CATEGORY-OPERATOR: SINGLE-OP
@@ -1423,7 +1424,7 @@ Materialy programistyczne udostepniaja [MMTTY Engine 1.68a](https://hamsoft.ca/p
 with dokumentacja, przykladami i kodem, a separately also kontrolke ActiveX and
 emulacje TNC. Przed uzyciem or redystrybucja skladnikow should zapoznac itself
 with warunkami uzycia SDK. Samo udostepnienie application/SDK not confirms, that
-can dolaczyc je to instalatora Contest Loggera.
+can dolaczyc je to instalatora LnxLoga.
 
 Rozsadny first etap to proof of concept on Windows: uruchomic MMTTY,
 zestawic kanal remote, wyswietlic odbierane callsigns, odroznic RX from TX and
@@ -1431,13 +1432,13 @@ pozwolic operatorowi jawnie wstawic text to fields QSO. Odbierany ciag not
 powinien automatically create nor zatwierdzac QSO. Dopiero after weryfikacji
 kierunku callsigns, PTT/TX, zamykania procesu i wspoldzielenia karty dzwiekowej
 and portow COM can rozwazyc control nadawaniem tekstu. MMTTY i
-Contest Logger can konkurowac o te same zasoby audio/COM; not should
+LnxLog can konkurowac o te same zasoby audio/COM; not should
 zakladac ich bezpiecznego wspoldzielenia without test with konkretnym radiem i
 konfiguracja.
 
 Do time takiej integracji uzyj MMTTY separately i move received callsign and
 exchange manually to formularza loggera; walidacja, duplicate-check i save QSO
-remain in Contest Loggerze.
+remain in LnxLogze.
 
 ### Keyer CW
 
@@ -1477,7 +1478,7 @@ remain in Contest Loggerze.
 | `SO2V requires one connected radio with two accessible VFOs…` | Radio niepodlaczone, has one VFO or wlaczone is SO2R. |
 | `DX cluster settings required` | Podaj host i callsign. |
 | Export rejected | Komunikat wskazuje QSO i field; correct je dwuklikiem in log. |
-| Uszkodzona database at startup | Odtworz copy: `contest_logger --restore-backup <file>`. |
+| Uszkodzona database at startup | Odtworz copy: `lnxlog --restore-backup <file>`. |
 
 ## 19. Regenerating screenshots
 
@@ -1485,7 +1486,7 @@ Zrzuty in `docs/images/` generuje tool `tools/doc_screenshots.cpp` on
 data demonstracyjnych (tymczasowa database i settings, radio Mock):
 
 ```sh
-cmake -S . -B build -DCONTEST_LOGGER_BUILD_DOC_TOOLS=ON
+cmake -S . -B build -DLNXLOG_BUILD_DOC_TOOLS=ON
 cmake --build build --target doc_screenshots
 QT_QPA_PLATFORM=offscreen ./build/doc_screenshots docs/images
 ```

@@ -267,7 +267,7 @@ jobs:
             [[ "$(rpm -qp --qf '%{VERSION}' "${packages[0]}")" == "$VERSION" ]]
             dnf install -y "./${packages[0]}"
           fi
-          [[ "$(contest_logger --version)" == "ContestLogger $VERSION" ]]
+          [[ "$(lnxlog --version)" == "LnxLog $VERSION" ]]
           mkdir release-assets
           cp "${packages[0]}" "release-assets/$DISTRO-$(basename "${packages[0]}")"
       - uses: actions/upload-artifact@v4

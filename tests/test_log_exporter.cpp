@@ -180,7 +180,7 @@ void LogExporterTest::writesCompleteCabrilloV3Header()
     earlier.id = 1;
     logger::LogExportOptions options;
     options.claimedScore = 1234;
-    options.createdBy = QStringLiteral("Contest Logger 9.9");
+    options.createdBy = QStringLiteral("LnxLog 9.9");
     QString error;
     QVERIFY2(logger::LogExporter::writeFile(
                  path, logger::LogExportFormat::Cabrillo, log, &contestDefinition,
@@ -191,7 +191,7 @@ void LogExporterTest::writesCompleteCabrilloV3Header()
     const QString contents = QString::fromUtf8(file.readAll());
     const QStringList expectedHeader{
         QStringLiteral("START-OF-LOG: 3.0"),
-        QStringLiteral("CREATED-BY: Contest Logger 9.9"),
+        QStringLiteral("CREATED-BY: LnxLog 9.9"),
         QStringLiteral("CONTEST: CQ-WPX-CW"),
         QStringLiteral("CALLSIGN: SN6U"),
         QStringLiteral("LOCATION: DX"),
@@ -224,7 +224,7 @@ void LogExporterTest::writesArrlSweepstakesCabrilloWithoutRst()
     logger::ContestDefinition contestDefinition;
     QString error;
     const QString yamlPath = QStringLiteral(
-        CONTEST_LOGGER_TEST_SOURCE_DIR "/contests/examples/arrl-ss-cw.yaml");
+        LNXLOG_TEST_SOURCE_DIR "/contests/examples/arrl-ss-cw.yaml");
     QVERIFY2(logger::ContestDefinitionLoader().loadFile(
                  yamlPath, contestDefinition, &error),
              qPrintable(error));
@@ -454,7 +454,7 @@ void LogExporterTest::exportsBundledProfileCabrilloExchanges()
         logger::ContestDefinition contestDefinition;
         QString error;
         const QString definitionPath = QStringLiteral(
-            CONTEST_LOGGER_TEST_SOURCE_DIR "/contests/examples/%1")
+            LNXLOG_TEST_SOURCE_DIR "/contests/examples/%1")
                                            .arg(scenario.file);
         QVERIFY2(logger::ContestDefinitionLoader().loadFile(
                      definitionPath, contestDefinition, &error),
@@ -689,7 +689,7 @@ void LogExporterTest::exportsWaeQtcImmediatelyAfterPartnerQso()
     QFile adifFile(adifPath);
     QVERIFY(adifFile.open(QIODevice::ReadOnly));
     const QByteArray adif = adifFile.readAll();
-    QVERIFY(adif.contains("APP_CONTESTLOGGER_QTC"));
+    QVERIFY(adif.contains("APP_LNXLOG_QTC"));
     QVERIFY(adif.contains("\"group_number\":1"));
     QVERIFY(adif.contains("\"serial_number\":18"));
 }

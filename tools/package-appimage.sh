@@ -6,7 +6,7 @@ usage() {
     cat <<'EOF'
 Usage: bash tools/package-appimage.sh [options]
 
-Build a Linux AppImage for Contest Logger.
+Build a Linux AppImage for LnxLog.
   --linuxdeploy PATH       Default: ./linuxdeploy-x86_64.AppImage
     --qt-plugin PATH         Optional Qt deployment plugin; otherwise deploy Qt plugins directly
   --no-hamlib              Build without hardware CAT/CW support
@@ -108,7 +108,7 @@ cmake -S "$source_dir" -B "$build_dir" \
     -DCMAKE_INSTALL_PREFIX=/usr \
     -DBUILD_SHARED_LIBS=OFF \
     -DBUILD_TESTING=OFF \
-    -DCONTEST_LOGGER_BUILD_DOC_TOOLS=OFF \
+    -DLNXLOG_BUILD_DOC_TOOLS=OFF \
     -DLOGGER_ENABLE_HAMLIB="$hamlib" \
     -DLOGGER_REQUIRE_HAMLIB="$hamlib"
 cmake --build "$build_dir" --config Release --parallel "$jobs"
@@ -116,14 +116,14 @@ cmake --build "$build_dir" --config Release --parallel "$jobs"
 version=$(sed -n 's/^set(CPACK_PACKAGE_VERSION "\(.*\)")$/\1/p' \
     "$build_dir/CPackConfig.cmake")
 [[ -n $version ]] || die "Could not determine package version from CPackConfig.cmake."
-output_file="$output_dir/ContestLogger-$version-x86_64.AppImage"
+output_file="$output_dir/LnxLog-$version-x86_64.AppImage"
 if [[ -e $output_file && $overwrite == 0 ]]; then
     die "Output already exists: $output_file (use --overwrite to replace it)."
 fi
 
 work_dir=$(mktemp -d "$build_dir/appimage-work.XXXXXXXX")
 trap 'rm -rf -- "$work_dir"' EXIT
-appdir="$work_dir/ContestLogger.AppDir"
+appdir="$work_dir/LnxLog.AppDir"
 plugin_bin="$work_dir/plugin-bin"
 mkdir -p -- "$appdir" "$plugin_bin"
 if [[ -n $qt_plugin ]]; then
@@ -131,9 +131,9 @@ if [[ -n $qt_plugin ]]; then
 fi
 DESTDIR="$appdir" cmake --install "$build_dir" --config Release
 
-desktop_file="$appdir/usr/share/applications/contest-logger.desktop"
-[[ -x $appdir/usr/bin/contest_logger ]] || die "Installed contest_logger binary is missing."
-[[ -x $appdir/usr/bin/contest_logger_server ]] || die "Installed server binary is missing."
+desktop_file="$appdir/usr/share/applications/lnxlog.desktop"
+[[ -x $appdir/usr/bin/lnxlog ]] || die "Installed lnxlog binary is missing."
+[[ -x $appdir/usr/bin/lnxlog_server ]] || die "Installed server binary is missing."
 [[ -f $desktop_file ]] || die "Installed desktop entry is missing."
 
 printf 'Building AppImage: %s\n' "$output_file"
@@ -142,10 +142,10 @@ if ((overwrite)); then
 fi
 deploy_args=(
     --appdir "$appdir"
-    --executable "$appdir/usr/bin/contest_logger"
-    --executable "$appdir/usr/bin/contest_logger_server"
+    --executable "$appdir/usr/bin/lnxlog"
+    --executable "$appdir/usr/bin/lnxlog_server"
     --desktop-file "$desktop_file"
-    --icon-file "$source_dir/resources/contest-logger.png"
+    --icon-file "$source_dir/resources/lnxlog.png"
 )
 if [[ -n $qt_plugin ]]; then
     deploy_args+=(--plugin qt)

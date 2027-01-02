@@ -106,7 +106,7 @@ current-log data, no appearance or persistent-setting changes.
 
 ### Stage I Verification (2026-12-03)
 
-- Built `ui_tests` and `contest_logger` with the `debug` preset under WSL.
+- Built `ui_tests` and `lnxlog` with the `debug` preset under WSL.
 - New tests and direct regressions: **9 passed, 0 failed** (including
   init/cleanup and two multiplier-test variants).
 - Full `ui_tests` run: **87 passed, 6 failed**. All six failures were also
@@ -181,7 +181,7 @@ migration.
 
 ### Stage II Verification (2026-12-03)
 
-- Built `ui_tests` and `contest_logger` with the `debug` preset under WSL.
+- Built `ui_tests` and `lnxlog` with the `debug` preset under WSL.
 - Targeted tests: **24 passed, 0 failed** (with init/cleanup).
   They cover save/read/reset, 12 invalid-entry variants, rejection of an
   invalid model before save, fatal read/write errors, alpha preservation,
@@ -246,7 +246,7 @@ Acceptance: appearance remains after a new QSO, spot, band or contest change.
 
 ### Stage III Verification
 
-- Built `ui_tests` and `contest_logger` with the `debug` preset under WSL.
+- Built `ui_tests` and `lnxlog` with the `debug` preset under WSL.
 - Targeted tests: **29 passed, 0 failed** (with init/cleanup).
   Four new integration tests cover startup and diagnostics, all 16 panels,
   A/B independence, form rebuilding, appending a QSO, Check partial, band-map,
@@ -313,7 +313,7 @@ add a separate temporary editor in stage IV.
 
 ### Stage IV Verification
 
-- Built `ui_tests` and `contest_logger` with the `debug` preset under WSL.
+- Built `ui_tests` and `lnxlog` with the `debug` preset under WSL.
 - Targeted tests: **40 passed, 0 failed** (with init/cleanup).
 - Full UI run after final transparent-field support: **117 passed, 6 failed**.
   They are the same six failures described and reproduced without appearance
@@ -386,7 +386,7 @@ multiple panels.
 
 ### Stage V Verification
 
-- Built `ui_tests` and `contest_logger` with the `debug` preset under WSL.
+- Built `ui_tests` and `lnxlog` with the `debug` preset under WSL.
 - Targeted tests: **48 passed, 0 failed** (with init/cleanup).
 - Full UI run after palette-preview completion and floating-dock behavior test:
   **125 passed, 6 failed**. The failures are the same six tests described and
@@ -454,7 +454,7 @@ At large fonts, scrolling is allowed; text overlap is not.
 
 ### Stage VI Verification
 
-- Build `ui_tests` and `contest_logger`: successful under WSL/Qt 6.
+- Build `ui_tests` and `lnxlog`: successful under WSL/Qt 6.
 - New cases at 8/32 pt cover every role for all 16 panels, floating Summary,
   hidden form B, form and CW scrolling, independently larger heading/invalid-
   QSO fonts, restart, and CQ WW with dynamic multiplier columns.
@@ -531,7 +531,7 @@ The tests detected and helped correct two problems:
 
 Environment: Linux under WSL, Qt 6.10.2, GCC 15.2, Qt platform `offscreen`.
 
-- Build `ui_tests` and `contest_logger`: successful.
+- Build `ui_tests` and `lnxlog`: successful.
 - All appearance tests and directly related palette, scoring, log creation,
   and performance tests, in separate processes for `QT_SCALE_FACTOR=1`,
   `1.5`, `2`: **60 passed, 0 failed** each time.
@@ -572,7 +572,7 @@ matrix on both platforms:
 
 - `main_window.h/.cpp`: registry, settings integration, refresh, and geometry.
 - `CMakeLists.txt`: new sources in `logger_ui`, translation extraction.
-- `translations/contest_logger_pl.ts`: new Polish text.
+- `translations/lnxlog_pl.ts`: new Polish text.
 - [USER_GUIDE.md](./USER_GUIDE.md): operation, save, and reset.
 - [ARCHITECTURE.md](./ARCHITECTURE.md): model and local storage.
 - [FEATURES.md](../FEATURES.md): implemented features only.
@@ -593,7 +593,7 @@ matrix on both platforms:
   included so relative links from the plan work offline. The manual opens by
   filename regardless of document order. Each switch sets the proper Markdown
   source link.
-- Build `ui_tests`, `contest_logger`, and `contest_logger_server`: successful.
+- Build `ui_tests`, `lnxlog`, and `lnxlog_server`: successful.
   Targeted Help, Polish-catalog restart, registry, role, and editor tests:
   **7 passed, 0 failed**.
 - The Help test covers seven documents, opening the plan, relative links to the

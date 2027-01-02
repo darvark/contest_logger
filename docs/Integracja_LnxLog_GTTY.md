@@ -1,4 +1,4 @@
-# Integracja Contest Logger i GTTY dla RTTY
+# Integracja LnxLog i GTTY dla RTTY
 
 Dokument opisuje obecny kod, a nie wszystkie funkcje planowane wcześniej.
 Integracja wymaga
@@ -8,7 +8,7 @@ oddzielnie może nie obsługiwać wymaganych metod.
 ## Podział odpowiedzialności
 
 ```text
-Contest Logger -------- CAT: częstotliwość i emisja --------> TRX
+LnxLog -------- CAT: częstotliwość i emisja --------> TRX
        |
        +---- XML-RPC ----> GTTY ---- audio/FSK i osobne PTT --> TRX
                              ^
@@ -17,8 +17,8 @@ TRX -------- audio RX -------+
 
 | Zadanie | Program |
 |---|---|
-| Sterowanie częstotliwością, pasmem i emisją radia przez CAT | Contest Logger |
-| Rozwinięcie makr, formularz QSO, numeracja i zapis łączności | Contest Logger |
+| Sterowanie częstotliwością, pasmem i emisją radia przez CAT | LnxLog |
+| Rozwinięcie makr, formularz QSO, numeracja i zapis łączności | LnxLog |
 | Sterowanie PTT, generowanie i dekodowanie RTTY | GTTY |
 | Przekazywanie tekstu i kliknięć w odbiór | XML-RPC między programami |
 
@@ -134,7 +134,7 @@ cmake --build build --target gtty test_fldigi_rpc test_xmlrpc
 ctest --test-dir build --output-on-failure -R '^test_(fldigi_rpc|xmlrpc)$'
 
 # W katalogu contest_logger
-cmake --build build/debug --target contest_logger ui_tests radio_tests
+cmake --build build/debug --target lnxlog ui_tests radio_tests
 ctest --test-dir build/debug --output-on-failure -R '^radio_tests$'
 GTTY_FLDIGI_TEST_SERVER="$(realpath ../GTTY/build/tests/test_fldigi_rpc)" \
   QT_QPA_PLATFORM=offscreen build/debug/ui_tests realGttyRpcInterop gttyLiveInput

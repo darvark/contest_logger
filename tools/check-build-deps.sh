@@ -5,7 +5,7 @@ usage() {
     cat <<'EOF'
 Usage: bash tools/check-build-deps.sh [--all]
 
-List missing system packages for building Contest Logger on Debian/Ubuntu
+List missing system packages for building LnxLog on Debian/Ubuntu
 or Fedora. Hamlib is reported separately because it is optional.
   --all  Also list all required packages and their installed status.
 The package database is read with sudo; no packages are installed or updated.

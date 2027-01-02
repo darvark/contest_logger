@@ -36,10 +36,9 @@ bool writeDefinition(const QString &path, const QByteArray &contents, QString *e
     return true;
 }
 
-bool copyLegacyApplicationData(const QString &directory, QString *error)
+bool copyLegacyApplicationData(const QString &legacyDirectory,
+                               const QString &directory, QString *error)
 {
-    const QString legacyDirectory =
-        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     if (legacyDirectory.isEmpty()
         || QDir::cleanPath(legacyDirectory) == QDir::cleanPath(directory)
         || !QFileInfo(legacyDirectory).isDir()) {
@@ -147,7 +146,25 @@ bool initializeApplicationData(QString *error)
                      .arg(directory);
         return false;
     }
-    if (!copyLegacyApplicationData(directory, error)) {
+    const bool renamedApplication =
+        QCoreApplication::applicationName() == QLatin1String("LnxLog")
+        && QCoreApplication::organizationName() == QLatin1String("LnxLog");
+    const QString oldDirectory = QDir(
+        QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation))
+                                     .filePath(QStringLiteral("ContestLogger"));
+    const QString newSettingsPath = QDir(directory).filePath(
+        QStringLiteral("config/LnxLog/LnxLog.ini"));
+    if (renamedApplication && !QFileInfo::exists(newSettingsPath)) {
+        if (!copyLegacyApplicationData(
+                QDir(oldDirectory).filePath(QStringLiteral("ContestLogger")),
+                directory, error)
+            || !copyLegacyApplicationData(oldDirectory, directory, error)) {
+            return false;
+        }
+    }
+    if (!copyLegacyApplicationData(
+            QStandardPaths::writableLocation(QStandardPaths::AppDataLocation),
+            directory, error)) {
         return false;
     }
     if (!QDir().mkpath(contestDefinitionsDirectory())) {
@@ -165,14 +182,25 @@ bool initializeApplicationData(QString *error)
     QSettings settings;
     settings.setFallbacksEnabled(false);
     if (!QFileInfo::exists(settings.fileName())) {
-        const QStringList keys = previous.allKeys();
-        if (previous.status() != QSettings::NoError) {
+        const QString oldSettingsPath = QDir(oldDirectory).filePath(
+            QStringLiteral("config/ContestLogger/ContestLogger.ini"));
+        QSettings oldIni(oldSettingsPath, QSettings::IniFormat);
+        QSettings oldNative(QSettings::NativeFormat, QSettings::UserScope,
+                            QStringLiteral("ContestLogger"),
+                            QStringLiteral("ContestLogger"));
+        QSettings *source = &previous;
+        if (renamedApplication) {
+            source = QFileInfo::exists(oldSettingsPath) ? &oldIni : &oldNative;
+        }
+        source->setFallbacksEnabled(false);
+        const QStringList keys = source->allKeys();
+        if (source->status() != QSettings::NoError) {
             *error = QCoreApplication::translate(
                 "ApplicationData", "Could not read the previous application settings.");
             return false;
         }
         for (const QString &key : keys) {
-            settings.setValue(key, previous.value(key));
+            settings.setValue(key, source->value(key));
         }
         settings.setValue(QStringLiteral("application/settingsVersion"), 1);
     }

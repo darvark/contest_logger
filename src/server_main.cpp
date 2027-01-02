@@ -11,17 +11,19 @@
 #include <QCommandLineParser>
 #include <QCoreApplication>
 #include <QDir>
+#include <QFileInfo>
+#include <QStandardPaths>
 #include <QTextStream>
 
 int main(int argc, char *argv[])
 {
     QCoreApplication application(argc, argv);
-    QCoreApplication::setOrganizationName(QStringLiteral("ContestLogger"));
-    QCoreApplication::setApplicationName(QStringLiteral("ContestLoggerServer"));
+    QCoreApplication::setOrganizationName(QStringLiteral("LnxLog"));
+    QCoreApplication::setApplicationName(QStringLiteral("LnxLogServer"));
 
     QCommandLineParser parser;
     parser.setApplicationDescription(
-        QStringLiteral("Contest Logger central database and trusted-network server"));
+        QStringLiteral("LnxLog central database and trusted-network server"));
     parser.addHelpOption();
     const QCommandLineOption dataDirectoryOption(
         QStringList{QStringLiteral("data-dir")},
@@ -70,6 +72,12 @@ int main(int argc, char *argv[])
     QString dataDirectory = parser.value(dataDirectoryOption);
     if (dataDirectory.isEmpty()) {
         dataDirectory = logger::applicationDataDirectory();
+        const QString oldDirectory = QDir(
+            QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation))
+                                         .filePath(QStringLiteral("ContestLoggerServer"));
+        if (!QFileInfo::exists(dataDirectory) && QFileInfo(oldDirectory).isDir()) {
+            dataDirectory = oldDirectory;
+        }
     }
     if (dataDirectory.isEmpty()) {
         errorOutput << "No writable application data directory is available; "

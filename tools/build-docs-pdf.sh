@@ -16,7 +16,7 @@ Convert Markdown documentation to PDF using Pandoc.
 
 Examples:
   bash tools/build-docs-pdf.sh
-  bash tools/build-docs-pdf.sh --combined contest-logger.pdf
+  bash tools/build-docs-pdf.sh --combined lnxlog.pdf
   bash tools/build-docs-pdf.sh docs/Instrukcja_obslugi.md README.md
 EOF
 }
@@ -118,7 +118,7 @@ if ((create_combined)); then
     trap 'rm -f -- "$combined_temp"' EXIT
 
     {
-        printf '%s\n' '% Contest Logger - Dokumentacja'
+        printf '%s\n' '% LnxLog - Dokumentacja'
         printf '%s\n\n' '%'
         for file in "${input_files[@]}"; do
             printf '\n\\newpage\n\n'

@@ -10,6 +10,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QSettings>
+#include <QScopeGuard>
 #include <QSqlDatabase>
 #include <QSqlError>
 #include <QStandardPaths>
@@ -28,6 +29,7 @@ private slots:
     void cleanup();
     void firstStartCreatesSettingsDatabaseAndDefinitions();
     void migratesPreviousSettingsOnlyOnce();
+    void migratesRenamedApplicationData();
     void preservesEditedDefinitionsAndDiscoversYamlAndYml();
     void reportsInvalidAndDuplicateDefinitions();
     void importsPersistAndReplaceTheExistingFile();
@@ -72,7 +74,7 @@ void ApplicationDataTest::initTestCase()
     Q_INIT_RESOURCE(contests);
     QVERIFY(m_legacySettings.isValid());
     QStandardPaths::setTestModeEnabled(true);
-    QCoreApplication::setOrganizationName(QStringLiteral("ContestLoggerStartupTest"));
+    QCoreApplication::setOrganizationName(QStringLiteral("LnxLogStartupTest"));
 }
 
 void ApplicationDataTest::init()
@@ -135,7 +137,7 @@ void ApplicationDataTest::firstStartCreatesSettingsDatabaseAndDefinitions()
         QSqlDatabase database = QSqlDatabase::addDatabase(
             QStringLiteral("QSQLITE"), connection);
         database.setDatabaseName(QDir(applicationDataDirectory()).filePath(
-            QStringLiteral("contest-logger.sqlite")));
+            QStringLiteral("lnxlog.sqlite")));
         QVERIFY2(database.open(), qPrintable(database.lastError().text()));
         SqliteRepository repository(database);
         QVERIFY2(repository.initialize(&error), qPrintable(error));
@@ -174,6 +176,61 @@ void ApplicationDataTest::migratesPreviousSettingsOnlyOnce()
     QCOMPARE(QSettings().value(QStringLiteral("station/callsign")).toString(),
              QStringLiteral("SP2NEW"));
     QVERIFY(!QSettings().contains(QStringLiteral("radio/model")));
+}
+
+void ApplicationDataTest::migratesRenamedApplicationData()
+{
+#ifdef Q_OS_LINUX
+    QTemporaryDir dataHome;
+    QVERIFY(dataHome.isValid());
+    const QByteArray oldDataHome = qgetenv("XDG_DATA_HOME");
+    const bool hadDataHome = qEnvironmentVariableIsSet("XDG_DATA_HOME");
+    const QString oldApp = QCoreApplication::applicationName();
+    const QString oldOrg = QCoreApplication::organizationName();
+    const auto restore = qScopeGuard([&] {
+        QStandardPaths::setTestModeEnabled(true);
+        QCoreApplication::setApplicationName(oldApp);
+        QCoreApplication::setOrganizationName(oldOrg);
+        if (hadDataHome) {
+            qputenv("XDG_DATA_HOME", oldDataHome);
+        } else {
+            qunsetenv("XDG_DATA_HOME");
+        }
+    });
+    qputenv("XDG_DATA_HOME", dataHome.path().toUtf8());
+    QStandardPaths::setTestModeEnabled(false);
+    QCoreApplication::setApplicationName(QStringLiteral("LnxLog"));
+    QCoreApplication::setOrganizationName(QStringLiteral("LnxLog"));
+    const QDir oldDirectory(dataHome.filePath(QStringLiteral("ContestLogger")));
+    QVERIFY(QDir().mkpath(oldDirectory.filePath(QStringLiteral("contests"))));
+    QFile oldDefinition(oldDirectory.filePath(QStringLiteral("contests/custom.yaml")));
+    QVERIFY(oldDefinition.open(QIODevice::WriteOnly));
+    QCOMPARE(oldDefinition.write("custom"), 6);
+    oldDefinition.close();
+    {
+        QSettings old(oldDirectory.filePath(
+                          QStringLiteral("config/ContestLogger/ContestLogger.ini")),
+                      QSettings::IniFormat);
+        old.setValue(QStringLiteral("ui/language"), QStringLiteral("pl"));
+        old.setValue(QStringLiteral("session/logFile"), QStringLiteral("/my-log.lcl"));
+        old.sync();
+        QCOMPARE(old.status(), QSettings::NoError);
+    }
+
+    QString error;
+    QVERIFY2(initializeApplicationData(&error), qPrintable(error));
+    QCOMPARE(QSettings().value(QStringLiteral("ui/language")).toString(), QStringLiteral("pl"));
+    QCOMPARE(QSettings().value(QStringLiteral("session/logFile")).toString(),
+             QStringLiteral("/my-log.lcl"));
+    QVERIFY(QFileInfo::exists(QDir(contestDefinitionsDirectory()).filePath(
+        QStringLiteral("custom.yaml"))));
+    QVERIFY(QFileInfo::exists(oldDefinition.fileName()));
+    QSettings().setValue(QStringLiteral("ui/language"), QStringLiteral("en"));
+    QVERIFY2(initializeApplicationData(&error), qPrintable(error));
+    QCOMPARE(QSettings().value(QStringLiteral("ui/language")).toString(), QStringLiteral("en"));
+#else
+    QSKIP("This test isolates the data directory using XDG_DATA_HOME.");
+#endif
 }
 
 void ApplicationDataTest::preservesEditedDefinitionsAndDiscoversYamlAndYml()

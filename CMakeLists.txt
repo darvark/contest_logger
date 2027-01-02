@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(ContestLogger
-    VERSION 0.2.4
-    DESCRIPTION "Cross-platform amateur radio contest logger"
+project(LnxLog
+    VERSION 0.3.0
+    DESCRIPTION "Linux amateur radio contest logger"
     LANGUAGES CXX
 )
 
@@ -119,16 +119,16 @@ add_library(logger_ui STATIC
 )
 target_link_libraries(logger_ui PUBLIC logger_core)
 target_compile_definitions(logger_ui PRIVATE
-    CONTEST_LOGGER_VERSION="${PROJECT_VERSION}")
+    LNXLOG_VERSION="${PROJECT_VERSION}")
 
-add_executable(contest_logger
+add_executable(lnxlog
     src/main.cpp
 )
-target_link_libraries(contest_logger PRIVATE logger_ui)
-target_compile_definitions(contest_logger PRIVATE
-    CONTEST_LOGGER_VERSION="${PROJECT_VERSION}")
-qt_add_translations(contest_logger
-    TS_FILES translations/contest_logger_pl.ts
+target_link_libraries(lnxlog PRIVATE logger_ui)
+target_compile_definitions(lnxlog PRIVATE
+    LNXLOG_VERSION="${PROJECT_VERSION}")
+qt_add_translations(lnxlog
+    TS_FILES translations/lnxlog_pl.ts
     RESOURCE_PREFIX "/i18n"
     SOURCES src/main.cpp src/ui/main_window.cpp src/ui/qtc_dialog.cpp
             src/ui/appearance_dialog.cpp src/ui/appearance_panel.cpp src/ui/appearance_settings.cpp
@@ -144,83 +144,83 @@ qt_add_translations(contest_logger
             include/logger/network/gtty_client.h
 )
 
-add_executable(contest_logger_server
+add_executable(lnxlog_server
     src/server_main.cpp
 )
-target_link_libraries(contest_logger_server PRIVATE logger_core)
+target_link_libraries(lnxlog_server PRIVATE logger_core)
 
-option(CONTEST_LOGGER_BUILD_DOC_TOOLS
+option(LNXLOG_BUILD_DOC_TOOLS
     "Build the tool that regenerates documentation screenshots" OFF)
-if(CONTEST_LOGGER_BUILD_DOC_TOOLS)
+if(LNXLOG_BUILD_DOC_TOOLS)
     add_executable(doc_screenshots tools/doc_screenshots.cpp)
     target_link_libraries(doc_screenshots PRIVATE logger_ui)
 endif()
 
 if(WIN32)
-    set(_contest_logger_runtime_dirs)
+    set(_lnxlog_runtime_dirs)
     if(VCPKG_INSTALLED_DIR AND VCPKG_TARGET_TRIPLET)
-        list(APPEND _contest_logger_runtime_dirs
+        list(APPEND _lnxlog_runtime_dirs
             "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin")
     endif()
     if(HAMLIB_RUNTIME_DIR)
-        list(APPEND _contest_logger_runtime_dirs "${HAMLIB_RUNTIME_DIR}")
+        list(APPEND _lnxlog_runtime_dirs "${HAMLIB_RUNTIME_DIR}")
     endif()
-    install(TARGETS contest_logger
+    install(TARGETS lnxlog
         RUNTIME DESTINATION bin
-        RUNTIME_DEPENDENCY_SET contest_logger_runtime
+        RUNTIME_DEPENDENCY_SET lnxlog_runtime
     )
-    if(_contest_logger_runtime_dirs)
-        install(RUNTIME_DEPENDENCY_SET contest_logger_runtime
+    if(_lnxlog_runtime_dirs)
+        install(RUNTIME_DEPENDENCY_SET lnxlog_runtime
             RUNTIME DESTINATION bin
-            DIRECTORIES ${_contest_logger_runtime_dirs}
+            DIRECTORIES ${_lnxlog_runtime_dirs}
             PRE_EXCLUDE_REGEXES "api-ms-" "ext-ms-"
             POST_EXCLUDE_REGEXES
                 ".*[/\\\\]Windows[/\\\\]System32[/\\\\].*"
         )
     else()
-        install(RUNTIME_DEPENDENCY_SET contest_logger_runtime
+        install(RUNTIME_DEPENDENCY_SET lnxlog_runtime
             RUNTIME DESTINATION bin
             PRE_EXCLUDE_REGEXES "api-ms-" "ext-ms-"
             POST_EXCLUDE_REGEXES
                 ".*[/\\\\]Windows[/\\\\]System32[/\\\\].*"
         )
     endif()
-    install(TARGETS contest_logger_server
+    install(TARGETS lnxlog_server
         RUNTIME DESTINATION bin
-        RUNTIME_DEPENDENCY_SET contest_logger_runtime
+        RUNTIME_DEPENDENCY_SET lnxlog_runtime
     )
 else()
-    install(TARGETS contest_logger
+    install(TARGETS lnxlog
         RUNTIME DESTINATION bin
     )
-    install(TARGETS contest_logger_server
+    install(TARGETS lnxlog_server
         RUNTIME DESTINATION bin
     )
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    install(FILES resources/contest-logger.desktop
+    install(FILES resources/lnxlog.desktop
         DESTINATION share/applications
     )
-    install(FILES resources/contest-logger.svg
+    install(FILES resources/lnxlog.svg
         DESTINATION share/icons/hicolor/scalable/apps
     )
 endif()
 install(DIRECTORY contests/examples/
-    DESTINATION share/contest-logger/contests
+    DESTINATION share/lnxlog/contests
 )
 install(FILES README.md README.en.md CHANGELOG.md TODO.md
     FUNKCJONALNOSCI.md FEATURES.md LICENSE
-    DESTINATION share/doc/contest-logger
+    DESTINATION share/doc/lnxlog
 )
 install(DIRECTORY docs/
-    DESTINATION share/doc/contest-logger/docs
+    DESTINATION share/doc/lnxlog/docs
 )
 install(DIRECTORY docs_en/
-    DESTINATION share/doc/contest-logger/docs_en
+    DESTINATION share/doc/lnxlog/docs_en
 )
 
-set(CPACK_PACKAGE_NAME "ContestLogger")
-set(CPACK_PACKAGE_VENDOR "Contest Logger contributors")
+set(CPACK_PACKAGE_NAME "LnxLog")
+set(CPACK_PACKAGE_VENDOR "LnxLog contributors")
 set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY
     "Cross-platform amateur radio contest logger")
@@ -230,15 +230,15 @@ else()
     set(CPACK_GENERATOR "TGZ")
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    set(CPACK_PACKAGE_CONTACT "Contest Logger contributors" CACHE STRING
+    set(CPACK_PACKAGE_CONTACT "LnxLog contributors" CACHE STRING
         "Package maintainer (prefer Name <email>)")
-    set(CPACK_DEBIAN_PACKAGE_NAME "contest-logger")
+    set(CPACK_DEBIAN_PACKAGE_NAME "lnxlog")
     set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
     set(CPACK_DEBIAN_PACKAGE_SECTION "hamradio")
     set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
     # Qt loads the SQL driver and platform plugins dynamically.
     set(CPACK_DEBIAN_PACKAGE_DEPENDS "libqt6sql6-sqlite, qt6-qpa-plugins")
-    set(CPACK_RPM_PACKAGE_NAME "contest-logger")
+    set(CPACK_RPM_PACKAGE_NAME "lnxlog")
     set(CPACK_RPM_FILE_NAME RPM-DEFAULT)
     set(CPACK_RPM_PACKAGE_LICENSE "GPL-3.0-only")
     set(CPACK_RPM_PACKAGE_GROUP "Applications/Communications")
@@ -248,13 +248,13 @@ endif()
 include(CPack)
 
 if(CMAKE_BUILD_TYPE STREQUAL "Release")
-    set(_contest_logger_build_testing_default OFF)
+    set(_lnxlog_build_testing_default OFF)
 else()
-    set(_contest_logger_build_testing_default ON)
+    set(_lnxlog_build_testing_default ON)
 endif()
 option(BUILD_TESTING
     "Build the testing tree."
-    ${_contest_logger_build_testing_default}
+    ${_lnxlog_build_testing_default}
 )
 
 include(CTest)
@@ -328,20 +328,20 @@ if(BUILD_TESTING)
     qt_add_resources(ui_tests ui_test_translations
         PREFIX "/i18n"
         BASE "${CMAKE_CURRENT_BINARY_DIR}"
-        FILES "${CMAKE_CURRENT_BINARY_DIR}/contest_logger_pl.qm"
+        FILES "${CMAKE_CURRENT_BINARY_DIR}/lnxlog_pl.qm"
     )
     target_compile_definitions(ui_tests PRIVATE
-        CONTEST_LOGGER_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+        LNXLOG_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
     )
     add_test(NAME ui_tests COMMAND ui_tests)
     set_tests_properties(ui_tests PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     )
     target_compile_definitions(contest_tests PRIVATE
-        CONTEST_LOGGER_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+        LNXLOG_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
     )
     target_compile_definitions(export_tests PRIVATE
-        CONTEST_LOGGER_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+        LNXLOG_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
     )
     target_link_libraries(logger_tests PRIVATE logger_core Qt6::Test)
     target_link_libraries(central_repository_tests PRIVATE logger_core Qt6::Test)
