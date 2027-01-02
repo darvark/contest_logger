@@ -179,6 +179,9 @@ Okna narzędziowe (docki; można je przesuwać, odłączać i ukrywać w menu
 
 **Window → Restore default layout** przywraca domyślny układ. Geometria okna
 i układ docków zapisywane są przy zamknięciu programu.
+Opcja **Window → Enable panel docking** włącza lub wyłącza możliwość
+przeciągania paneli między obszarami dokowania; ustawienie jest zapamiętywane.
+Po wyłączeniu nadal można odłączać panele przyciskiem w ich pasku tytułu.
 
 Po wczytaniu logu punktacja jest odtwarzana z jego QSO. Zapis nowego QSO
 chronologicznie na końcu logu aktualizuje punktację, duplikaty, mnożniki
@@ -955,7 +958,7 @@ wymianę nadaną i odebraną.
 | | Disconnect network | |
 | | Network status and queue… | |
 | | CW/RTTY function key messages… | |
-| **Window** | Pokaż/ukryj każde okno narzędziowe; Restore default layout | |
+| **Window** | Pokaż/ukryj każde okno narzędziowe; Enable panel docking; Restore default layout | |
 
 ### Praca w sieci — serwer i klienci
 
@@ -1200,6 +1203,7 @@ pola wymiany nadawanej dla danego kontekstu.
 |---|---|
 | `session/activeContestId` | Log otwierany przy starcie |
 | `ui/mainWindowGeometry`, `ui/mainWindowStateV2` | Geometria i układ docków |
+| `ui/dockSnappingEnabled` | Możliwość przeciągania paneli między obszarami dokowania (domyślnie włączona) |
 
 ## 16. Przykłady konfiguracji
 

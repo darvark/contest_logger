@@ -185,6 +185,9 @@ Windows tool (docki; can je move, detach i hide in menu
 
 **Window → Restore default layout** restores default layout. Geometry window
 i layout docks saved are at zamknieciu application.
+**Window → Enable panel docking** enables or disables dragging panels between
+dock areas; this setting is saved. Panels can still be detached with the title
+bar button when docking is disabled.
 
 After wczytaniu log scoring is restored with its QSO. Zapis new QSO
 chronologically on end log updates punktacje, duplicates, multipliers

@@ -385,6 +385,7 @@ private slots:
     void ctrlWipeClearsCallAndReceivedExchange();
     void supportDataDownloadActionsExist();
     void automaticBackupSettingsArePersisted();
+    void dockSnappingCanBeToggledAndPersists();
     void checkPartialUsesLoggedCallsWithoutReplacingInput();
     void logSearchAndFiltersPreserveChronologicalResults();
     void enterLogsQsoAndRefreshesTable();
@@ -897,6 +898,50 @@ void MainWindowUiTest::networkStationsDockLayoutPersists()
     dock = m_window->findChild<QDockWidget *>(QStringLiteral("networkStationsDock"));
     QVERIFY(dock != nullptr);
     QVERIFY(dock->isVisible());
+}
+
+void MainWindowUiTest::dockSnappingCanBeToggledAndPersists()
+{
+    auto *action = m_window->findChild<QAction *>(QStringLiteral("dockSnappingAction"));
+    QVERIFY(action != nullptr);
+    QVERIFY(action->isCheckable());
+    QVERIFY(action->isChecked());
+
+    const QStringList dockNames{
+        QStringLiteral("checkCallDock"), QStringLiteral("neededSummaryDock"),
+        QStringLiteral("checkPartialDock"), QStringLiteral("dxBandmapDock"),
+        QStringLiteral("dxClusterDock"), QStringLiteral("rateDock"),
+        QStringLiteral("summaryDock"), QStringLiteral("contestInfoDock"),
+        QStringLiteral("greylineDock"), QStringLiteral("networkStationsDock")};
+    for (const QString &name : dockNames) {
+        auto *dock = m_window->findChild<QDockWidget *>(name);
+        QVERIFY2(dock != nullptr, qPrintable(name));
+        QVERIFY(dock->features().testFlag(QDockWidget::DockWidgetMovable));
+    }
+
+    action->trigger();
+    QVERIFY(!action->isChecked());
+    QVERIFY(!QSettings().value(QStringLiteral("ui/dockSnappingEnabled")).toBool());
+    for (const QString &name : dockNames) {
+        auto *dock = m_window->findChild<QDockWidget *>(name);
+        QVERIFY(!dock->features().testFlag(QDockWidget::DockWidgetMovable));
+    }
+
+    m_window->close();
+    m_window.reset();
+    m_window = std::make_unique<MainWindow>(*m_repository);
+    m_window->show();
+    action = m_window->findChild<QAction *>(QStringLiteral("dockSnappingAction"));
+    QVERIFY(action != nullptr);
+    QVERIFY(!action->isChecked());
+    auto *dock = m_window->findChild<QDockWidget *>(QStringLiteral("checkCallDock"));
+    QVERIFY(dock != nullptr);
+    QVERIFY(!dock->features().testFlag(QDockWidget::DockWidgetMovable));
+
+    action->trigger();
+    QVERIFY(action->isChecked());
+    QVERIFY(QSettings().value(QStringLiteral("ui/dockSnappingEnabled")).toBool());
+    QVERIFY(dock->features().testFlag(QDockWidget::DockWidgetMovable));
 }
 
 void MainWindowUiTest::networkStationPresenceFreshnessExpires()

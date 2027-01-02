@@ -5077,14 +5077,33 @@ void MainWindow::createWindowMenu()
 {
     QMenu *windowMenu = menuBar()->addMenu(tr("&Window"));
     windowMenu->setObjectName(QStringLiteral("windowMenu"));
-    for (QDockWidget *dock : {m_checkCallDock, m_neededSummaryDock,
-                              m_checkPartialDock, m_bandmapDock,
-                              m_clusterDock, m_rateDock, m_summaryDock,
-                              m_contestInfoDock, m_greylineDock,
-                              m_networkStationsDock}) {
+    const QList<QDockWidget *> docks{m_checkCallDock, m_neededSummaryDock,
+                                     m_checkPartialDock, m_bandmapDock,
+                                     m_clusterDock, m_rateDock, m_summaryDock,
+                                     m_contestInfoDock, m_greylineDock,
+                                     m_networkStationsDock};
+    for (QDockWidget *dock : docks) {
         windowMenu->addAction(dock->toggleViewAction());
     }
     windowMenu->addSeparator();
+    auto *dockSnappingAction = windowMenu->addAction(tr("Enable panel docking"));
+    dockSnappingAction->setObjectName(QStringLiteral("dockSnappingAction"));
+    dockSnappingAction->setCheckable(true);
+    dockSnappingAction->setChecked(QSettings().value(
+        QStringLiteral("ui/dockSnappingEnabled"), true).toBool());
+    const auto setDockSnappingEnabled = [docks](bool enabled) {
+        for (QDockWidget *dock : docks) {
+            auto features = dock->features();
+            features.setFlag(QDockWidget::DockWidgetMovable, enabled);
+            dock->setFeatures(features);
+        }
+    };
+    setDockSnappingEnabled(dockSnappingAction->isChecked());
+    connect(dockSnappingAction, &QAction::toggled, this,
+            [setDockSnappingEnabled](bool enabled) {
+        QSettings().setValue(QStringLiteral("ui/dockSnappingEnabled"), enabled);
+        setDockSnappingEnabled(enabled);
+    });
     QAction *resetAction = windowMenu->addAction(tr("Restore default layout"));
     resetAction->setObjectName(QStringLiteral("resetLayoutAction"));
     connect(resetAction, &QAction::triggered, this, &MainWindow::resetWindowLayout);

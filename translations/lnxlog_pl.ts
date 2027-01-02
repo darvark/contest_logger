@@ -409,6 +409,7 @@ Autor: %3</translation></message>
     <message><source>Configure ESM messages...</source><translation>Konfiguruj komunikaty ESM...</translation></message>
     <message><source>Auto CQ (F1 repeat)</source><translation>Automatyczne CQ (powtarzaj F1)</translation></message>
     <message><source>Restore default layout</source><translation>Przywróć układ domyślny</translation></message>
+    <message><source>Enable panel docking</source><translation>Włącz dokowanie paneli</translation></message>
     <message><source>Summary</source><translation>Podsumowanie</translation></message>
     <message><source>Contest info</source><translation>Informacje o zawodach</translation></message>
     <message><source>Contest information</source><translation>Informacje o zawodach</translation></message>

@@ -1,51 +1,51 @@
 # LnxLog
 
-Wieloplatformowy logger zawodów krótkofalarskich dla systemów Linux i Windows,
-napisany w C++20 i Qt 6. Obsługuje lokalne logi SQLite, definicje zawodów YAML,
-walidację wymiany, sprawdzanie duplikatów, punktację i mnożniki, wprowadzanie
-QSO z klawiatury, łączność CAT z radiem, opcjonalne sterowanie SO2R przez OTRSP
-oraz opcjonalną synchronizację aktualnie otwartego logu serwera przez zwykły TCP
-w sieci LAN.
-Integracja RTTY bazuje na [GTTY ](https://github.com/gjyoung1974/GTTY);
-szczegóły konfiguracji i wymagane interfejsy opisuje
-[instrukcja użytkownika](docs/Instrukcja_obslugi.md#gtty--rtty).
-Podczas zwykłego dopisywania chronologicznych QSO wynik i tabela logu są
-aktualizowane przyrostowo; edycje i operacje wymagające ponownego przeliczenia
-odświeżają stan logu.
-
-English: [README](README.en.md) · [implemented features](FEATURES.md).
+Cross-platform contest logger for shortwave ham radio on Linux and Windows,
+written in C++20 and Qt 6. It supports local SQLite logs, YAML contest
+definitions, exchange validation, duplicate checking, scoring and multipliers,
+keyboard QSO entry, CAT radio connectivity, optional SO2R control through OTRSP,
+and optional synchronization of the currently open log across a LAN with plain
+TCP.
+RTTY integration uses [GTTY ](https://github.com/gjyoung1974/GTTY); see the [user guide](docs_en/USER_GUIDE.md#gtty--rtty) for setup and
+the required interfaces.
+During normal chronological entry of new QSOs, the score and visible log table
+are updated incrementally; edits and operations requiring recalculation refresh
+the log state.
 
 ![LnxLog](lnxlog.png)
 
-**[Instrukcja użytkownika](docs/Instrukcja_obslugi.md)** zawiera zrzuty ekranu, opis
-konfiguracji, skróty klawiszowe i znane ograniczenia. **[Architektura
-aplikacji](docs/Architektura.md)** opisuje moduły i ich zależności. Przegląd
-zaimplementowanych funkcji znajduje się w [FUNKCJONALNOSCI.md](FUNKCJONALNOSCI.md).
+**[User guide (incomplete English draft)](docs_en/USER_GUIDE.md)** contains
+screenshots, configuration instructions, keyboard shortcuts, and known
+limitations. For reliable instructions, use the
+[Polish user guide](docs/Instrukcja_obslugi.md). **[Application
+architecture](docs_en/ARCHITECTURE.md)** describes the modules and their
+dependencies. An overview of implemented features is available in
+[FEATURES.md](FEATURES.md).
 
-## Wymagania
+## Requirements
 
-- CMake 3.21 lub nowszy, kompilator C++20 i narzędzie budowania.
-- Qt 6.2 lub nowszy: Core, Widgets, Sql, Network, SerialPort, LinguistTools
-  oraz Test (Test jest potrzebny tylko do budowania testów).
-- Wtyczka sterownika SQLite dla Qt (`QSQLITE`); używana przez nią SQLite musi
-  obsługiwać UPSERT (SQLite 3.24.0 lub nowsza).
-- yaml-cpp 0.7 lub nowszy; CMake nie sprawdza numeru wersji.
-- Hamlib do sprzętowej obsługi CAT i CW jest opcjonalna; zalecana wersja to
-  4.6.3 lub nowsza. Bez niej backend Hamlib jest niedostępny.
+- CMake 3.21 or newer, a C++20 compiler, and a build tool.
+- Qt 6.2 or newer: Core, Widgets, Sql, Network, SerialPort, LinguistTools,
+  and Test (Test is required only to build the tests).
+- The SQLite Qt driver plugin (`QSQLITE`); its SQLite library must support
+  UPSERT (SQLite 3.24.0 or newer).
+- yaml-cpp 0.7 or newer; CMake does not check the version number.
+- Hamlib for hardware CAT and CW support is optional; version 4.6.3 or newer
+  is recommended. Without it, the Hamlib backend is unavailable.
 
-Szczegóły, w tym ograniczenia starszych wersji Hamlib i weryfikację zależności,
-opisuje [instrukcja budowania](docs/Budowanie.md#wymagania-i-wersje).
+See the [build guide](docs_en/BUILD_AND_RELEASE.md#requirements-and-versions)
+for details, including older Hamlib limitations and dependency checks.
 
-## Budowanie i testy
+## Building and Testing
 
-Wersja Release bez testów:
+Release build without tests:
 
 ```sh
 cmake --preset release
 cmake --build --preset release
 ```
 
-Wersja Debug z testami:
+Debug build with tests:
 
 ```sh
 cmake --preset debug
@@ -53,54 +53,56 @@ cmake --build --preset debug
 ctest --test-dir build/debug -C Debug --output-on-failure
 ```
 
-GitHub Actions buduje i uruchamia testy, w tym UI, w systemach Ubuntu 24.04,
-Debian 13 i Fedora 45. Job Ubuntu z AddressSanitizer i UndefinedBehaviorSanitizer
-używa Hamlib 4.7.2; pozostałe joby używają bibliotek systemowych. CI sprawdza
-też kod C++ za pomocą Cppcheck i składnię skryptów powłoki. Wykrywanie wycieków
-jest wyłączone w jobie sanitizerów, ponieważ Qt offscreen może pozostawiać
-alokacje przy zamykaniu.
+GitHub Actions builds and runs the tests, including UI tests, on Ubuntu 24.04,
+Debian 13 and Fedora 45. The Ubuntu AddressSanitizer/UndefinedBehaviorSanitizer
+job uses Hamlib 4.7.2; the other jobs use system libraries. CI also checks C++
+with Cppcheck and shell script syntax. Leak detection is disabled in the
+sanitizer job because the Qt offscreen platform may retain allocations at exit.
 
-Przy pierwszym uruchomieniu aplikacja tworzy katalog danych wyznaczony przez
-Qt. Znajdują się w nim konfiguracja
-`config/LnxLog/LnxLog.ini` (obsługiwana przez `QSettings`) oraz
-katalog `contests/` z kopiami wbudowanych definicji YAML. Domyślny katalog w
-systemie Linux to `~/.local/share/LnxLog/`, a w Windows:
-`%APPDATA%\LnxLog\`. Istniejące ustawienia są jednorazowo
-kopiowane do pliku INI, bez usuwania oryginału. Brakujące wbudowane definicje
-są odtwarzane przy uruchomieniu; istniejące pliki nie są nadpisywane.
-Przy aktualizacji z Contest Logger dane i ustawienia są kopiowane do katalogu
-LnxLog, a zapisane hasła pozostają dostępne. Serwer bez jawnego `--data-dir`
-nadal korzysta z istniejącego katalogu danych poprzedniej wersji.
+On first launch, the application creates the data directory determined by
+Qt. It contains the configuration
+`config/LnxLog/LnxLog.ini` (handled by `QSettings`) and a
+`contests/` directory with copies of the built-in YAML definitions. The default
+directory is `~/.local/share/LnxLog/` on Linux and
+`%APPDATA%\LnxLog\` on Windows. Existing settings are copied one time
+into the INI file, without deleting the original. Missing built-in definitions
+are recreated at startup; existing files are not overwritten.
+When upgrading from Contest Logger, data and settings are copied to the
+LnxLog directory and saved credentials remain accessible. The headless server
+continues using an existing old data directory unless `--data-dir` is supplied.
 
-Każdy log jest osobnym plikiem SQLite w lokalizacji wybranej przez użytkownika.
-**File → New log…** po wyborze zawodów otwiera okno zapisu pliku, a
-**File → Open log…** (`Ctrl+O`) wybiera plik z dysku. Nazwa logu odpowiada nazwie
-pliku bez rozszerzenia `.lcl`; data nie jest dopisywana automatycznie. Istniejące
-logi `.sqlite` nadal można otwierać.
-Plik zawiera QSO, definicje YAML, dane stacji, wymianę, makra CW/ESM oraz kopie
-używanych list SCP, call history i CTY. Nie wymaga oryginalnych plików pomocniczych.
-Porty CAT, konfiguracja urządzeń, sieci i wygląd okien pozostają lokalne.
-Przed przeniesieniem pliku zamknij log/program albo wykonaj kopię przez
-**Back up database…** (SQLite WAL). Dawna wspólna baza `contest-logger.sqlite`
-pozostaje nietknięta; nie jest automatycznie konwertowana. Logi ze starszej
-wersji można wyeksportować do ADIF/Cabrillo i zaimportować do nowych plików.
+Each log is a separate SQLite file in a location selected by the user.
+**File → New log…** opens the save-file dialog after contest selection, and
+**File → Open log…** (`Ctrl+O`) selects a file from disk. The log name
+matches the file name without the `.lcl` extension; the date is not appended
+automatically. Existing `.sqlite` logs can still be opened.
+The file contains QSOs, YAML definitions, station data, exchanges, CW/ESM
+macros, and copies of the SCP, call-history, and CTY lists used. It does not
+require the original support files.
+CAT ports, device configuration, network settings, and window appearance remain
+local.
+Before moving the file, close the log/application or make a copy through
+**Back up database…** (SQLite WAL). The former shared
+`contest-logger.sqlite` database remains untouched; it is not converted
+automatically. Logs from older versions can be exported to ADIF/Cabrillo and
+imported into new files.
 
-Jeśli Hamlib znajduje się w niestandardowym katalogu, podczas konfiguracji
-CMake podaj `HAMLIB_INCLUDE_DIR` i `HAMLIB_LIBRARY`. Szczegółowe instrukcje
-budowania i pakowania dla Linuxa i Windows znajdują się w
-[docs/Budowanie.md](docs/Budowanie.md).
+If Hamlib is installed in a non-standard directory, specify
+`HAMLIB_INCLUDE_DIR` and `HAMLIB_LIBRARY` while configuring CMake. Detailed
+Linux and Windows build and packaging instructions are available in
+[docs_en/BUILD_AND_RELEASE.md](docs_en/BUILD_AND_RELEASE.md).
 
-## Definicje zawodów YAML
+## YAML Contest Definitions
 
-Definicje używają schematu w wersji 1. Nieznane klucze, błędny YAML,
-niepoprawne wyrażenia regularne, powtórzone pola oraz nieobsługiwane typy
-wymiany lub mnożników są odrzucane z komunikatem wskazującym źródło błędu.
+Definitions use schema version 1. Unknown keys, invalid YAML, invalid regular
+expressions, duplicate fields, and unsupported exchange or multiplier types are
+rejected with a message identifying the source of the error.
 
 ```yaml
 schema_version: 1
 id: serial-sprint
 name: Serial Sprint
-description: Zawody CW z automatycznie nadawanym numerem seryjnym.
+description: CW contest with an automatically transmitted serial number.
 
 bands: [80m, 40m, 20m]
 modes: [CW]
@@ -108,11 +110,11 @@ modes: [CW]
 exchange:
   sent:
     - name: report
-      label: Raport sygnału
+      label: Signal Report
       type: rst
       default: "599"
     - name: serial
-      label: Numer seryjny
+      label: Serial Number
       type: serial
       generated: true
       width: 3
@@ -134,84 +136,86 @@ scoring:
 dupe_key: [callsign, band, mode]
 ```
 
-Typy pól wymiany to `rst`, `serial`, `integer`, `text`, `grid`, `callsign`
-i `enum`. Pola mogą określać m.in. `required`, `generated`, `default`,
-`pattern`, `width`, `min` i `max`. Mnożniki mogą być oparte na polu wymiany,
-prefiksie WPX lub danych CTY: `exchange`, `exchange_prefix`, `prefix`,
-`dxcc` i `country`. Mnożniki DXCC/kraju wymagają wczytanego pliku
-`wl_cty.dat`; strefy i kontynent z CTY mogą być używane w warunkach reguł.
-Punktacja może używać reguł warunkowych i wag mnożników per pasmo
-(`multiplier_band_weights`). Numeracja seryjna rozpoczyna się od większej
-z wartości:
-`serial_start` lub najwyższego numeru zachowanego w logu.
+Exchange field types are `rst`, `serial`, `integer`, `text`, `grid`, `callsign`,
+and `enum`. Fields can specify, among others, `required`, `generated`,
+`default`, `pattern`, `width`, `min`, and `max`. Multipliers can be based on an
+exchange field, WPX prefix, or CTY data: `exchange`, `exchange_prefix`, `prefix`,
+`dxcc`, and `country`. DXCC/country multipliers require a loaded
+`wl_cty.dat` file; CTY zones and continent may be used in rule conditions.
+Scoring can use conditional rules and per-band multiplier weights
+(`multiplier_band_weights`). Serial numbering starts at the greater of
+`serial_start` or the highest number already stored in the log.
 
-Dołączone definicje są profilami startowymi, a nie certyfikowanymi
-implementacjami wszystkich regulaminów. Przed użyciem należy sprawdzić
-punktację, warunki i aktualne zasady organizatora. Pełny opis składni znajduje
-się w [docs/Definicje_zawodow.md](docs/Definicje_zawodow.md).
+Included definitions are starting profiles, not certified implementations of
+the full rules. Check the scoring, conditions, and current organizer rules
+before use. A complete syntax description is available in
+[docs_en/CONTEST_DEFINITIONS.md](docs_en/CONTEST_DEFINITIONS.md).
 
-## Dane pomocnicze
+## Support Data
 
-Menu **File > Support data** służy do wczytywania historii znaków w CSV/TXT,
-`master.cpy` i standardowego `wl_cty.dat`. Pliki są walidowane, ich ścieżki
-zapisywane w konfiguracji, a dane ponownie wczytywane przy starcie. Historia
-znaków uzupełnia podpowiedzi wymiany, a dane CTY dostarczają kraju, DXCC,
-kontynentu i stref CQ/ITU.
+The **File > Support data** menu loads call-history data from CSV/TXT,
+`master.cpy`, and standard `wl_cty.dat`. Files are validated, their paths are
+saved in the configuration, and the data is reloaded at startup. Call history
+supplies exchange suggestions, and CTY data supplies country, DXCC, continent,
+and CQ/ITU zones.
 
-## Funkcje i ograniczenia
+## Features and Limitations
 
-- Logowanie i edycja QSO, walidacja wymiany, duplikaty, numery seryjne,
-  punktacja i mnożniki.
-- Przyrostowe dopisywanie najnowszego QSO do stanu punktacji i widocznej tabeli;
-  pełne odświeżenie pozostaje dostępne dla zmian wymagających ponownego
-  przeliczenia.
-- CAT przez Hamlib lub backend Mock, tryby SO2V/SO2R w zakresie opisanym
-  w instrukcji, opcjonalny kontroler OTRSP (serial/TCP) do routingu TX/RX,
-  pasma, emisji i AUX, keyer CW Hamlib/cwdaemon/Mock oraz klient DX Cluster.
-- Niezależny wygląd 16 paneli: kolory, fonty 8–32 pkt, podgląd, zapis
-  i reset w **Opcje → Wygląd okien...**, osobno dla A/B. Preferencje
-  pozostają lokalne. [Instrukcja](docs/Instrukcja_obslugi.md#indywidualny-wygląd-paneli--stan-wdrożenia)
-  opisuje obsługę, a [plan odbioru](docs/Plan_implementacji.md)
-  wskazuje pozostałą ręczną weryfikację Windows/Linux.
-- Eksport Cabrillo 3.0 i ADIF, kopie zapasowe SQLite oraz import logów.
-- **Opcje → Praca w sieci...**: wybór roli serwer/klient i unikalnej nazwy
-  stacji. Serwer zapisuje łączności klientów bezpośrednio w otwartym logu,
-  bez tworzenia osobnego logu centralnego. Klienci muszą otworzyć log z tą
-  samą definicją zawodów; jego nazwa i lokalny UUID mogą być inne.
-  Łączności i zmiany są synchronizowane automatycznie, a panel stacji pokazuje
-  serwer i klientów. Połączenia używają TCP bez TLS i logowania.
-  Każda stacja ma własną bazę SQLite; nie współdziel pliku bazy przez sieć.
-- W pracy sieciowej nadawanie CW z loggera wymaga zgody serwera na pasmo;
-  odmowa wskazuje blokującą stację. Po utracie połączenia bieżący komunikat
-  może się dokończyć, ale kolejka jest anulowana. Jest to koordynacja
-  programowa, nie sprzętowy interlock: ręczne PTT, inne programy i starsi
-  klienci mogą ją ominąć. Szczegóły i ograniczenia:
-  [koordynacja nadawania CW](docs/Instrukcja_obslugi.md#koordynacja-nadawania-cw).
+- QSO logging and editing, exchange validation, duplicates, serial numbers,
+  scoring, and multipliers.
+- Incremental append of the newest QSO to the scoring state and visible table;
+  full refresh remains available for changes requiring recalculation.
+- CAT through Hamlib or the Mock backend, SO2V/SO2R modes within the scope
+  described in the guide, optional OTRSP controller (serial/TCP) for TX/RX
+  routing, bands, modes and AUX, Hamlib/cwdaemon/Mock CW keyer, and DX Cluster
+  client.
+- Independent appearance of 16 panels: colors, 8–32 pt fonts, preview, save,
+  and reset in **Options → Window appearance...**, separately for A/B.
+  Preferences remain local. The [guide](docs_en/USER_GUIDE.md#individual-panel-appearance--deployment-status)
+  describes operation, and the [acceptance plan](docs_en/APPEARANCE_IMPLEMENTATION_PLAN.md)
+  lists remaining manual Windows/Linux verification.
+- Cabrillo 3.0 and ADIF export, SQLite backups, and log import.
+- **Options → Network operation...**: choose server/client role and a unique
+  station name. The server writes client QSOs directly into the open log,
+  without creating a separate central log. Clients must open a log with the
+  same contest definition; its name and local UUID may differ.
+  QSOs and changes synchronize automatically, and the station panel shows the
+  server and clients. Connections use TCP without TLS or authentication.
+  Every station has its own SQLite database; do not share a database file over
+  the network.
+- In network operation, logger-generated CW transmission requires server
+  approval for the band; denial identifies the blocking station. If the
+  connection is lost, the current message may finish, but the queue is canceled.
+  This is software coordination, not a hardware interlock: manual PTT, other
+  applications, and older clients can bypass it. Details and limitations:
+  [CW transmission coordination](docs_en/USER_GUIDE.md#cw-transmission-coordination).
 
-Trusted TCP nie szyfruje ruchu i nie uwierzytelnia klientów. Każda stacja,
-która może połączyć się z serwerem, otrzymuje dostęp do odczytu i zapisu;
-zaufanie do LAN/VPN oraz ograniczenia firewall stanowią jedyną granicę dostępu.
-Nie wystawiaj portu serwera do Internetu. Synchronizacja sieciowa nie jest
-zatwierdzona do pracy w zawodach. Przed wdrożeniem potrzebne są pełne testy
-awarii, próba odtworzenia kopii w środowisku docelowym i pilotaż wielostacyjny.
-Szczegóły opisują
-[Siec.md](Siec.md) i
-[docs/Praca_sieciowa.md](docs/Praca_sieciowa.md).
+Trusted TCP does not encrypt traffic or authenticate clients. Every station
+that can connect to the server receives read/write access; trust in the
+LAN/VPN and firewall restrictions are the only access boundary.
+Do not expose the server port to the Internet. Network synchronization has not
+been approved for contest use. Full failure testing, restore testing in the
+target environment, and multi-station piloting are required before deployment.
+Details are described in
+[the synchronization server operations guide](docs_en/NETWORKING_OPERATIONS.md).
+The [networking implementation status](Siec.md) is currently available
+in Polish.
 
-## Dokumentacja
+## Documentation
 
-- [Instrukcja użytkownika](docs/Instrukcja_obslugi.md) — konfiguracja, praca z logiem,
-  radiem, CW, DX Clusterem, eksportem i kopiami zapasowymi.
-- [Architektura aplikacji](docs/Architektura.md) — diagramy architektury
-  i zależności modułów.
-- [Budowanie i wydawanie](docs/Budowanie.md) — kompilacja, pakiety,
-  Hamlib, eksport, odzyskiwanie danych i testy sprzętowe.
-- [Definicje zawodów](docs/Definicje_zawodow.md) — składnia YAML.
-- [Audyt regulaminów contestów](docs/Walidacja_definicji_zawodow.md) — zakres profili,
-  potwierdzone reguły i pozostałe ograniczenia.
-- [Stan synchronizacji](Siec.md) — aktualny tryb sieciowy, ograniczenia
-  bezpieczeństwa i status implementacji.
-- [Operacje serwera synchronizacji](docs/Praca_sieciowa.md) — trusted
-  TCP, ograniczenia sieci/firewall, backup i odzyskiwanie serwera.
-- [Funkcje programu](FUNKCJONALNOSCI.md) — zestawienie zaimplementowanych
-  możliwości.
+- [User guide (incomplete English draft)](docs_en/USER_GUIDE.md) — configuration,
+  log operation, radio, CW, DX Cluster, export, and backups. The complete guide
+  is available in [Polish](docs/Instrukcja_obslugi.md).
+- [Application architecture](docs_en/ARCHITECTURE.md) — architecture diagrams
+  and module dependencies.
+- [Building and releasing](docs_en/BUILD_AND_RELEASE.md) — compilation,
+  packages, Hamlib, export, data recovery, and hardware testing.
+- [Contest definitions](docs_en/CONTEST_DEFINITIONS.md) — YAML syntax.
+- [Contest-rule audit](docs_en/CONTEST_RULE_AUDIT.md) — profile scope,
+  confirmed rules, and remaining limitations.
+- [Networking implementation status](Siec.md) (Polish) — current network
+  mode, security limitations, and implementation status.
+- [Synchronization server operations](docs_en/NETWORKING_OPERATIONS.md) —
+  trusted TCP, network/firewall limitations, server backup and recovery.
+- [Program features](FEATURES.md) — an inventory of implemented
+  capabilities.

@@ -5,6 +5,8 @@ functionality present at that tag; it is not a complete pre-0.2.0 history.
 
 ## [Unreleased]
 
+- Dodano zapamiętywaną opcję w menu Window do włączania i wyłączania dokowania paneli.
+
 ## 0.3.0 - 2027-01-02
 
 - fix release pipeline (712948f)
