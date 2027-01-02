@@ -3770,14 +3770,14 @@ void MainWindowUiTest::userGuideActionRendersMarkdown()
     QVERIFY(appearancePlan != nullptr);
     documents->setCurrentItem(appearancePlan);
     const QUrl planUrl = browser->source();
-    QCOMPARE(planUrl, QUrl(QStringLiteral("qrc:/docs/Plan_implementacji.md")));
+    QCOMPARE(planUrl, QUrl(QStringLiteral("qrc:/docs_pl/Plan_implementacji.md")));
     QVERIFY(browser->toPlainText().startsWith(QStringLiteral("Plan implementacji wyglądu okien")));
     browser->setSource(planUrl.resolved(QUrl(QStringLiteral("../TODO.md"))));
     QVERIFY(browser->toPlainText().startsWith(QStringLiteral("TODO")));
     browser->setSource(planUrl.resolved(QUrl(QStringLiteral("../FUNKCJONALNOSCI.md"))));
     QVERIFY(browser->toPlainText().startsWith(QStringLiteral("Funkcjonalności programu")));
     documents->setCurrentRow(userGuideRow);
-    QCOMPARE(browser->source(), QUrl(QStringLiteral("qrc:/docs/Instrukcja_obslugi.md")));
+    QCOMPARE(browser->source(), QUrl(QStringLiteral("qrc:/docs_pl/Instrukcja_obslugi.md")));
     QVERIFY(browser->toPlainText().contains(QStringLiteral("LnxLog")));
     dialog->close();
 }

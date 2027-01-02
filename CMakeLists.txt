@@ -212,8 +212,8 @@ install(FILES README.md README.en.md CHANGELOG.md TODO.md
     FUNKCJONALNOSCI.md FEATURES.md LICENSE
     DESTINATION share/doc/lnxlog
 )
-install(DIRECTORY docs/
-    DESTINATION share/doc/lnxlog/docs
+install(DIRECTORY docs_pl/
+    DESTINATION share/doc/lnxlog/docs_pl
 )
 install(DIRECTORY docs_en/
     DESTINATION share/doc/lnxlog/docs_en

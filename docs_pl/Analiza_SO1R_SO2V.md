@@ -105,13 +105,13 @@ zależne od wersji i konfiguracji sprzętu.
 
 - [N1MM Logger+ — lista funkcji](https://n1mmwp.hamdocs.com/n1mm-features/) — SO2V,
   dwa VFO, ESM, bandmapa, check N+1, dekodery cyfrowe i keyer.
-- [DXLog — Getting started](https://dxlog.net/docs/index.php?title=Getting_started) —
+- [DXLog — Getting started](https://dxlog.net/docs_pl/index.php?title=Getting_started) —
   SO1R/SO2V, Run/S&P, ESM, bandmapa i wymagania radia.
-- [DXLog — Operating](https://dxlog.net/docs/index.php?title=Menu_Operating) —
+- [DXLog — Operating](https://dxlog.net/docs_pl/index.php?title=Menu_Operating) —
   fokus VFO, subodbiornik i sterowanie operacyjne.
-- [DXLog — Windows](https://dxlog.net/docs/index.php?title=Menu_Windows) —
+- [DXLog — Windows](https://dxlog.net/docs_pl/index.php?title=Menu_Windows) —
   Check Partial/N+1, S&P, rate, bandmapa i okna cyfrowe.
-- [DXLog — Radios and Peripherals](https://dxlog.net/docs/index.php?title=Radios_and_Peripherals) —
+- [DXLog — Radios and Peripherals](https://dxlog.net/docs_pl/index.php?title=Radios_and_Peripherals) —
   różnice możliwości modeli radia i kontrolerów.
 - [LnxLog — funkcje zaimplementowane](../FUNKCJONALNOSCI.md) oraz
   [bieżące TODO](../TODO.md).

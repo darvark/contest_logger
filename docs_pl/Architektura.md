@@ -279,7 +279,7 @@ Audyt `lupdate` potwierdził 127 tekstów modułu z ukończonym polskim
 tłumaczeniem i zachowanymi znacznikami podstawień. Nie oznacza to pełnego
 pokrycia pozostałych, historycznych tekstów całej aplikacji.
 
-Zasób `resources/contests.qrc` osadza dokumenty pod `:/docs/`, w tym plan
+Zasób `resources/contests.qrc` osadza dokumenty pod `:/docs_pl/`, w tym plan
 wyglądu, oraz listę funkcji i TODO pod ich ścieżkami głównymi. Pomoc wybiera
 `Instrukcja_obslugi.md` według nazwy pliku, nie pozycji na posortowanej liście.
 `QTextBrowser::setSource()` z `MarkdownResource` zachowuje adres dokumentu

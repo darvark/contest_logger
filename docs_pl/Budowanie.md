@@ -2,7 +2,7 @@
 
 ## Eksport dokumentacji do PDF
 
-Skrypt `tools/build-docs-pdf.sh` konwertuje pliki Markdown z katalogu `docs/`
+Skrypt `tools/build-docs-pdf.sh` konwertuje pliki Markdown z katalogu `docs_pl/`
 przy użyciu Pandoc i dostępnego silnika LaTeX:
 
 ```sh
@@ -138,7 +138,7 @@ w tym zgodność znaczników `%1`, `%2` itd.
 Instrukcja, plan wyglądu i powiązane listy funkcji/TODO są osadzone
 w zasobach aplikacji, więc Pomoc działa bez drzewa źródeł. Instalacja CMake
 dołącza również pliki do `share/doc/lnxlog/`, w tym
-`docs/Plan_implementacji.md`. Nie zawiera ustawień użytkownika
+`docs_pl/Plan_implementacji.md`. Nie zawiera ustawień użytkownika
 `ui/appearance/` ani jego logów.
 
 Przed wydaniem pozostaje ręczna macierz Windows/Linux z

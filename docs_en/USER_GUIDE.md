@@ -2,7 +2,7 @@
 
 > **Incomplete English translation:** Some sections still contain untranslated
 > Polish text. For reliable instructions, use the
-> [Polish user guide](../docs/Instrukcja_obslugi.md).
+> [Polish user guide](../docs_pl/Instrukcja_obslugi.md).
 
 Document version: 0.2.0 (matches `project(VERSION 0.2.0)` in `CMakeLists.txt`).
 
@@ -155,7 +155,7 @@ same directory.
 
 ## 4. Main window
 
-![Main window](../docs/images/main-window.png)
+![Main window](../docs_pl/images/main-window.png)
 
 Elements window (from left, from top):
 
@@ -297,7 +297,7 @@ and pozostaly manual odbior describes [plan appearance okien](APPEARANCE_IMPLEME
 **File → New log…** (`Ctrl+N`) opens window modeled on DXLog. Wybor contest
 (definition YAML) odbywa itself exclusively tutaj, at zakladaniu log:
 
-![Okno New log](../docs/images/new-log.png)
+![Okno New log](../docs_pl/images/new-log.png)
 
 ### Opening an existing log
 
@@ -375,7 +375,7 @@ wedlug definition — errors blokuja utworzenie log.
 **File → Log properties…** edytuje te same data for aktywnego log (without
 zmiany contest):
 
-![Okno Log properties](../docs/images/log-properties.png)
+![Okno Log properties](../docs_pl/images/log-properties.png)
 
 ## 6. Entering and editing QSOs
 
@@ -404,7 +404,7 @@ with definition.
 
 Double-click in row log opens window edycji:
 
-![Editing a QSO](../docs/images/edit-qso.png)
+![Editing a QSO](../docs_pl/images/edit-qso.png)
 
 You can change callsign, time UTC, band, emisje (ograniczone to definition),
 frequency in Hz and exchange nadana i odebrana. Przy zapisie data are
@@ -429,7 +429,7 @@ API zapisu QSO, nor not rozwiazuje istniejacych konfliktow synchronization.
 
 **Radio → Radio A CAT settings…** / **Radio B CAT settings…**
 
-![Konfiguracja CAT](../docs/images/radio-cat.png)
+![Konfiguracja CAT](../docs_pl/images/radio-cat.png)
 
 | Field | Description |
 |---|---|
@@ -495,7 +495,7 @@ zgodnosc zalezy from urzadzenia.
 
 **Radio → DX cluster…**
 
-![DX cluster](../docs/images/dx-cluster.png)
+![DX cluster](../docs_pl/images/dx-cluster.png)
 
 | Field | Description |
 |---|---|
@@ -552,7 +552,7 @@ or spotter callsign matches. There is currently no GUI editor for this setting.
 
 **Radio → CW keyer…**
 
-![Konfiguracja keyera CW](../docs/images/cw-keyer.png)
+![Konfiguracja keyera CW](../docs_pl/images/cw-keyer.png)
 
 | Field | Description |
 |---|---|
@@ -631,7 +631,7 @@ These F1–F8 messages are sent in CW or RTTY using the active entry context.
 ### GTTY — RTTY
 
 For a complete configuration, safety procedure and source inventory, see the
-[Polish integration guide](../docs/Integracja_LnxLog_GTTY.md).
+[Polish integration guide](../docs_pl/Integracja_LnxLog_GTTY.md).
 
 LnxLog integrates with the modified
 [darvark/GTTY](https://github.com/darvark/GTTY) version through XML-RPC;
@@ -681,8 +681,8 @@ Connect **Radio A CAT settings…** in the logger and choose `RTTY` as the
 logging mode in entry A. In GTTY configure the RX audio, AFSK or FSK output,
 and separate PTT line. Opening a serial port can briefly assert DTR/RTS.
 For wiring details see:
-[GTTY: Rig control](https://github.com/darvark/GTTY/blob/a84ea0cbd613adf83b054cd99180c6865fedcd2b/docs/rig-control.md)
-i [Transmitting](https://github.com/darvark/GTTY/blob/a84ea0cbd613adf83b054cd99180c6865fedcd2b/docs/transmitting.md).
+[GTTY: Rig control](https://github.com/darvark/GTTY/blob/a84ea0cbd613adf83b054cd99180c6865fedcd2b/docs_pl/rig-control.md)
+i [Transmitting](https://github.com/darvark/GTTY/blob/a84ea0cbd613adf83b054cd99180c6865fedcd2b/docs_pl/transmitting.md).
 
 **Ograniczenia:** klasyfikacja is heurystyczna: to trzech slow after `599` or
 `5NN` in this same row is traktowanych jako exchange, also when text
@@ -872,7 +872,7 @@ exchange nadana i odebrana.
 
 ### Operator and station window
 
-![Operator and station](../docs/images/operator-station.png)
+![Operator and station](../docs_pl/images/operator-station.png)
 
 | Field | Klucz ustawien | Field Cabrillo |
 |---|---|---|
@@ -1485,11 +1485,11 @@ remain in LnxLogze.
 
 ## 19. Regenerating screenshots
 
-Zrzuty in `docs/images/` generuje tool `tools/doc_screenshots.cpp` on
+Zrzuty in `docs_pl/images/` generuje tool `tools/doc_screenshots.cpp` on
 data demonstracyjnych (tymczasowa database i settings, radio Mock):
 
 ```sh
 cmake -S . -B build -DLNXLOG_BUILD_DOC_TOOLS=ON
 cmake --build build --target doc_screenshots
-QT_QPA_PLATFORM=offscreen ./build/doc_screenshots docs/images
+QT_QPA_PLATFORM=offscreen ./build/doc_screenshots docs_pl/images
 ```

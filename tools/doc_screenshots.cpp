@@ -3,7 +3,7 @@
  * Copyright (C) 2026 Marcin SP6MI.
  */
 
-// Generates the screenshots used by docs/USER_GUIDE.md.
+// Generates the screenshots used by docs_pl/USER_GUIDE.md.
 // Usage: QT_QPA_PLATFORM=offscreen doc_screenshots <output-directory>
 #include "logger/contest/contest_definition_loader.h"
 #include "logger/data/sqlite_repository.h"

@@ -17,7 +17,7 @@ the log state.
 **[User guide (incomplete English draft)](docs_en/USER_GUIDE.md)** contains
 screenshots, configuration instructions, keyboard shortcuts, and known
 limitations. For reliable instructions, use the
-[Polish user guide](docs/Instrukcja_obslugi.md). **[Application
+[Polish user guide](docs_pl/Instrukcja_obslugi.md). **[Application
 architecture](docs_en/ARCHITECTURE.md)** describes the modules and their
 dependencies. An overview of implemented features is available in
 [FEATURES.md](FEATURES.md).
@@ -205,7 +205,7 @@ in Polish.
 
 - [User guide (incomplete English draft)](docs_en/USER_GUIDE.md) — configuration,
   log operation, radio, CW, DX Cluster, export, and backups. The complete guide
-  is available in [Polish](docs/Instrukcja_obslugi.md).
+  is available in [Polish](docs_pl/Instrukcja_obslugi.md).
 - [Application architecture](docs_en/ARCHITECTURE.md) — architecture diagrams
   and module dependencies.
 - [Building and releasing](docs_en/BUILD_AND_RELEASE.md) — compilation,

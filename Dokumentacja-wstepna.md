@@ -5,9 +5,9 @@
 > bieżącym planem ani specyfikacją. Aktualne funkcje opisują
 > [FUNKCJONALNOSCI.md](FUNKCJONALNOSCI.md), a pozostałe prace —
 > [TODO.md](TODO.md); obowiązujący format YAML opisuje
-> [docs/Definicje_zawodow.md](docs/Definicje_zawodow.md).
+> [docs_pl/Definicje_zawodow.md](docs_pl/Definicje_zawodow.md).
 > Rozwój niezależnego wyglądu paneli i stan jego odbioru opisuje
-> [plan implementacji wyglądu](docs/Plan_implementacji.md).
+> [plan implementacji wyglądu](docs_pl/Plan_implementacji.md).
 
 ## Analiza i rekomendacje
 
@@ -253,7 +253,7 @@ Warto od początku zaprojektować **abstrakcję keyera i warstwę radiową**, al
 
 ## Źródła
 
-- [DXLog.net — strona projektu](https://www.dxlog.net/) i [Getting started](https://www.dxlog.net/docs/index.php/Getting_started), [konfiguracja zawodów](https://www.dxlog.net/docs/index.php?title=Configuration), [obsługiwane radia](https://www.dxlog.net/docs/index.php?title=Radios)
+- [DXLog.net — strona projektu](https://www.dxlog.net/) i [Getting started](https://www.dxlog.net/docs_pl/index.php/Getting_started), [konfiguracja zawodów](https://www.dxlog.net/docs_pl/index.php?title=Configuration), [obsługiwane radia](https://www.dxlog.net/docs_pl/index.php?title=Radios)
 - [N1MM Logger+ — dokumentacja](https://n1mmwp.hamdocs.com/), [SO2V/SO2R](https://n1mmwp.hamdocs.com/manual-operating/single-operator-contesting/), [okna programu](https://n1mmwp.hamdocs.com/n1mm-manual/windows/), [bandmap](https://n1mmwp.hamdocs.com/manual-windows/bandmap/)
 - [Not1MM — repozytorium i funkcje](https://github.com/mbridak/not1mm), [opis rozwoju Multi-Multi](https://github.com/mbridak/not1mm/blob/master/Multi-Multi.md)
 - [TLF — projekt i lista funkcji](https://tlf.github.io/), [aktualny podręcznik](https://github.com/Tlf/tlf/blob/master/doc/Manual.md)

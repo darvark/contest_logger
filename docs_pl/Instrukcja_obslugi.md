@@ -679,8 +679,8 @@ W loggerze skonfiguruj i połącz **Radio A CAT settings…**, a w panelu A wybi
 `RTTY` jako emisję logu. W GTTY wybierz wejście odbiorcze oraz właściwe
 wyjście AFSK lub FSK i osobną linię PTT. Pamiętaj, że otwarcie portu może
 chwilowo aktywować DTR/RTS. Szczegóły okablowania:
-[GTTY: Rig control](https://github.com/darvark/GTTY/blob/a84ea0cbd613adf83b054cd99180c6865fedcd2b/docs/rig-control.md)
-i [Transmitting](https://github.com/darvark/GTTY/blob/a84ea0cbd613adf83b054cd99180c6865fedcd2b/docs/transmitting.md).
+[GTTY: Rig control](https://github.com/darvark/GTTY/blob/a84ea0cbd613adf83b054cd99180c6865fedcd2b/docs_pl/rig-control.md)
+i [Transmitting](https://github.com/darvark/GTTY/blob/a84ea0cbd613adf83b054cd99180c6865fedcd2b/docs_pl/transmitting.md).
 
 **Ograniczenia:** klasyfikacja jest heurystyczna: do trzech słów po `599` lub
 `5NN` w tym samym wierszu jest traktowanych jako wymiana, również gdy tekst
@@ -1488,11 +1488,11 @@ pozostają w LnxLogze.
 
 ## 19. Regenerowanie zrzutów ekranu
 
-Zrzuty w `docs/images/` generuje narzędzie `tools/doc_screenshots.cpp` na
+Zrzuty w `docs_pl/images/` generuje narzędzie `tools/doc_screenshots.cpp` na
 danych demonstracyjnych (tymczasowa baza i ustawienia, radio Mock):
 
 ```sh
 cmake -S . -B build -DLNXLOG_BUILD_DOC_TOOLS=ON
 cmake --build build --target doc_screenshots
-QT_QPA_PLATFORM=offscreen ./build/doc_screenshots docs/images
+QT_QPA_PLATFORM=offscreen ./build/doc_screenshots docs_pl/images
 ```

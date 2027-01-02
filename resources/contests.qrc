@@ -1,20 +1,20 @@
 <RCC>
-    <qresource prefix="/docs">
-        <file alias="Plan_implementacji.md">../docs/Plan_implementacji.md</file>
-        <file alias="Architektura.md">../docs/Architektura.md</file>
-        <file alias="Budowanie.md">../docs/Budowanie.md</file>
-        <file alias="Definicje_zawodow.md">../docs/Definicje_zawodow.md</file>
-        <file alias="Walidacja_definicji_zawodow.md">../docs/Walidacja_definicji_zawodow.md</file>
-        <file alias="Praca_sieciowa.md">../docs/Praca_sieciowa.md</file>
-        <file alias="Instrukcja_obslugi.md">../docs/Instrukcja_obslugi.md</file>
-        <file alias="images/cw-keyer.png">../docs/images/cw-keyer.png</file>
-        <file alias="images/dx-cluster.png">../docs/images/dx-cluster.png</file>
-        <file alias="images/edit-qso.png">../docs/images/edit-qso.png</file>
-        <file alias="images/log-properties.png">../docs/images/log-properties.png</file>
-        <file alias="images/main-window.png">../docs/images/main-window.png</file>
-        <file alias="images/new-log.png">../docs/images/new-log.png</file>
-        <file alias="images/operator-station.png">../docs/images/operator-station.png</file>
-        <file alias="images/radio-cat.png">../docs/images/radio-cat.png</file>
+    <qresource prefix="/docs_pl">
+        <file alias="Plan_implementacji.md">../docs_pl/Plan_implementacji.md</file>
+        <file alias="Architektura.md">../docs_pl/Architektura.md</file>
+        <file alias="Budowanie.md">../docs_pl/Budowanie.md</file>
+        <file alias="Definicje_zawodow.md">../docs_pl/Definicje_zawodow.md</file>
+        <file alias="Walidacja_definicji_zawodow.md">../docs_pl/Walidacja_definicji_zawodow.md</file>
+        <file alias="Praca_sieciowa.md">../docs_pl/Praca_sieciowa.md</file>
+        <file alias="Instrukcja_obslugi.md">../docs_pl/Instrukcja_obslugi.md</file>
+        <file alias="images/cw-keyer.png">../docs_pl/images/cw-keyer.png</file>
+        <file alias="images/dx-cluster.png">../docs_pl/images/dx-cluster.png</file>
+        <file alias="images/edit-qso.png">../docs_pl/images/edit-qso.png</file>
+        <file alias="images/log-properties.png">../docs_pl/images/log-properties.png</file>
+        <file alias="images/main-window.png">../docs_pl/images/main-window.png</file>
+        <file alias="images/new-log.png">../docs_pl/images/new-log.png</file>
+        <file alias="images/operator-station.png">../docs_pl/images/operator-station.png</file>
+        <file alias="images/radio-cat.png">../docs_pl/images/radio-cat.png</file>
     </qresource>
     <qresource prefix="/">
         <file alias="FUNKCJONALNOSCI.md">../FUNKCJONALNOSCI.md</file>

@@ -157,7 +157,7 @@ integrację:**
 
 | Plik GTTY | Powiązanie |
 |---|---|
-| `docs/integrations.md` | Kontrakt obecnych metod, konfiguracja i ograniczenia. |
+| `docs_pl/integrations.md` | Kontrakt obecnych metod, konfiguracja i ograniczenia. |
 | `src/core/net/fldigi_rpc.h` | Interfejs hosta, stan i limity sesji live. |
 | `src/core/net/fldigi_rpc.cpp` | Metody TX/live, sprawdzenie CAT/PTT, limity i abort. |
 | `src/gui/main_window_rpc.cpp` | Powiązanie RPC z GUI i nadajnikiem oraz obsługa timeoutów. |

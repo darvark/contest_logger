@@ -2,7 +2,7 @@
 
 ## Exporting documentation to PDF
 
-The `tools/build-docs-pdf.sh` script converts Markdown files from the `docs/`
+The `tools/build-docs-pdf.sh` script converts Markdown files from the `docs_pl/`
 directory using Pandoc and an available LaTeX engine:
 
 ```sh
@@ -137,7 +137,7 @@ and other placeholder consistency.
 The user guide, appearance plan, and related feature/TODO lists are embedded
 in application resources, so Help works without a source tree. CMake installation
 also adds files to `share/doc/lnxlog/`, including
-`docs/APPEARANCE_IMPLEMENTATION_PLAN.md`. It does not include user settings
+`docs_pl/APPEARANCE_IMPLEMENTATION_PLAN.md`. It does not include user settings
 under `ui/appearance/` or their logs.
 
 Before release, a manual Windows/Linux matrix remains from the

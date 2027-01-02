@@ -4001,7 +4001,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
             .entryList({QStringLiteral("*.md")}, QDir::Files, QDir::Name);
         QListWidgetItem *userGuide = nullptr;
         for (const QString &fileName : documentFiles) {
-            QFile documentFile(QStringLiteral(":/docs/") + fileName);
+            QFile documentFile(QStringLiteral(":/docs_pl/") + fileName);
             if (!documentFile.open(QIODevice::ReadOnly)) {
                 continue;
             }
@@ -4027,7 +4027,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
                 return;
             }
             browser->setSource(
-                QUrl(QStringLiteral("qrc:/docs/") + item->data(Qt::UserRole).toString()),
+                QUrl(QStringLiteral("qrc:/docs_pl/") + item->data(Qt::UserRole).toString()),
                 QTextDocument::MarkdownResource);
         });
         if (userGuide != nullptr) {

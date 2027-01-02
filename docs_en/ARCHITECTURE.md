@@ -278,7 +278,7 @@ An `lupdate` audit confirmed 127 module texts with completed Polish translation
 and preserved substitution markers. This does not imply full coverage of the
 remaining historical text throughout the application.
 
-The `resources/contests.qrc` resource embeds documents under `:/docs/`, including
+The `resources/contests.qrc` resource embeds documents under `:/docs_pl/`, including
 the appearance plan, as well as the feature list and TODO under their root
 paths. Help selects `USER_GUIDE.md` by filename, not by position in a sorted
 list. `QTextBrowser::setSource()` with `MarkdownResource` preserves the
