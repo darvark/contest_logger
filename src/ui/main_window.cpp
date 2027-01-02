@@ -3997,7 +3997,7 @@ MainWindow::MainWindow(SqliteRepository &repository, QWidget *parent,
         auto *browser = new QTextBrowser(dialog);
         browser->setObjectName(QStringLiteral("userGuideBrowser"));
         browser->setOpenExternalLinks(true);
-        const QStringList documentFiles = QDir(QStringLiteral(":/docs"))
+        const QStringList documentFiles = QDir(QStringLiteral(":/docs_pl"))
             .entryList({QStringLiteral("*.md")}, QDir::Files, QDir::Name);
         QListWidgetItem *userGuide = nullptr;
         for (const QString &fileName : documentFiles) {
