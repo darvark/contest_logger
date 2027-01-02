@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(LnxLog
-    VERSION 0.3.0
+    VERSION 0.2.9
     DESCRIPTION "Linux amateur radio contest logger"
     LANGUAGES CXX
 )
